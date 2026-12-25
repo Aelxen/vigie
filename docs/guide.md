@@ -151,7 +151,7 @@ Le panneau « Agir » signale une page souvent annulée : au moins trois comptes
 
 ### Renvoi au brouillon
 
-Maj+B renomme un article en « Utilisateur:Créateur/Brouillon/Titre », avec le motif que tu choisis. Si ce titre est pris, Vigie ajoute « (2) ».
+Ce renvoi est proposé seulement quand la modification affichée crée la page. Maj+B renomme alors l'article en « Utilisateur:Créateur/Brouillon/Titre », avec le motif que tu choisis. Si ce titre est pris, Vigie ajoute « (2) ».
 
 - L'article peut avoir été retouché par d'autres : seul compte celui qui l'a créé, d'après l'historique. Si l'historique dépasse 30 versions, Vigie refuse.
 - Une page créée par un compte temporaire ou une adresse IP n'est jamais renvoyée au brouillon.
@@ -253,6 +253,8 @@ Rien de ton compte n'est envoyé à XmlRcs ni à IRC.
 
 ## Panneaux
 
+Le panneau « Agir » réunit les actions possibles sur la modification affichée. Le survol d'un bouton précise son effet.
+
 Le diff reste au centre. Autour, huit panneaux se placent où tu veux : Liste, Score, Agir, Compte, Contributions, Versions, Console et Tes actions.
 
 - **Déplacer** : fais glisser le panneau par sa barre de titre. Un cadre bleu montre où il se posera.
@@ -260,6 +262,8 @@ Le diff reste au centre. Autour, huit panneaux se placent où tu veux : Liste, S
 - **Détacher** : dépose-le hors des bords, ou clique sur la flèche de sa barre. Il devient une fenêtre à part, par exemple sur un deuxième écran. Les raccourcis y marchent aussi.
 - **Redimensionner** : tire sur l'espace entre deux panneaux.
 - **Masquer ou remontrer** : la croix du panneau, ou le menu Affichage > Panneaux.
+
+Un double-clic sur la zone vide à côté des menus agrandit ou réduit la fenêtre.
 
 Vigie retrouve ta disposition à l'ouverture suivante. Affichage > Panneaux > Disposition d'origine remet tout en place.
 

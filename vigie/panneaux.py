@@ -1,6 +1,6 @@
 """Panneaux déplaçables autour du diff : déplacer, détacher, empiler, masquer."""
 
-from PySide6.QtCore import QByteArray, QSize, Qt, Signal
+from PySide6.QtCore import QByteArray, QSize, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QDockWidget, QFrame, QHBoxLayout, QMainWindow, QScrollArea, QStackedWidget, QTabWidget,
     QVBoxLayout, QWidget,
@@ -102,7 +102,8 @@ class Panneau(QDockWidget):
         v.setContentsMargins(0, 0, 0, 0)
         v.addWidget(contenu)
         self.setWidget(cadre)
-        self.setTitleBarWidget(_Titre(self, entete or [etiquette(titre, "fort")], repliables))
+        self.nom_affiche = None if entete else etiquette(titre, "fort")
+        self.setTitleBarWidget(_Titre(self, entete or [self.nom_affiche], repliables))
         self.topLevelChanged.connect(self._border)
 
     def _border(self, detache):
@@ -132,6 +133,7 @@ class Atelier(QMainWindow):
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
         self.setCentralWidget(centre)
         self.panneaux = {}
+        self.change.connect(lambda: QTimer.singleShot(0, self._nommer))
 
     def ajouter(self, nom, titre, contenu, entete=(), repliables=()):
         p = self.panneaux[nom] = Panneau(nom, titre, contenu, self, entete, repliables)
@@ -139,6 +141,13 @@ class Atelier(QMainWindow):
         p.topLevelChanged.connect(lambda _: self.change.emit())
         p.dockLocationChanged.connect(lambda _: self.change.emit())
         return p
+
+    def _nommer(self):
+        """Un panneau empilé a déjà son nom sur l'onglet."""
+        for p in self.panneaux.values():
+            if p.nom_affiche:
+                empile = any(not x.isHidden() for x in self.tabifiedDockWidgets(p))
+                p.nom_affiche.setVisible(p.isFloating() or not empile)
 
     def origine(self, console=True):
         """Disposition de départ."""

@@ -281,6 +281,11 @@ def refus_brouillon(m, versions):
     return None
 
 
+def est_creation(serie):
+    """Vrai si la modification étudiée crée la page."""
+    return serie is not None and serie.base == 0
+
+
 def adresse_brouillon(nom, page):
     return f"Utilisateur:{nom}/Brouillon/{page}"
 

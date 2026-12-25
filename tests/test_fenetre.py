@@ -356,6 +356,14 @@ def test_brouillon_en_essai(f, monkeypatch):
     assert m.espace != 0 and not f.volet.brouillon.isVisible()  # la scène crée un modèle ou autre
     assert not f.commandes["brouillon"].isEnabled()
     m.espace = 0
+    f.dossier_affiche.serie.base = 5  # simple modification : ni bouton, ni commande
+    f._afficher_fiche()
+    f._actualiser_commandes()
+    assert not f.volet.brouillon.isVisible() and not f.commandes["brouillon"].isEnabled()
+    f._renvoyer_au_brouillon()
+    assert "création de page" in f.annonce.texte.text()
+    f.annonce.hide()
+    f.dossier_affiche.serie.base = 0
     f._afficher_fiche()
     f._actualiser_commandes()
     assert f.volet.brouillon.isVisible() and f.commandes["brouillon"].isEnabled()

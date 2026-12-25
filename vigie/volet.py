@@ -2,7 +2,7 @@
 
 from PySide6.QtCore import QObject, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter
-from PySide6.QtWidgets import QAbstractButton, QHBoxLayout, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QAbstractButton, QGridLayout, QHBoxLayout, QVBoxLayout, QWidget
 
 from .composants import (
     Avatar, Bouton, Flot, Frise, Icone, Jauge, Mesure, Puce, etiquette, vider,
@@ -110,7 +110,7 @@ class Volet(QObject):
         super().__init__()
         self.fiches = {nom: Fiche(invite, largeur) for nom, invite, largeur in (
             ("score", "Le score s'affichera ici.", 240),
-            ("retour", "Le retour possible s'affichera ici.", 240),
+            ("retour", "Les actions possibles s'afficheront ici.", 270),
             ("compte", "Le compte s'affichera ici.", 318),
             ("contributions", "Contributions du compte en attente.", 250),
             ("versions", "Dernières versions en attente.", 240))}
@@ -161,21 +161,6 @@ class Volet(QObject):
         boutons.addWidget(contributions, 1)
         boutons.addWidget(discussion, 1)
         d.addLayout(boutons)
-        self.bloquer = Bouton("", touche="B", genre="secondaire")
-        self.bloquer.clicked.connect(lambda: actions["B"]())
-        d.addWidget(self.bloquer)
-        self.seuls = QWidget(objectName="transparent")
-        rang = QHBoxLayout(self.seuls)
-        rang.setContentsMargins(0, 0, 0, 0)
-        rang.setSpacing(4)
-        self.message = Bouton("Avertir seulement", touche="L")
-        self.message.setToolTip("Laisser un message sans toucher à la page")
-        self.message.clicked.connect(lambda: actions["L"]())
-        self.accueillir = Bouton("Accueillir", touche="N")
-        self.accueillir.clicked.connect(lambda: actions["N"]())
-        rang.addWidget(self.message, 1)
-        rang.addWidget(self.accueillir, 1)
-        d.addWidget(self.seuls)
         self.filtres = QWidget(objectName="transparent")
         rang = QVBoxLayout(self.filtres)
         rang.setContentsMargins(0, 4, 0, 0)
@@ -202,6 +187,9 @@ class Volet(QObject):
         corps_retour = self.fiches["retour"].corps
         d = QHBoxLayout()
         d.setSpacing(12)
+        self.constat = QWidget(objectName="transparent")
+        self.constat.setLayout(d)
+        d.setContentsMargins(0, 0, 0, 4)
         self.icone_action = Icone("retour", 22)
         d.addWidget(self.icone_action, 0, Qt.AlignmentFlag.AlignTop)
         textes = QVBoxLayout()
@@ -211,18 +199,33 @@ class Volet(QObject):
         textes.addWidget(self.action)
         textes.addWidget(self.motif)
         d.addLayout(textes, 1)
-        corps_retour.addLayout(d)
+        corps_retour.addWidget(self.constat)
         self.connexion = Bouton("Se connecter", "compte", genre="plein")
         self.connexion.clicked.connect(lambda: actions["connexion"]())
         corps_retour.addWidget(self.connexion)
         self.revenir = Bouton("", touche="R", genre="secondaire")
-        self.avertir = Bouton("", touche="E", genre="secondaire")
-        self.motiver = Bouton("Avec un motif", touche="M", genre="secondaire")
-        self.supprimer = Bouton("", "corbeille", touche="S", genre="secondaire", teinte="eleve")
+        self.avertir = Bouton("Et avertir", touche="E", genre="secondaire")
+        self.motiver = Bouton("Motif", touche="M", genre="secondaire")
+        self.message = Bouton("Message", touche="L", genre="secondaire")
+        self.bloquer = Bouton("", touche="B", genre="secondaire")
+        self.accueillir = Bouton("Accueillir", touche="N", genre="secondaire")
         self.brouillon = Bouton("Renvoyer au brouillon", "brouillon", touche="Maj+B",
                                 genre="secondaire", teinte="orange")
-        for b in (self.revenir, self.avertir, self.motiver, self.brouillon, self.supprimer):
+        self.supprimer = Bouton("", "corbeille", touche="S", genre="secondaire", teinte="eleve")
+        self.motiver.setToolTip("Choisir un motif et laisser un message de bonne foi")
+        self.message.setToolTip("Avertir sans toucher à la page")
+        self.actions = (self.revenir, self.avertir, self.motiver, self.message, self.bloquer,
+                        self.accueillir)
+        self.grille = QGridLayout()
+        self.grille.setSpacing(6)
+        self.grille.setColumnStretch(0, 1)
+        self.grille.setColumnStretch(1, 1)
+        corps_retour.addLayout(self.grille)
+        for i, b in enumerate(self.actions):  # dès maintenant : sans parent, ce seraient des fenêtres
+            self.grille.addWidget(b, i // 2, i % 2)
+        for b in (*self.actions, self.brouillon, self.supprimer):
             b.clicked.connect(lambda _=False, t=b.touche: actions[t]())
+        for b in (self.brouillon, self.supprimer):  # noms longs, sur toute la largeur
             corps_retour.addWidget(b)
         self.suite = etiquette("", "petit", True)
         corps_retour.addWidget(self.suite)
@@ -269,6 +272,14 @@ class Volet(QObject):
             ligne = LigneContribution(x, x.revid == m.revid)
             ligne.clicked.connect(lambda _=False, x=x: self.contribution.emit(x))
             self.lignes_contributions.addWidget(ligne)
+
+    def _ranger_actions(self):
+        """Deux par rang, sans trou à la place de celles qui sont impossibles."""
+        visibles = [b for b in self.actions if not b.isHidden()]
+        for b in self.actions:
+            self.grille.removeWidget(b)
+        for i, b in enumerate(visibles):
+            self.grille.addWidget(b, i // 2, i % 2)
 
     def _poser_puce_filtres(self):
         """Rappel en haut de la fiche, dont le détail est plus bas.
@@ -355,17 +366,18 @@ class Volet(QObject):
         self._poser_puce_filtres()
         self.fiches["score"].montrer(True)
         self.fiches["compte"].montrer(True)
-        self.fiches["retour"].montrer(bool(serie), (
-            "Modification trop ancienne : passe par l'historique." if dossier
-            else "Historique en attente."))
+        self.fiches["retour"].montrer(bool(dossier), "Historique en attente.")
         possible = False
+        # Rien à expliquer quand le bouton « Révoquer » suffit.
+        utile = True
         if serie:
             if operateur:
                 decision = choisir_action(operateur.droits, serie)
                 possible = connecte and decision.action is not Action.AUCUNE
                 verbe = "Révoquer" if decision.action is Action.REVOQUER else "Annuler"
+                utile = decision.action is not Action.REVOQUER or not connecte
                 self.revenir.changer(texte=verbe)
-                self.avertir.changer(texte=f"{verbe} et avertir")
+                self.avertir.setToolTip(f"{verbe} et avertir le compte pour vandalisme")
                 self.action.setText({
                     Action.REVOQUER: "Révocation possible", Action.ANNULER: "Annulation possible",
                     Action.AUCUNE: "Aucun retour possible",
@@ -376,7 +388,12 @@ class Volet(QObject):
                 self.action.setText("Retour possible")
                 self.motif.setText("Indique ton compte pour savoir si tu peux révoquer.")
                 self.icone_action.nom = "compte"
-            self.icone_action.update()
+        elif dossier:
+            self.action.setText("Modification trop ancienne")
+            self.motif.setText("Pour l'annuler, passe par l'historique.")
+            self.icone_action.nom = "ignorer"
+        self.icone_action.update()
+        self.constat.setVisible(utile)
         self.connexion.setVisible(not connecte)
         for b in (self.revenir, self.avertir, self.motiver, self.suite):
             b.setVisible(possible)
@@ -395,15 +412,16 @@ class Volet(QObject):
                 texte="Protéger la page" if "protect" in droits else "Demander la protection")
         creee = connecte and bool(operateur) and bool(serie) and serie.base == 0
         self.supprimer.setVisible(creee)
-        self.brouillon.setVisible(connecte and "move" in droits
+        self.brouillon.setVisible(creee and "move" in droits
                                   and refus_brouillon(m, versions) is None)
         self.supprimer.changer(
             texte="Supprimer la page" if "delete" in droits else "Demander la suppression")
-        self.bloquer.setVisible(connecte and bool(operateur) and m.auteur not in (
-            operateur.nom, AUTEUR_MASQUE))
-        self.seuls.setVisible(self.bloquer.isVisibleTo(self.bloquer.parentWidget()))
-        self.accueillir.setVisible(genre in (genres.TEMPORAIRE, genres.NOUVEAU))
+        autre = connecte and bool(operateur) and m.auteur not in (operateur.nom, AUTEUR_MASQUE)
+        self.bloquer.setVisible(autre)
+        self.message.setVisible(autre)
+        self.accueillir.setVisible(autre and genre in (genres.TEMPORAIRE, genres.NOUVEAU))
         self.bloquer.changer(texte="Bloquer" if "block" in droits else "Signaler")
+        self._ranger_actions()
 
         self.fiches["versions"].montrer(bool(versions))
         if versions:

@@ -1,10 +1,10 @@
 """Éléments d'interface dessinés par Vigie."""
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen
 from PySide6.QtWidgets import (
-    QAbstractButton, QButtonGroup, QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel, QLayout,
-    QSizePolicy, QTabBar, QVBoxLayout, QWidget,
+    QAbstractButton, QApplication, QButtonGroup, QCheckBox, QComboBox, QFrame, QHBoxLayout,
+    QLabel, QLayout, QSizePolicy, QTabBar, QVBoxLayout, QWidget,
 )
 
 from .icones import dessiner
@@ -698,3 +698,50 @@ class Choix(QComboBox):
         super().paintEvent(evenement)
         zone = QRectF(self.width() - 30, (self.height() - 18) / 2, 18, 18)
         dessiner(QPainter(self), "chevron", zone, couleurs()["discret"])
+
+
+class PoigneeFenetre(QObject):
+    """L'en-tête de Vigie agit comme une barre de titre : double-clic et glisser.
+
+    Sous Wayland, GNOME laisse Qt dessiner la barre de titre, et des doubles-clics s'y perdent.
+    """
+
+    def __init__(self, fenetre, entete, menus):
+        super().__init__(fenetre)
+        self.fenetre, self.menus = fenetre, menus
+        self._appui = None
+        for w in (entete, menus):
+            w.installEventFilter(self)
+
+    def basculer(self):
+        if self.fenetre.isMaximized() or self.fenetre.isFullScreen():
+            self.fenetre.showNormal()
+        else:
+            self.fenetre.showMaximized()
+
+    def eventFilter(self, objet, evenement):
+        genre = evenement.type()
+        if genre not in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick,
+                         QEvent.Type.MouseMove, QEvent.Type.MouseButtonRelease):
+            return False
+        point = evenement.position().toPoint()
+        if objet is self.menus and (self.menus.actionAt(point) or self.menus.activeAction()):
+            self._appui = None
+            return False
+        if genre == QEvent.Type.MouseMove:
+            if self._appui is None or (
+                    point - self._appui).manhattanLength() < QApplication.startDragDistance():
+                return False
+            self._appui = None
+            self.fenetre.windowHandle().startSystemMove()
+            return True
+        self._appui = None
+        if evenement.button() == Qt.MouseButton.LeftButton:
+            if genre == QEvent.Type.MouseButtonDblClick:
+                self.basculer()
+                return True
+            if genre == QEvent.Type.MouseButtonPress:
+                self._appui = point
+                # Accepté, sinon le mouvement et le second clic n'arriveraient pas ici.
+                return objet is not self.menus
+        return False

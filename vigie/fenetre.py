@@ -13,7 +13,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QAbstractScrollArea, QApplication, QDialog, QGridLayout, QHBoxLayout, QListView,
-    QMainWindow, QMenu, QMenuBar, QSizePolicy, QStackedWidget, QTextBrowser, QVBoxLayout, QWidget,
+    QMainWindow, QMenu, QMenuBar, QSizePolicy, QStackedWidget, QTextBrowser, QVBoxLayout, QWidget, QScrollArea,
 )
 
 from . import VERSION, coffre, genres, journal, maj, messages, plantage, source
@@ -26,7 +26,7 @@ from .accueil import Accueil, chemin_image, personnaliser
 from .api import ErreurApi, LimiteAtteinte
 from .attente import FileAttente
 from .commandes import TEINTES, Commandes, icone_menu
-from .composants import Annonce, BarreOnglets, Bouton, Flot, Icone, Point, Puce, Segments, cadre, etiquette, vider
+from .composants import Annonce, BarreOnglets, Bouton, Flot, Icone, Point, PoigneeFenetre, Puce, Segments, cadre, etiquette, vider
 from .console import Console
 from .configuration import configurer
 from .dialogues import (
@@ -42,7 +42,7 @@ from .liste import DessinLigne, ModeleListe, ecart, il_y_a
 from .modele import AUTEUR_MASQUE, Auteur, Avertissements
 from .panneaux import Atelier
 from .moderation import (
-    DemandeBrouillon, DemandeSuppression, Signalement, bloquer, createur, refus_brouillon,
+    DemandeBrouillon, DemandeSuppression, Signalement, bloquer, createur, est_creation, refus_brouillon,
     demander_protection, proteger, renvoyer_au_brouillon, signaler, supprimer,
 )
 from .nouveautes import DialogueNouveautes, depuis, versions
@@ -103,7 +103,7 @@ RACCOURCIS = [
     ("T", "Ouvrir la page de discussion du compte"),
     ("Maj+U, Maj+A", "Suivre le compte ou la page"),
     ("Ctrl+L", "Comptes et pages suivis"),
-    ("Ctrl+J", "Journal de tes actions"),
+    ("Ctrl+J", "Voir tes actions"),
     ("Ctrl+,", "Ajouter tes messages et tes motifs"),
     ("F1", "Afficher cette aide"),
 ]
@@ -249,7 +249,8 @@ class Fenetre(QMainWindow):
         v.setContentsMargins(10, 6, 10, 10)
         v.setSpacing(6)
         self._definir_commandes()
-        v.addWidget(self._entete())
+        entete = self._entete()
+        v.addWidget(entete)
         v.addWidget(self._barre_outils())
         liste, entete_liste = self._panneau_liste()
         self.panneau_diff = self._panneau_diff()
@@ -272,6 +273,7 @@ class Fenetre(QMainWindow):
         a.change.connect(self._panneaux_changes)
         v.addWidget(a, 1)
         self.setCentralWidget(corps)
+        self._poignee = PoigneeFenetre(self, entete, self.barre_menus)
         self.annonce = Annonce(self.panneau_diff)
         self.annonce.hide()
         self.notification = Annonce(self.panneau_diff, "message", en_haut=True)
@@ -328,7 +330,8 @@ class Fenetre(QMainWindow):
         self.bouton_version = Bouton(VERSION, description=f"Vigie {VERSION} : voir les mises à jour")
         self.bouton_version.clicked.connect(self._montrer_version)
         h.addWidget(self.bouton_version)
-        h.addWidget(self._barre_menus(), 1)
+        self.barre_menus = self._barre_menus()
+        h.addWidget(self.barre_menus, 1)
         self.segments_essai = Segments([("Essai", True), ("Réel", False)],
                                        self.reglages.essai, self._choisir_essai)
         self.segments_essai.setToolTip("En essai, Vigie décrit chaque action sans rien publier.")
@@ -555,8 +558,8 @@ class Fenetre(QMainWindow):
             vider=self.modele.lignes, precedente=self.parcours, suivante=m or self.modele.lignes,
             relue=m, onglet=m and not self.onglet, fermer_onglet=self.onglet,
             revoquer=possible, avertir=possible, motiver=possible,
-            supprimer=agir and serie and serie.base == 0,
-            brouillon=agir and dossier and not m.supprimee and self._peut("move")
+            supprimer=agir and est_creation(serie),
+            brouillon=agir and est_creation(serie) and self._peut("move")
             and refus_brouillon(m, dossier.versions) is None,
             bloquer=agir and compte and m.auteur != operateur.nom,
             contributions=compte, discussion=compte, suivre_compte=compte, suivre_page=m,
@@ -1705,7 +1708,8 @@ class Fenetre(QMainWindow):
             return
         refus = ("Cette page n'existe plus." if m.supprimee
                  else "Ton compte n'a pas le droit de renommer une page." if not self._peut("move")
-                 else refus_brouillon(m, dossier.versions))
+                 else "Maj+B ne sert que pour une création de page."
+                 if not est_creation(dossier.serie) else refus_brouillon(m, dossier.versions))
         if refus:
             self.annonce.montrer(refus)
             return
@@ -2260,11 +2264,17 @@ class Fenetre(QMainWindow):
         boite = Fugace(self)
         boite.setWindowTitle("Aide")
         v = QVBoxLayout(boite)
-        v.setContentsMargins(26, 22, 26, 20)
+        v.setContentsMargins(26, 22, 14, 20)
         v.setSpacing(16)
-        colonnes = QHBoxLayout()
+        contenu = QWidget(objectName="transparent")
+        colonnes = QHBoxLayout(contenu)
+        colonnes.setContentsMargins(0, 0, 12, 0)
         colonnes.setSpacing(44)
-        v.addLayout(colonnes)
+        defilement = QScrollArea()
+        defilement.setWidgetResizable(True)
+        defilement.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        defilement.setWidget(contenu)
+        v.addWidget(defilement)
         gauche, droite = QVBoxLayout(), QVBoxLayout()
         gauche.setSpacing(16)
         droite.setSpacing(8)
@@ -2289,6 +2299,12 @@ class Fenetre(QMainWindow):
         fermer = Bouton("Fermer", genre="plein")
         fermer.clicked.connect(boite.accept)
         v.addWidget(fermer, 0, Qt.AlignmentFlag.AlignRight)
+        boite.ensurePolished()
+        taille = contenu.sizeHint()
+        defilement.setMinimumWidth(taille.width() + 12)  # place de la barre de défilement
+        place = self.screen().availableGeometry().height() - 100  # barre de titre comprise
+        boite.resize(boite.sizeHint().width(), min(640, place, taille.height() + 110))
+        defilement.setFocus()  # les flèches font défiler
         boite.exec()
 
     def _menu_compte(self):

@@ -2,6 +2,13 @@
 
 Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2.0.0 pour un changement qui modifie les habitudes ou les réglages.
 
+## 1.12.0
+
+- **Colonne de droite allégée** : toutes les actions sont réunies dans le panneau « Agir », deux par rang, et seules les actions possibles s'affichent. Le panneau « Compte » ne garde que les informations sur le contributeur. Le nom d'un panneau empilé n'est plus écrit deux fois. Les touches ne changent pas.
+- **Renvoi au brouillon** (Maj+B) : proposé seulement quand la modification affichée crée la page.
+- **Aide** (F1) : la fenêtre tient toujours à l'écran, et son contenu défile.
+- **En-tête de la fenêtre** : un double-clic sur la zone vide à côté des menus agrandit ou réduit la fenêtre, et un glisser la déplace. Sous Ubuntu, la barre de titre ne réagissait pas toujours au double-clic.
+
 ## 1.11.0
 
 - **Nouveautés dans Vigie** : après une mise à jour, une fenêtre montre une seule fois ce qui a changé depuis ta version précédente. Le journal complet est dans Aide > « Nouveautés… ».

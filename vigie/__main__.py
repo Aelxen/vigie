@@ -91,6 +91,10 @@ def main():
         import ctypes
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Vigie.frwiki")
 
+    if sys.platform == "linux":
+        # Utile seulement là où Qt dessine la barre de titre : l'autre modèle ignore le double-clic.
+        os.environ.setdefault("QT_WAYLAND_DECORATION", "adwaita")
+
     app = QApplication(["vigie"])
     app.setStyle("Fusion")
     app.setApplicationName("Vigie")
