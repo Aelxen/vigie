@@ -3,8 +3,8 @@
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen
 from PySide6.QtWidgets import (
-    QAbstractButton, QComboBox, QButtonGroup, QFrame, QHBoxLayout, QLabel, QLayout, QSizePolicy,
-    QTabBar, QVBoxLayout, QWidget,
+    QAbstractButton, QButtonGroup, QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel, QLayout,
+    QSizePolicy, QTabBar, QVBoxLayout, QWidget,
 )
 
 from .icones import dessiner
@@ -38,7 +38,7 @@ def _police(base, delta=0.0, graisse=None):
 
 
 class Bouton(QAbstractButton):
-    """Bouton à icône, texte et touche. Genres : plein, secondaire ou nu."""
+    """Bouton à icône, texte et touche. Genres : plein, secondaire, info, inverse ou nu."""
 
     def __init__(self, texte="", icone=None, touche="", genre="nu", description="", teinte=None):
         super().__init__()
@@ -126,7 +126,9 @@ class Bouton(QAbstractButton):
         if self.genre == "plein":
             fond, encre = c["primaire"], c["sur_primaire"]
         elif self.genre == "inverse":  # sur le fond contrasté d'une annonce
-            encre = c["sur_primaire"]
+            fond, encre = c["bulle_survol"] if survol else None, c["sur_bulle"]
+        elif self.genre == "info":  # nouveauté à voir, sans l'éclat du bouton principal
+            fond, encre = c["info_fond"], c["info"]
         elif self.genre == "secondaire":
             fond = c["trait"] if survol else c["haut"]
         elif survol or self.isChecked():
@@ -134,7 +136,7 @@ class Bouton(QAbstractButton):
         if fond:
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(QColor(fond))
-            p.setOpacity(0.86 if self.genre == "plein" and survol else 1)
+            p.setOpacity(0.86 if self.genre in ("plein", "info") and survol else 1)
             p.drawRoundedRect(r, 9, 9)
             p.setOpacity(1)
         if self.hasFocus():
@@ -571,6 +573,38 @@ class Point(QWidget):
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QColor(couleurs()[self.cle]))
         p.drawEllipse(QPointF(5, 10), 4, 4)
+
+
+class Case(QCheckBox):
+    """Case à cocher aux couleurs du thème : celle de Qt perd son contour en sombre."""
+
+    COTE = 18
+
+    def sizeHint(self):
+        t = self.fontMetrics().size(0, self.text())
+        return QSize(self.COTE + 10 + t.width() + 4, max(self.COTE, t.height()) + 6)
+
+    minimumSizeHint = sizeHint
+
+    def hitButton(self, point):
+        return self.rect().contains(point)
+
+    def paintEvent(self, _):
+        c, p = couleurs(), QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if not self.isEnabled():
+            p.setOpacity(0.5)
+        case = QRectF(1, (self.height() - self.COTE) / 2, self.COTE, self.COTE)
+        coche = self.isChecked()
+        bord = c["focus"] if coche or self.hasFocus() else c["discret"]
+        p.setPen(QPen(QColor(bord), 2 if self.hasFocus() else 1.4))
+        p.setBrush(QColor(c["focus"] if coche else c["carte"]))
+        p.drawRoundedRect(case.adjusted(1, 1, -1, -1), 4, 4)
+        if coche:
+            dessiner(p, "coche", case.adjusted(2, 2, -2, -2), c["panneau"], 3)
+        p.setPen(QColor(c["texte"]))
+        p.drawText(QRectF(self.COTE + 10, 0, self.width() - self.COTE - 10, self.height()),
+                   Qt.AlignmentFlag.AlignVCenter, self.text())
 
 
 class Annonce(QFrame):

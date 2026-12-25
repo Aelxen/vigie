@@ -6,9 +6,9 @@ from pathlib import Path
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QImageReader, QPainter, QPainterPath
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QCheckBox, QDialog, QFileDialog, QHBoxLayout, QWidget
+from PySide6.QtWidgets import QDialog, QFileDialog, QHBoxLayout, QWidget
 
-from .composants import Bouton, etiquette
+from .composants import Bouton, Case, etiquette
 from .dialogues import Dialogue
 from .reglages import dossier
 from .theme import couleurs
@@ -182,7 +182,7 @@ class DialogueAccueil(Dialogue):
         rang.addWidget(self.origine)
         rang.addStretch(1)
         self.corps.addLayout(rang)
-        self.montrer = QCheckBox("Afficher l'image et la phrase")
+        self.montrer = Case("Afficher l'image et la phrase")
         self.montrer.setChecked(visible)
         self.corps.addWidget(self.montrer)
         self.erreur = etiquette("", "eleve", True)

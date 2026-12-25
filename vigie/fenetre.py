@@ -2087,7 +2087,7 @@ class Fenetre(QMainWindow):
     def _annoncer_version(self, version):
         """Garde la proposition dans l'en-tête jusqu'à ce que l'opérateur réponde."""
         proposer = maj.plus_recente(version) and version not in maj.reportees
-        self.bouton_version.genre = "plein" if proposer else "nu"
+        self.bouton_version.genre = "info" if proposer else "nu"
         self.bouton_version.changer(
             texte=f"{VERSION} · {version} disponible" if proposer else VERSION)
         if proposer and version != self._version_annoncee:

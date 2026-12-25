@@ -3,12 +3,12 @@
 from PySide6.QtCore import Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
-    QCheckBox, QDialog, QFrame, QHBoxLayout, QLineEdit, QVBoxLayout, QWidget,
+    QDialog, QFrame, QHBoxLayout, QLineEdit, QVBoxLayout, QWidget,
 )
 
 from . import VERSION, coffre, journal, maj
 from .actions import Message, motif_libre, texte_libre
-from .composants import Bouton, Choix, Icone, cadre, etiquette
+from .composants import Bouton, Case, Choix, Icone, cadre, etiquette
 from .modele import AUTEUR_MASQUE, lire_date
 from .moderation import (
     DUREE_TEMPORAIRE, DUREES, MOTIFS_BLOCAGE, MOTIFS_BROUILLON, Critere, DemandeBlocage,
@@ -258,7 +258,7 @@ class Authentification(Dialogue):
         self.prerempli = coffre.lire(self.nom()) or "" if self.nom() else ""
         self.mot_de_passe.setText(self.prerempli)
         self.saisie.textEdited.connect(self._changer_nom)
-        self.garder = QCheckBox("Se souvenir de mon nom et de mon mot de passe")
+        self.garder = Case("Se souvenir de mon nom et de mon mot de passe")
         self.garder.setChecked(reglages.memoriser)
         self.corps.addWidget(self.garder)
         self.message = etiquette("", "discret", True)
@@ -407,7 +407,7 @@ class DialogueSuppression(Dialogue):
         self.corps.addWidget(self.choix)
         self.libre = self.champ("Écris le motif")
         self.libre.hide()
-        self.prevenir = QCheckBox()
+        self.prevenir = Case()
         self.corps.addWidget(self.prevenir)
         self.apercu = self.bouton_apercu(lambda: apercevoir(self, message_suppression(
             self.m, self.critere(), self.avertissements)))
@@ -462,7 +462,7 @@ class DialogueBrouillon(Dialogue):
         self.choix = Choix([*MOTIFS_BROUILLON, ("Autre motif…", "autre")], "Choisis un motif")
         self.corps.addWidget(self.choix)
         self.precision = self.champ("Précision, facultative")
-        self.redirection = QCheckBox("Demander la suppression de la redirection")
+        self.redirection = Case("Demander la suppression de la redirection")
         self.redirection.setChecked(True)
         self.redirection.setVisible(not sans_trace)
         self.corps.addWidget(self.redirection)
@@ -517,11 +517,11 @@ class DialogueBlocage(Dialogue):
         self.corps.addWidget(self.duree)
         self.corps.addWidget(self.motif)
         self.precision = self.champ("Précision, facultative")
-        self.discussion = QCheckBox("Le laisser écrire sur sa page de discussion")
+        self.discussion = Case("Le laisser écrire sur sa page de discussion")
         self.discussion.setChecked(True)
-        self.courriel = QCheckBox("Le laisser envoyer des courriels")
+        self.courriel = Case("Le laisser envoyer des courriels")
         self.courriel.setChecked(True)
-        self.prevenir = QCheckBox("Laisser un message sur sa page de discussion")
+        self.prevenir = Case("Laisser un message sur sa page de discussion")
         self.prevenir.setChecked(True)
         for case in (self.discussion, self.courriel, self.prevenir):
             self.corps.addWidget(case)

@@ -5,6 +5,7 @@ l'état du flux.
 """
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QApplication
 
 CLAIR = {
@@ -17,6 +18,8 @@ CLAIR = {
     "info": "#1f5fbf", "info_fond": "#e4eefb", "direct": "#1f9254",
     "violet": "#7a45c8", "turquoise": "#0b7f8a", "orange": "#c75a00",
     "retrait": "#fdf1ec", "retrait_vif": "#f8c9b8", "retrait_encre": "#8a2a0d",
+    "bulle": "#15181d", "bulle_trait": "#15181d", "sur_bulle": "#ffffff",
+    "bulle_survol": "#343a42",
     "ajout": "#ebf5fd", "ajout_vif": "#b4daf6", "ajout_encre": "#0b4672",
 }
 SOMBRE = {
@@ -29,6 +32,8 @@ SOMBRE = {
     "info": "#82b4ff", "info_fond": "#17294a", "direct": "#4fce88",
     "violet": "#b99aff", "turquoise": "#4fd0d9", "orange": "#ff9d4d",
     "retrait": "#2b1c18", "retrait_vif": "#71341f", "retrait_encre": "#ffcdb8",
+    "bulle": "#262b32", "bulle_trait": "#454d58", "sur_bulle": "#eceef1",
+    "bulle_survol": "#39404a",
     "ajout": "#142534", "ajout_vif": "#1d5480", "ajout_encre": "#c4e4fc",
 }
 
@@ -54,7 +59,22 @@ def accorder(theme):
         voulu == Qt.ColorScheme.Unknown and styles.colorScheme() == Qt.ColorScheme.Dark
     )
     _actives = SOMBRE if sombre else CLAIR
+    QApplication.setPalette(_palette(_actives))
     return _actives
+
+
+def _palette(c):
+    """Pour ce que la feuille de style ne dessine pas, comme les filets de Qt."""
+    p = QPalette()
+    for role, cle in (
+        ("Window", "panneau"), ("WindowText", "texte"), ("Base", "carte"), ("Text", "texte"),
+        ("AlternateBase", "panneau"), ("Button", "haut"), ("ButtonText", "texte"),
+        ("ToolTipBase", "bulle"), ("ToolTipText", "sur_bulle"), ("PlaceholderText", "discret"),
+        ("Highlight", "focus"), ("HighlightedText", "panneau"),
+        ("Light", "trait"), ("Midlight", "trait"), ("Mid", "trait"), ("Dark", "trait"),
+    ):
+        p.setColor(getattr(QPalette.ColorRole, role), QColor(c[cle]))
+    return p
 
 
 def feuille(c):
@@ -78,9 +98,9 @@ def feuille(c):
     QFrame#segments {{ background: {c['carte']}; border-radius: 9px; }}
     QFrame#avis {{ background: {c['moyen_fond']}; border-radius: 9px; }}
     QFrame#avis QLabel {{ color: {c['moyen']}; font-weight: 600; }}
-    QFrame#annonce {{ background: {c['primaire']}; border-radius: 12px; }}
-    QFrame#annonce QLabel {{ color: {c['sur_primaire']}; }}
-    QCheckBox {{ spacing: 9px; }}
+    QFrame#annonce {{ background: {c['bulle']}; border: 1px solid {c['bulle_trait']};
+        border-radius: 12px; }}
+    QFrame#annonce QLabel {{ color: {c['sur_bulle']}; }}
     QFrame#filet {{ background: {c['trait']}; border: none; }}
     QSplitter::handle {{ background: transparent; image: none; }}
     QLabel {{ background: transparent; }}
@@ -136,13 +156,12 @@ def feuille(c):
         outline: none; padding: 4px; selection-background-color: {c['haut']};
         selection-color: {c['texte']}; }}
     QComboBox QAbstractItemView::item {{ min-height: 28px; padding: 2px 6px; }}
-    QCheckBox:disabled {{ color: {c['discret']}; }}
     QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}
     QScrollBar::handle:vertical {{ background: {c['haut']}; border-radius: 3px;
         min-height: 36px; }}
     QScrollBar::handle:vertical:hover {{ background: {c['discret']}; }}
     QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; width: 0; }}
     QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
-    QToolTip {{ background: {c['primaire']}; color: {c['sur_primaire']}; border: none;
-        padding: 5px 8px; }}
+    QToolTip {{ background: {c['bulle']}; color: {c['sur_bulle']};
+        border: 1px solid {c['bulle_trait']}; padding: 5px 8px; }}
     """

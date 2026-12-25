@@ -2,6 +2,10 @@
 
 Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2.0.0 pour un changement qui modifie les habitudes ou les réglages.
 
+## 1.6.2
+
+- En thème sombre, les annonces, les infobulles et la notification de mise à jour ne sont plus blanches. Les cases à cocher suivent aussi le thème.
+
 ## 1.6.1
 
 - Les noms des boutons suivent les droits du compte dès la connexion. Sans le droit de bloquer, supprimer ou révoquer, « Signaler », « Demander la suppression » et « Annuler » s'affichent même quand aucune modification n'est ouverte.

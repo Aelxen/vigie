@@ -76,3 +76,15 @@ def test_vider_la_liste(f):  # noqa: F811
     assert f.annonce.texte.text().startswith(f"{n} modifications")
     f.annonce.bouton.click()
     assert len(f.modele.lignes) == n and f.bouton_vider.isEnabled()
+
+
+def test_annonces_sombres_en_theme_sombre():
+    from vigie.theme import CLAIR, SOMBRE
+
+    def clarte(couleur):
+        return QColor(couleur).lightness()
+
+    assert CLAIR.keys() == SOMBRE.keys()
+    for cle in ("bulle", "info_fond"):
+        assert clarte(SOMBRE["panneau"]) < clarte(SOMBRE[cle]) < 80
+    assert clarte(SOMBRE["sur_bulle"]) > 200
