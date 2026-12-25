@@ -2,14 +2,18 @@
 
 import re
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 from .api import ErreurApi
 from .diff import analyser, page_creee
-from .modele import AUTEUR_MASQUE, Auteur, Avertissements, Modification, Serie, lire_date, lire_ores
+from .modele import (
+    AUTEUR_MASQUE, Auteur, Avertissements, Declenchement, Instabilite, Modification, Serie,
+    lire_date, lire_ores,
+)
 
 PROPS_RC = "title|ids|sizes|flags|user|userid|comment|timestamp|tags|oresscores"
 PAGES_MAX = 5
+JOURS_FILTRES = 90
 
 
 @dataclass(frozen=True)
@@ -20,6 +24,7 @@ class Dossier:
     serie: Serie | None
     lignes: list
     avertissements: Avertissements
+    instabilite: Instabilite | None = None
 
 
 def modifications_recentes(client, depuis=None):
@@ -106,11 +111,15 @@ def relire(client, revids):
 
 def historique(client, m, fond=False):
     """Versions récentes de la page, de la plus récente à la plus ancienne."""
-    reponse = client.lire(
-        fond=fond, action="query", prop="revisions", titles=m.page, rvlimit="30",
-        rvprop="ids|user|timestamp|size|comment|tags",
-    )
-    return reponse["query"]["pages"][0].get("revisions", [])
+    return _page(client, m, fond).get("revisions", [])
+
+
+def _page(client, m, fond):
+    """Versions récentes et protections, en une seule requête."""
+    return client.lire(
+        fond=fond, action="query", prop="revisions|info", titles=m.page, rvlimit="30",
+        rvprop="ids|user|timestamp|size|comment|tags", inprop="protection",
+    )["query"]["pages"][0]
 
 
 def contenu(client, titre, fond=False):
@@ -149,6 +158,18 @@ def contributions(client, nom, temporaire=False):
     )
     return [Modification.depuis_contribution(c, temporaire)
             for c in reponse["query"]["usercontribs"] if c.get("revid")]
+
+
+def filtres(client, nom):
+    """Filtres anti-abus déclenchés par le compte, du plus récent au plus ancien."""
+    limite = datetime.now(timezone.utc) - timedelta(days=JOURS_FILTRES)
+    reponse = client.lire(
+        fond=True, action="query", list="abuselog", afluser=nom, afllimit="50",
+        aflend=limite.strftime("%Y-%m-%dT%H:%M:%SZ"), aflprop="ids|filter|title|result|timestamp",
+    )
+    # Les filtres de test de frwiki notent des modifications sans rien leur reprocher.
+    return [Declenchement.depuis_api(e) for e in reponse["query"]["abuselog"]
+            if not e.get("filter", "").startswith("Filtre de test")]
 
 
 @dataclass(frozen=True)
@@ -197,7 +218,8 @@ def diff(client, avant, apres, fond=False):
 
 def dossier(client, m, fond=False):
     """Historique, série, diff cumulé et avertissements déjà reçus."""
-    versions = historique(client, m, fond)
+    page = _page(client, m, fond)
+    versions = page.get("revisions", [])
     serie = Serie.depuis_historique(versions, m.revid)
     if serie:
         lignes = diff(client, serie.base, serie.derniere, fond)
@@ -206,4 +228,7 @@ def dossier(client, m, fond=False):
     recus = Avertissements()
     if client.connecte and m.auteur != AUTEUR_MASQUE:
         recus = avertissements(client, m.auteur, fond)
-    return Dossier(versions, serie, lignes, recus)
+    # Les pages de discussion et du projet, dont le bac à sable, suivent d'autres usages.
+    concernee = m.espace % 2 == 0 and m.espace != 4
+    instabilite = Instabilite.lire(versions, page.get("protection", ())) if concernee else None
+    return Dossier(versions, serie, lignes, recus, instabilite)

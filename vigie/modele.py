@@ -1,5 +1,6 @@
 """Objets manipulés par l'application, construits depuis les réponses de l'API."""
 
+import math
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -7,6 +8,10 @@ from datetime import datetime, timedelta, timezone
 BALISES_RETOUR = {"mw-undo", "mw-rollback", "mw-manual-revert", "app-rollback"}
 GROUPES_CONFIANCE = {"autopatrolled", "rollbacker", "sysop", "bureaucrat", "bot"}
 AUTEUR_MASQUE = "(nom masqué)"
+EFFETS_BLOQUANTS = {"disallow", "block", "rangeblock", "blockautopromote", "degroup"}
+DUREE_INSTABILITE = timedelta(days=5)
+COMPTES_INSTABILITE = 3  # comptes différents dont une modification a été annulée
+RETOURS_INSTABILITE = 2
 DUREE_AVERTISSEMENT = timedelta(days=7)  # comme la configuration Huggle de frwiki
 MOIS = ("janvier février mars avril mai juin juillet août septembre octobre novembre "
         "décembre").split()
@@ -167,6 +172,64 @@ class Serie:
             auteur_precedent=precedent.get("user", AUTEUR_MASQUE) if precedent else None,
             annulee="mw-reverted" in versions[fin].get("tags", ()),
         )
+
+
+@dataclass(frozen=True)
+class Instabilite:
+    """Page souvent révoquée ces derniers jours, sans protection en place."""
+
+    annulees: int
+    comptes: int
+    jours: int
+
+    def __str__(self):
+        jours = f"{self.jours} jours" if self.jours > 1 else "24 heures"
+        return f"{self.annulees} modifications annulées en {jours}, de {self.comptes} comptes"
+
+    @classmethod
+    def lire(cls, versions, protections, maintenant=None):
+        """None si la page est calme, ou déjà protégée en modification."""
+        if any(p["type"] == "edit" for p in protections):
+            return None
+        maintenant = maintenant or datetime.now(timezone.utc)
+        recentes = [v for v in versions
+                    if maintenant - lire_date(v["timestamp"]) <= DUREE_INSTABILITE]
+        annulees = [v for v in recentes if "mw-reverted" in v.get("tags", ())]
+        comptes = {v["user"] for v in annulees if "user" in v}
+        # Un seul retour peut annuler d'un coup une longue série de modifications.
+        retours = sum(bool(BALISES_RETOUR & set(v.get("tags", ()))) for v in recentes)
+        if len(comptes) < COMPTES_INSTABILITE or retours < RETOURS_INSTABILITE:
+            return None
+        duree = maintenant - min(lire_date(v["timestamp"]) for v in annulees)
+        return cls(len(annulees), len(comptes), max(1, math.ceil(duree / timedelta(days=1))))
+
+
+@dataclass(frozen=True)
+class Declenchement:
+    """Entrée du journal des filtres anti-abus."""
+
+    numero: int
+    filtre: str
+    page: str
+    date: datetime
+    effets: frozenset
+
+    @property
+    def bloquee(self):
+        return bool(self.effets & EFFETS_BLOQUANTS)
+
+    @property
+    def etat(self):
+        if self.bloquee:
+            return "bloquée"
+        return ("avertie" if "warn" in self.effets else "balisée" if "tag" in self.effets
+                else "notée")
+
+    @classmethod
+    def depuis_api(cls, e):
+        return cls(e["id"], e.get("filter") or "Filtre sans nom", e.get("title", "(titre masqué)"),
+                   lire_date(e["timestamp"]),
+                   frozenset(filter(None, e.get("result", "").split(","))))
 
 
 @dataclass(frozen=True)

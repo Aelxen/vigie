@@ -2,6 +2,11 @@
 
 Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2.0.0 pour un changement qui modifie les habitudes ou les réglages.
 
+## 1.9.0
+
+- **Protection proposée au bon moment** : quand les modifications d'au moins trois comptes ont été annulées en cinq jours, le panneau « Agir » l'indique et propose de protéger la page, ou d'en demander la protection avec ce constat. Rien n'apparaît si la page est déjà protégée.
+- **Filtres anti-abus** : le panneau « Compte » montre les filtres que le compte a déclenchés en 90 jours, y compris pour ses tentatives bloquées, qui ne sont dans aucun historique. Un clic ouvre l'entrée du journal sur frwiki.
+
 ## 1.8.1
 
 - Le bouton « Se connecter avec le navigateur » est grisé tant que Wikimedia n'a pas validé la connexion OAuth de Vigie. Connecte-toi avec ton mot de passe, comme avant.

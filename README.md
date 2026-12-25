@@ -24,6 +24,7 @@ Huggle existe depuis 2008 et rend toujours service, mais son interface a vieilli
 - **Trier par risque.** Chaque modification reçoit un score de 0 à 100, tiré des modèles ORES et Lift Wing de Wikimedia. Un score élevé signale une modification à regarder, il ne prouve pas un vandalisme.
 - **Agir en une touche.** Révoquer, avertir, accueillir, signaler, avec les modèles de frwiki ou tes propres messages.
 - **S'adapter à tes droits.** Révocation ou annulation, suppression ou demande de suppression, blocage ou signalement.
+- **Voir le contexte.** Les contributions du compte, les filtres anti-abus qu'il a déclenchés, et les pages si souvent annulées qu'une protection se discute.
 - **Suivre un compte ou une page.** Leurs modifications passent en haut de la liste.
 - **Essayer sans risque.** Au départ, le mode Essai décrit chaque action sans rien publier. Le mode Réel, en haut à droite, publie tout de suite.
 

@@ -92,13 +92,15 @@ def decrire(p):
                     else "lecture des modifications récentes")
         if p.get("list") == "usercontribs":
             return f"contributions de « {p.get('ucuser')} »"
+        if p.get("list") == "abuselog":
+            return f"filtres déclenchés par « {p.get('afluser')} »"
         if p.get("list") == "users":
             return "lecture de " + _nombre(p.get("ususers", ""), "compte", "comptes")
         if p.get("meta") == "tokens":
             return "demande d'un jeton"
         if p.get("meta") == "userinfo":
             return "lecture de tes droits"
-        if p.get("prop") == "revisions":
+        if p.get("prop", "").startswith("revisions"):
             quoi = "contenu" if p.get("rvprop") == "content" else "historique"
             if titre:
                 return f"{quoi} de « {titre} »"

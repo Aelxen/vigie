@@ -149,6 +149,8 @@ class Fenetre(QMainWindow):
         self.messages = messages.charger()
         self.file.suivis = Suivis.charger()
         self.contributions = {}  # compte -> (instant, dernières modifications)
+        self.filtres = {}  # compte -> (instant, filtres anti-abus déclenchés)
+        self.pages_traitees = set()  # protégées, ou protection demandée
         self.actes = []  # actions de la session, pour le journal
         self._envois = set()  # comptes à qui un message est en train de partir
         self.onglets = []  # modifications gardées, en plus du flux
@@ -244,8 +246,9 @@ class Fenetre(QMainWindow):
         self.panneau_diff = self._panneau_diff()
         self.panneau_diff.installEventFilter(self)
         self.barre_outils.installEventFilter(self)
-        self.volet = Volet({t: self._action(t) for t in (*"UTREMSBLN", "Maj+B", "connexion")})
+        self.volet = Volet({t: self._action(t) for t in (*"UTREMSBLN", "Maj+B", "Maj+P", "connexion")})
         self.volet.contribution.connect(self._ouvrir_dans_onglet)
+        self.volet.filtre.connect(self._ouvrir_filtre)
         self.console = Console()
         a = self.atelier = Atelier(self.panneau_diff)
         a.ajouter("liste", "Liste", liste, entete_liste)
@@ -1483,23 +1486,40 @@ class Fenetre(QMainWindow):
     # --- contributions du compte ----------------------------------------------
 
     def _lire_contributions(self, m):
-        """Montre les autres modifications du compte affiché, lues au plus une fois par minute."""
-        garde = self.contributions.get(m.auteur)
-        self.volet.montrer_contributions(m, garde and garde[1])
+        self._lire_du_compte(
+            m, self.contributions, "contributions",
+            lambda: source.contributions(self.client, m.auteur, m.temporaire),
+            lambda liste: self.volet.montrer_contributions(m, liste))
+
+    def _lire_filtres(self, m):
+        self._lire_du_compte(m, self.filtres, "filtres déclenchés",
+                             lambda: source.filtres(self.client, m.auteur),
+                             self.volet.montrer_filtres)
+
+    def _ouvrir_filtre(self, declenchement):
+        if declenchement:
+            self._ouvrir(title=f"Special:AbuseLog/{declenchement.numero}")
+        elif self.courante:
+            self._ouvrir(title="Special:AbuseLog", wpSearchUser=self.courante.auteur)
+
+    def _lire_du_compte(self, m, cache, quoi, lire, montrer):
+        """Montre ce que `lire` donne du compte affiché, lu au plus une fois par minute."""
+        garde = cache.get(m.auteur)
+        montrer(garde and garde[1])
         if (m.auteur == AUTEUR_MASQUE or not self.client.identifie
                 or garde and time.monotonic() - garde[0] < FRAICHEUR):
             return
 
         def recevoir(liste):
-            self.contributions[m.auteur] = (time.monotonic(), liste)
-            while len(self.contributions) > 50:
-                self.contributions.pop(next(iter(self.contributions)))
+            cache[m.auteur] = (time.monotonic(), liste)
+            while len(cache) > 50:
+                cache.pop(next(iter(cache)))
             if self.courante is m:
-                self.volet.montrer_contributions(m, liste)
+                montrer(liste)
 
         self.executeur.lancer(
-            lambda: source.contributions(self.client, m.auteur, m.temporaire), recevoir,
-            lambda e: journal.noter("Compte", f"contributions de {m.auteur} non lues : {e}",
+            lire, recevoir,
+            lambda e: journal.noter("Compte", f"{quoi} de {m.auteur} : lecture impossible, {e}",
                                     "moyen"), priorite=1)
 
     # --- suppression et blocage -----------------------------------------------
@@ -1587,7 +1607,8 @@ class Fenetre(QMainWindow):
                 self.annonce.montrer("Cette page n'existe plus.")
                 return
             essai = self.demo or self.reglages.essai
-            boite = DialogueDemandeProtection(self, m.page, essai)
+            instable = self._instabilite(m)
+            boite = DialogueDemandeProtection(self, m.page, essai, str(instable or ""))
             if boite.exec() == QDialog.DialogCode.Accepted:
                 motif = boite.motif()
                 self._publier_protection(
@@ -1611,13 +1632,24 @@ class Fenetre(QMainWindow):
             demande = boite.demande()
             self._publier_protection(m, lambda: proteger(self.client, demande, essai))
 
+    def _instabilite(self, m):
+        """Révocations répétées qui justifient de proposer une protection, ou None."""
+        dossier = self.dossier_affiche
+        if not dossier or m.supprimee or m.page in self.pages_traitees:
+            return None
+        return dossier.instabilite
+
     def _publier_protection(self, m, fonction):
         lien = {"title": "Spécial:Journal/protect", "page": m.page}
+        essai = self.demo or self.reglages.essai
 
         def fait(bilan):
             self._actions_encours -= 1
             self._noter_bilan(bilan, **lien)
             self.annonce.montrer(bilan.texte, durable=bilan.incident)
+            if not essai:
+                self.pages_traitees.add(m.page)
+                self._afficher_fiche()
 
         def echec(erreur):
             self._actions_encours -= 1
@@ -1913,6 +1945,7 @@ class Fenetre(QMainWindow):
         self._montrer_details(True)
         self.titre.setText(m.page)
         self.volet.montrer_contributions(m, None)
+        self.volet.montrer_filtres(None)
         self.sous_titre.setText(m.commentaire or "Sans résumé de modification")
         self._poser_puces(m)
         self._afficher_fiche()
@@ -1961,11 +1994,17 @@ class Fenetre(QMainWindow):
         self._afficher_fiche()
         self._lire_statuts(dossier)
         self._lire_contributions(m)
+        self._lire_filtres(m)
         self.texte.verticalScrollBar().setValue(0)
         serie = dossier.serie
         if serie and serie.nombre > 1:
             n = f"{serie.nombre}" if serie.complete else f"{serie.nombre} ou plus"
             self.puces.addWidget(Puce(f"{n} modifications réunies", "moyen"))
+        instable = self._instabilite(m)
+        if instable:  # visible même si le panneau « Agir » est replié
+            puce = Puce("Page souvent annulée", "eleve", "proteger")
+            puce.setToolTip(f"{instable}. Maj+P pour la protection.")
+            self.puces.addWidget(puce)
         if m.supprimee:
             self._avertir("Cette page vient d'être supprimée.")
         elif serie and serie.annulee:
@@ -2070,7 +2109,8 @@ class Fenetre(QMainWindow):
         m = self.courante
         if m:
             self.volet.montrer(m, self.file.risque(m), self.file.auteurs,
-                               None if m.supprimee else self.dossier_affiche, self.operateur, self.client.connecte)
+                               None if m.supprimee else self.dossier_affiche, self.operateur,
+                               self.client.connecte, self._instabilite(m))
 
     # --- navigateur et boîtes de dialogue -------------------------------------
 

@@ -646,7 +646,7 @@ class DialogueProtection(Dialogue):
 class DialogueDemandeProtection(Dialogue):
     """Demande de protection aux administrateurs."""
 
-    def __init__(self, parent, page, essai):
+    def __init__(self, parent, page, essai, constat=""):
         super().__init__(parent, "Protection", f"Demander la protection de «\u00a0{page}\u00a0»")
         self.corps.addWidget(etiquette(f"La demande ira sur {PAGE_PROTECTION}.", "discret", True))
         self.choix = Choix([*MOTIFS_PROTECTION[:4], ("Autre motif…", "autre")], "Choisis un motif")
@@ -654,6 +654,7 @@ class DialogueDemandeProtection(Dialogue):
         self.precision = self.champ("Précision, facultative")
         self.pied(essai)
         self.boutons("Ne rien faire", "Demander")
+        self.precision.setText(constat)
         self.choix.currentIndexChanged.connect(self._changer)
         self.precision.textChanged.connect(self._changer)
         self._changer()

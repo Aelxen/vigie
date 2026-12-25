@@ -14,6 +14,7 @@ from .liste import NIVEAUX, ecart, il_y_a, nombre
 from .modele import AUTEUR_MASQUE, lire_date
 from .moderation import refus_brouillon
 from .panneaux import Fiche
+from .source import JOURS_FILTRES
 from .theme import couleurs
 
 GROUPES = {
@@ -23,31 +24,28 @@ GROUPES = {
 }
 VERSIONS_MONTREES = 6
 CONTRIBUTIONS_MONTREES = 8
+FILTRES_MONTRES = 3
+TONS_FILTRE = {"bloquée": "eleve", "avertie": "moyen"}
 ICONES_ACTION = {Action.REVOQUER: "retour", Action.ANNULER: "retour", Action.AUCUNE: "ignorer"}
 
 
-class LigneContribution(QAbstractButton):
-    """Une autre modification du compte. Un clic l'ouvre dans un onglet."""
+class Ligne(QAbstractButton):
+    """Deux rangs de texte, chacun avec une mention à droite. Un clic ouvre le détail."""
 
-    def __init__(self, m, affichee):
+    def __init__(self, titre, detail, chiffre="", etat="", ton="discret", ouvrable=True):
         super().__init__()
-        self.m, self.affichee = m, affichee
+        self.titre, self.detail = titre, detail
+        self.chiffre, self.etat, self.ton = chiffre, etat, ton
         self.setFixedHeight(42)
-        self.setEnabled(not affichee)
+        self.setEnabled(ouvrable)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setAttribute(Qt.WidgetAttribute.WA_Hover)
-        if not affichee:
+        if ouvrable:
             self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setAccessibleName(f"{m.page}, {self._etat()}")
-        self.setToolTip("\n".join(filter(None, (m.page, m.commentaire))))
+        self.setAccessibleName(f"{titre}, {etat}")
 
     def sizeHint(self):
         return QSize(200, 42)
-
-    def _etat(self):
-        if self.affichee:
-            return "affichée"
-        return "annulée" if self.m.deja_annulee else ""
 
     def paintEvent(self, _):
         c, p = couleurs(), QPainter(self)
@@ -60,28 +58,46 @@ class LigneContribution(QAbstractButton):
         gauche = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
         haut = QRectF(6, 3, self.width() - 12, 19)
         bas = haut.translated(0, 18)
-        delta = ecart(self.m.ecart)
         p.setPen(QColor(c["discret"]))
-        p.drawText(haut, droite, delta)
-        place = haut.width() - p.fontMetrics().horizontalAdvance(delta) - 8
+        p.drawText(haut, droite, self.chiffre)
+        place = haut.width() - p.fontMetrics().horizontalAdvance(self.chiffre) - 8
         p.setPen(QColor(c["texte"]))
         p.drawText(haut, gauche, p.fontMetrics().elidedText(
-            self.m.page, Qt.TextElideMode.ElideRight, int(place)))
-        p.setPen(QColor(c["eleve"] if self.m.deja_annulee else c["discret"]))
-        etat = self._etat()
-        p.drawText(bas, droite, etat)
-        place = bas.width() - p.fontMetrics().horizontalAdvance(etat) - 8
+            self.titre, Qt.TextElideMode.ElideRight, int(place)))
+        p.setPen(QColor(c[self.ton]))
+        p.drawText(bas, droite, self.etat)
+        place = bas.width() - p.fontMetrics().horizontalAdvance(self.etat) - 8
         p.setPen(QColor(c["discret"]))
-        quand = f"il y a {il_y_a(self.m.date)}"
         p.drawText(bas, gauche, p.fontMetrics().elidedText(
-            f"{quand} · {self.m.commentaire}" if self.m.commentaire else quand,
-            Qt.TextElideMode.ElideRight, int(place)))
+            self.detail, Qt.TextElideMode.ElideRight, int(place)))
+
+
+class LigneContribution(Ligne):
+    """Une autre modification du compte. Un clic l'ouvre dans un onglet."""
+
+    def __init__(self, m, affichee):
+        quand = f"il y a {il_y_a(m.date)}"
+        super().__init__(
+            m.page, f"{quand} · {m.commentaire}" if m.commentaire else quand, ecart(m.ecart),
+            "affichée" if affichee else "annulée" if m.deja_annulee else "",
+            "eleve" if m.deja_annulee else "discret", not affichee)
+        self.setToolTip("\n".join(filter(None, (m.page, m.commentaire))))
+
+
+class LigneFiltre(Ligne):
+    """Un filtre anti-abus déclenché. Un clic ouvre l'entrée du journal sur frwiki."""
+
+    def __init__(self, d):
+        super().__init__(d.filtre, f"il y a {il_y_a(d.date)} · {d.page}", etat=d.etat,
+                         ton=TONS_FILTRE.get(d.etat, "discret"))
+        self.setToolTip(f"{d.filtre}\n{d.page}")
 
 
 class Volet(QObject):
     """Chaque fiche va dans son panneau ; elles se remplissent ensemble."""
 
     contribution = Signal(object)  # Modification choisie dans les contributions
+    filtre = Signal(object)  # Declenchement choisi, ou None pour tout le journal du compte
 
     def __init__(self, actions):
         """`actions` : touche -> fonction, pour les boutons."""
@@ -128,6 +144,7 @@ class Volet(QObject):
         haut.addLayout(textes, 1)
         d.addLayout(haut)
         self.statuts = Flot()
+        self._declenches = self._puce_filtres = None
         d.addLayout(self.statuts)
         boutons = QHBoxLayout()
         boutons.setSpacing(4)
@@ -153,6 +170,20 @@ class Volet(QObject):
         rang.addWidget(self.message, 1)
         rang.addWidget(self.accueillir, 1)
         d.addWidget(self.seuls)
+        self.filtres = QWidget(objectName="transparent")
+        rang = QVBoxLayout(self.filtres)
+        rang.setContentsMargins(0, 4, 0, 0)
+        rang.setSpacing(4)
+        self.bilan_filtres = etiquette("", "petit", True)
+        rang.addWidget(self.bilan_filtres)
+        self.lignes_filtres = QVBoxLayout()
+        self.lignes_filtres.setSpacing(0)
+        rang.addLayout(self.lignes_filtres)
+        self.tous_les_filtres = Bouton("Voir tous les filtres")
+        self.tous_les_filtres.clicked.connect(lambda: self.filtre.emit(None))
+        rang.addWidget(self.tous_les_filtres)
+        self.filtres.hide()
+        d.addWidget(self.filtres)
 
         d = self.fiches["contributions"].corps
         d.setSpacing(4)
@@ -189,6 +220,24 @@ class Volet(QObject):
             corps_retour.addWidget(b)
         self.suite = etiquette("", "petit", True)
         corps_retour.addWidget(self.suite)
+        self.instable = QWidget(objectName="transparent")
+        rang = QVBoxLayout(self.instable)
+        rang.setContentsMargins(0, 6, 0, 0)
+        rang.setSpacing(6)
+        haut = QHBoxLayout()
+        haut.setSpacing(12)
+        haut.addWidget(Icone("proteger", 22), 0, Qt.AlignmentFlag.AlignTop)
+        textes = QVBoxLayout()
+        textes.setSpacing(2)
+        textes.addWidget(etiquette("Page souvent annulée", "fort", True))
+        self.motif_protection = etiquette("", "petit", True)
+        textes.addWidget(self.motif_protection)
+        haut.addLayout(textes, 1)
+        rang.addLayout(haut)
+        self.proteger = Bouton("", touche="Maj+P", genre="secondaire")
+        self.proteger.clicked.connect(lambda: actions["Maj+P"]())
+        rang.addWidget(self.proteger)
+        corps_retour.addWidget(self.instable)
 
         self.frise = Frise()
         self.fiches["versions"].corps.addWidget(self.frise)
@@ -215,7 +264,43 @@ class Volet(QObject):
             ligne.clicked.connect(lambda _=False, x=x: self.contribution.emit(x))
             self.lignes_contributions.addWidget(ligne)
 
-    def montrer(self, m, risque, auteurs, dossier, operateur, connecte):
+    def _poser_puce_filtres(self):
+        """Rappel en haut de la fiche, dont le détail est plus bas.
+
+        Jamais en rouge : beaucoup de filtres visent des maladresses de bonne foi."""
+        if self._puce_filtres:
+            self.statuts.removeWidget(self._puce_filtres)
+            self._puce_filtres.hide()
+            self._puce_filtres.deleteLater()
+            self._puce_filtres = None
+        if self._declenches:
+            n = len(self._declenches)
+            s = "s" if n > 1 else ""
+            self._puce_filtres = Puce(f"{n} filtre{s} déclenché{s}", "moyen")
+            self.statuts.addWidget(self._puce_filtres)
+
+    def montrer_filtres(self, liste):
+        """`liste` : filtres déclenchés par le compte, ou None s'ils ne sont pas lus."""
+        vider(self.lignes_filtres)
+        self._declenches = liste
+        self._poser_puce_filtres()
+        self.filtres.setVisible(bool(liste))
+        if not liste:
+            return
+        bloquees = sum(d.bloquee for d in liste)
+        s = "s" if len(liste) > 1 else ""
+        texte = f"{len(liste)} filtre{s} anti-abus déclenché{s} en {JOURS_FILTRES} jours"
+        if bloquees:
+            texte += f", dont {bloquees} tentative{'s' if bloquees > 1 else ''} bloquée"
+            texte += "s" if bloquees > 1 else ""
+        self.bilan_filtres.setText(texte)
+        for d in liste[:FILTRES_MONTRES]:
+            ligne = LigneFiltre(d)
+            ligne.clicked.connect(lambda _=False, d=d: self.filtre.emit(d))
+            self.lignes_filtres.addWidget(ligne)
+        self.tous_les_filtres.setVisible(len(liste) > FILTRES_MONTRES)
+
+    def montrer(self, m, risque, auteurs, dossier, operateur, connecte, instabilite=None):
         """`auteurs` : nom -> Auteur, pour les comptes déjà lus."""
         auteur = auteurs.get(m.auteur)
         self.jauge.regler(risque.score, risque.niveau)
@@ -231,6 +316,7 @@ class Volet(QObject):
         self.avatar.regler("" if m.temporaire else m.auteur)
         self.nom.setText(m.auteur)
         vider(self.statuts)
+        self._puce_filtres = None
         genre = genres.contributeur(m, auteur)
         self.statuts.addWidget(Puce(genre.libelle, genre.ton, genre.icone))
         passe = []
@@ -256,6 +342,7 @@ class Volet(QObject):
             texte = ("Dernier avertissement reçu" if recus.niveau >= 3
                      else f"{recus.nombre} message{'s' if recus.nombre > 1 else ''} en 7 jours")
             self.statuts.addWidget(Puce(texte, "eleve" if recus.niveau >= 3 else "moyen"))
+        self._poser_puce_filtres()
         self.fiches["score"].montrer(True)
         self.fiches["compte"].montrer(True)
         self.fiches["retour"].montrer(bool(serie), (
@@ -291,6 +378,11 @@ class Volet(QObject):
             )
 
         droits = operateur.droits if operateur else ()
+        self.instable.setVisible(connecte and bool(operateur) and bool(instabilite))
+        if instabilite:
+            self.motif_protection.setText(f"{instabilite}. Lis l'historique avant de choisir.")
+            self.proteger.changer(
+                texte="Protéger la page" if "protect" in droits else "Demander la protection")
         creee = connecte and bool(operateur) and bool(serie) and serie.base == 0
         self.supprimer.setVisible(creee)
         self.brouillon.setVisible(connecte and "move" in droits

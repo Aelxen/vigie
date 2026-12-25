@@ -98,6 +98,15 @@ K marque la modification affichée comme relue, puis passe à la suite. Espace p
 
 Le panneau « Contributions » montre les dernières modifications du compte affiché, et celles déjà annulées. Un clic en ouvre une dans un onglet, où toutes les actions sont possibles.
 
+### Filtres anti-abus
+
+Le panneau « Compte » montre les filtres que le compte a déclenchés en 90 jours. Un clic ouvre l'entrée du journal sur frwiki.
+
+- « Bloquée » : la modification n'a pas été publiée et n'est donc dans aucun historique.
+- « Avertie » : le compte a vu un avertissement. Il a pu publier quand même.
+- « Balisée » ou « notée » : la modification a été publiée.
+- Un filtre ne prouve pas un vandalisme : certains visent une simple erreur de syntaxe. Les « Filtres de test » de frwiki, qui ne reprochent rien, ne sont pas montrés.
+
 ### Surveillance
 
 Maj+U suit le compte affiché, Maj+A suit la page. Leurs modifications passent en haut de la liste, malgré les filtres, avec une icône en forme d'œil. Ctrl+L montre la liste des suivis. Ils sont gardés dans `suivis.json`, à côté des réglages. Vigie ne voit que les modifications publiées pendant qu'elle est ouverte.
@@ -124,6 +133,8 @@ Maj+P lit la protection en place, puis propose un niveau, une durée et un motif
 - Vigie n'ajoute pas le cadenas dans l'article : un robot s'en charge d'habitude.
 - Une protection en cascade se règle sur frwiki.
 - Sans le droit de protéger, Vigie inscrit la page sur [Wikipédia:Demande de protection de page](https://fr.wikipedia.org/wiki/Wikipédia:Demande_de_protection_de_page), sauf si une demande y attend déjà.
+
+Le panneau « Agir » signale une page souvent annulée : au moins trois comptes dont une modification a été annulée, en deux retours ou plus, sur les cinq derniers jours. Il propose alors Maj+P. Ce n'est qu'un signal : lis l'historique, car il peut s'agir d'un désaccord entre contributeurs. Rien n'apparaît si la page est déjà protégée, ni pour les discussions et les pages du projet.
 
 ### Renvoi au brouillon
 

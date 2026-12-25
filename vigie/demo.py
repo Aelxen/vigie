@@ -128,6 +128,8 @@ class ClientDemo:
             return {"parse": {"text": f"<p>{texte}</p>", "templates": []}}
         if p.get("list") == "usercontribs":
             return {"query": {"usercontribs": self._contributions(p["ucuser"])}}
+        if p.get("list") == "abuselog":
+            return {"query": {"abuselog": self._filtres(p["afluser"])}}
         if p.get("list") == "users":
             return {"query": {"users": [self._compte(n) for n in p["ususers"].split("|")]}}
         if p.get("meta") == "userinfo":
@@ -151,6 +153,7 @@ class ClientDemo:
                  "tags": e["tags"]},
                 {"revid": e["old_revid"], "parentid": 1, "user": "Exemple-Relecteur",
                  "timestamp": avant, "comment": "Sources", "size": e["oldlen"], "tags": []},
+                *(self._disputes(e) if e["title"] == SCENES[0][0] else ()),
             ]}]}}
         if p.get("rvprop") == "content":
             texte = self._scene(p["revids"])[7]
@@ -160,6 +163,29 @@ class ClientDemo:
             {"revisions": [{"revid": e["revid"], "tags": e["tags"], "oresscores": e["oresscores"]}]}
             for e in self.lignes if e["revid"] in revids
         ]}}
+
+    def _disputes(self, e):
+        """La page du premier scénario est vandalisée depuis plusieurs jours."""
+        suite = [("Exemple-Relecteur", "Révocation", "mw-rollback"),
+                 ("~2026-90003-56", "", "mw-reverted"),
+                 ("~2026-90004-78", "lol", "mw-reverted"),
+                 ("Exemple-Relecteur", "Annulation", "mw-undo"),
+                 ("~2026-90005-90", "", "mw-reverted")]
+        return [{"revid": e["old_revid"] - i, "parentid": e["old_revid"] - i - 1, "user": nom,
+                 "timestamp": _iso(self._debut - timedelta(days=3, hours=2 * i)),
+                 "comment": commentaire, "size": e["oldlen"] + 12 * (balise == "mw-reverted"),
+                 "tags": [balise]} for i, (nom, commentaire, balise) in enumerate(suite, 1)]
+
+    def _filtres(self, nom):
+        if nom != SCENES[0][1]:
+            return []
+        return [{"id": 90 - i, "filter": filtre, "title": page, "result": effet,
+                 "timestamp": _iso(self._debut - timedelta(minutes=minutes))}
+                for i, (filtre, page, effet, minutes) in enumerate((
+                    ("Insultes fréquentes", "Phare de Kerlouan", "disallow", 7),
+                    ("Insultes fréquentes", "Phare de Kerlouan", "warn", 8),
+                    ("Suppression de contenu", "Pointe de Kerlouan", "tag", 9),
+                    ("Répétition de caractères", "Pointe de Kerlouan", "disallow", 11)))]
 
     def _contributions(self, nom):
         lignes = [{**e, "parentid": e["old_revid"], "size": e["newlen"],
