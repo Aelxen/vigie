@@ -213,7 +213,7 @@ def test_la_fenetre_suit_la_source_et_se_replie(f):
     f.direct.recue.emit(Modification(
         rcid=0, revid=5000, parent=1, page="Poussée", espace=0, auteur="Exemple-Club",
         date=maintenant, commentaire="", taille_avant=0, taille_apres=5))
-    assert 5000 in {m.revid for m in f.modele.lignes}
+    attendre(lambda: 5000 in {m.revid for m in f.modele.lignes})  # une fois le compte lu
     attendre(lambda: 5000 not in f.a_completer)  # l'API a donné balises et scores
     assert f.file.modifications[5000].ores is not None
 

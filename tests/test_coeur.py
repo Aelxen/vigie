@@ -82,17 +82,37 @@ def test_une_entree_retiree_ne_revient_pas():
     assert f.ajouter([mod(1)]) == [] and not f.modifications
 
 
-def test_annulee_ailleurs_disparait_a_la_relecture():
+@pytest.fixture
+def horloge(monkeypatch):
+    instant = [1000.0]
+    monkeypatch.setattr("vigie.attente.time.monotonic", lambda: instant[0])
+    return instant
+
+
+def test_annulee_ailleurs_disparait_a_la_relecture(horloge):
     f = FileAttente()
     f.ajouter([mod(1), mod(2, page="Q")])
     f.actualiser([{"revid": 1, "tags": ["mw-reverted"]}], disparues=[2])
+    assert list(f.modifications) == [2]  # trop fraîche : le serveur peut être en retard
+    horloge[0] += 60
+    f.actualiser([], disparues=[2])
     assert not f.modifications
+
+
+def test_rien_ne_s_affiche_pour_disparaitre_aussitot(horloge):
+    f = FileAttente()
+    f.ajouter([mod(1, "P", "A"), mod(2, "Q", "B"), mod(3, "R", "C")])
+    assert f.visibles() == [] and len(f.visibles(confiance=True)) == 3
+    f.noter_auteurs([Auteur("A"), Auteur("B", groupes=frozenset({"sysop"}))])
+    assert [m.revid for m in f.visibles()] == [1]
+    horloge[0] += 30  # compte C toujours sans réponse : la ligne ne doit pas se perdre
+    assert [m.revid for m in f.visibles()] == [3, 1]
 
 
 def test_tri_et_filtre_confiance():
     f = FileAttente()
     f.ajouter([mod(1, "P", "A", 0.2), mod(2, "Q", "B", 0.9), mod(3, "R", "C", 0.5)])
-    f.noter_auteurs([Auteur("B", groupes=frozenset({"sysop"}))])
+    f.noter_auteurs([Auteur("A"), Auteur("B", groupes=frozenset({"sysop"})), Auteur("C")])
     assert [m.revid for m in f.visibles()] == [3, 1]
     assert [m.revid for m in f.visibles(par_risque=False, confiance=True)] == [3, 2, 1]
 

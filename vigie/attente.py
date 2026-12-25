@@ -1,11 +1,15 @@
 """File des modifications à examiner. Aucune dépendance à l'interface."""
 
+import time
 from datetime import datetime, timedelta, timezone
 
+from .modele import AUTEUR_MASQUE
 from .risque import evaluer
 
 TAILLE_MAX = 400
 AGE_MAX = timedelta(hours=2)
+ATTENTE_AUTEUR = 20  # secondes ; au-delà, la ligne est montrée sans connaître le compte
+DELAI_REPLICATION = 30  # une version toute fraîche peut manquer sur certains serveurs
 
 
 class FileAttente:
@@ -15,6 +19,7 @@ class FileAttente:
         self.ignores = set()
         self._connus = {}  # revid -> date, pour ne pas reprendre une ligne déjà lue
         self._risques = {}
+        self._arrivees = {}  # revid -> instant d'entrée dans la file
 
     def ajouter(self, entrees):
         """Intègre des lignes de recentchanges ; renvoie les nouvelles à noter."""
@@ -27,6 +32,7 @@ class FileAttente:
             if m.robot or m.deja_annulee or m.auteur in self.ignores:
                 continue
             self.modifications[m.revid] = m
+            self._arrivees[m.revid] = time.monotonic()
             nouvelles.append(m)
         self._elaguer()
         return [m for m in nouvelles if m.revid in self.modifications]
@@ -74,8 +80,12 @@ class FileAttente:
         limite = maintenant - AGE_MAX * 2
         self._connus = {k: d for k, d in self._connus.items() if d > limite}
 
+    def _presente_depuis(self, m):
+        return time.monotonic() - self._arrivees.get(m.revid, float("-inf"))
+
     def retirer(self, revid):
         self._risques.pop(revid, None)
+        self._arrivees.pop(revid, None)
         return self.modifications.pop(revid, None)
 
     def remettre(self, m):
@@ -114,7 +124,9 @@ class FileAttente:
             elif m.est_retour:  # source sans balises : on ne l'apprend qu'ici
                 self._retirer_annulees(m)
         for revid in disparues:
-            self.retirer(revid)
+            m = self.modifications.get(revid)
+            if m and self._presente_depuis(m) > DELAI_REPLICATION:
+                self.retirer(revid)
 
     def risque(self, m):
         if m.revid not in self.modifications:
@@ -132,8 +144,14 @@ class FileAttente:
             if articles_seuls and m.espace != 0:
                 continue
             auteur = self.auteurs.get(m.auteur)
-            if not confiance and auteur and auteur.de_confiance:
-                continue
+            if not confiance:
+                if auteur and auteur.de_confiance:
+                    continue
+                # Montrée tout de suite, la ligne disparaîtrait si le compte s'avérait
+                # de confiance.
+                if (auteur is None and m.auteur != AUTEUR_MASQUE
+                        and self._presente_depuis(m) < ATTENTE_AUTEUR):
+                    continue
             if self.risque(m).score < score_min:
                 continue
             choix.append(m)
