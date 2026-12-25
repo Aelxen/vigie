@@ -307,6 +307,7 @@ class Flux:
         self._rafraichir_ages()
         self._signaler_changement()
         self._actualiser_commandes()
+        self._precharger()
 
     def _rafraichir_ages(self):
         n = len(self.modele.lignes)
@@ -323,11 +324,17 @@ class Flux:
     def _signaler_changement(self):
         """Prévient si la modification affichée a été dépassée entre-temps."""
         m = self.courante
-        if not m or m.revid in self.file.modifications or m in self.parcours:
+        if not m or m in self.parcours:
             return
         if m.supprimee:
             self._avertir("Cette page vient d'être supprimée.")
             self._afficher_fiche()  # sans les boutons qui n'ont plus d'objet
+            return
+        passage = self.file.passage(m)
+        if passage and self.dossier_affiche:
+            self._signaler_passage(m, passage)
+            return
+        if m.revid in self.file.modifications:
             return
         if self.file.suite(m):
             self._avertir("Ce compte vient de modifier encore la page. F5 affiche la suite.")

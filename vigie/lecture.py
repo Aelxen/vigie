@@ -11,10 +11,12 @@ from .api import LimiteAtteinte
 from .composants import Puce, vider
 from .diff import en_html
 from .liste import ModeleListe, ecart, il_y_a
-from .modele import AUTEUR_MASQUE
+from .modele import AUTEUR_MASQUE, lire_date, retour_apres, retour_juste_avant
 from .volet import VERSIONS_MONTREES
 
 ONGLETS_MAX = 12
+AVANCE = 3  # diffs chargés d'avance
+DUREE_AVANCE = 120  # secondes ; au-delà, l'opérateur est sans doute parti
 FRAICHEUR = 60  # durée de validité d'un dossier préchargé, en secondes
 
 
@@ -211,6 +213,8 @@ class Lecture:
     def _montrer(self, m):
         self.courante = m
         self.dossier_affiche = None
+        self._passage_vu = 0
+        self._precharge_echecs.clear()
         self._avertir("")
         if m is None:
             self.titre.setText("Tout est examiné")
@@ -227,9 +231,9 @@ class Lecture:
         self.sous_titre.setText(m.commentaire or "Sans résumé de modification")
         self._poser_puces(m)
         self._afficher_fiche()
-        garde = self.dossiers.get(m.revid)
-        if garde and time.monotonic() - garde[0] < FRAICHEUR:
-            self._recevoir_dossier(m, garde[1])
+        dossier = self._dossier_garde(m)
+        if dossier:
+            self._recevoir_dossier(m, dossier)
             return
         self.texte.setHtml(f'<p style="color:{self.c["discret"]}">Chargement du diff…</p>')
         self.executeur.lancer(
@@ -283,14 +287,74 @@ class Lecture:
             puce = Puce("Page souvent annulée", "eleve", "proteger")
             puce.setToolTip(f"{instable}. Maj+P pour la protection.")
             self.puces.addWidget(puce)
+        precedent = serie and retour_juste_avant(dossier.versions, serie)
+        if precedent and not self._est_operateur(precedent):
+            puce = Puce(f"Retour de {self._qui(precedent)} il y a "
+                        f"{il_y_a(lire_date(precedent['timestamp']))}", "moyen", "retour")
+            puce.setToolTip("Ce compte vient d'annuler une modification de cette page : "
+                            "il la surveille peut-être encore.")
+            self.puces.addWidget(puce)
+        self._annoncer_etat(m, dossier)
+        self._precharger()
+
+    def _est_operateur(self, version):
+        return bool(self.operateur) and version.get("user") == self.operateur.nom
+
+    @staticmethod
+    def _qui(version):
+        return f"«\u00a0{version.get('user', AUTEUR_MASQUE)}\u00a0»"
+
+    def _annoncer_etat(self, m, dossier):
+        """Dit au-dessus du diff si quelqu'un est déjà passé."""
+        serie = dossier.serie
         if m.supprimee:
             self._avertir("Cette page vient d'être supprimée.")
-        elif serie and serie.annulee:
+            return
+        if not serie or serie.au_sommet and not serie.annulee:
+            return
+        retour = retour_apres(dossier.versions, serie)
+        if retour:
+            quand = f"il y a {il_y_a(lire_date(retour['timestamp']))}"
+            self._avertir(f"Tu as annulé cette modification {quand}." if self._est_operateur(retour)
+                          else f"{self._qui(retour)} a déjà annulé cette modification {quand}.")
+        elif serie.annulee:
             self._avertir("Cette modification est déjà annulée.")
-        elif serie and not serie.au_sommet:
-            self._avertir("Un autre compte a modifié la page depuis. "
-                          "Le diff montre seulement les modifications de ce compte.")
-        self._precharger()
+        else:
+            suivante = next(v for v in reversed(dossier.versions) if v["revid"] > serie.derniere)
+            self._avertir(
+                f"{self._qui(suivante)} a modifié la page il y a "
+                f"{il_y_a(lire_date(suivante['timestamp']))}. "
+                "Le diff montre seulement les modifications du compte examiné.")
+
+    def _signaler_passage(self, m, passage):
+        """Un autre compte vient de modifier la page pendant l'examen du diff."""
+        versions = self.dossier_affiche.versions
+        connue = max(self._passage_vu, versions[0]["revid"] if versions else 0)
+        if passage.revid <= connue:
+            return
+        self._passage_vu = passage.revid
+        if not self.operateur or passage.auteur != self.operateur.nom:
+            quoi = "d'annuler cette modification" if passage.est_retour else "de modifier la page"
+            self._avertir(f"«\u00a0{passage.auteur}\u00a0» vient {quoi}.")
+        # Une version toute fraîche n'est pas encore lisible sur tous les serveurs.
+        QTimer.singleShot(2000, lambda: self._relire_dossier(m, passage.revid))
+
+    def _relire_dossier(self, m, revid):
+        """Accorde les boutons à l'état de la page, sans toucher au diff affiché."""
+        def recevoir(dossier):
+            ancien = self.dossier_affiche
+            if (self.courante is not m or not ancien or not dossier.versions
+                    or dossier.versions[0]["revid"] < revid):
+                return
+            avant, apres = ancien.serie, dossier.serie
+            if avant and apres and (avant.base, avant.derniere) == (apres.base, apres.derniere):
+                self._garder(m, dossier)
+                self.dossier_affiche = dossier
+                self._afficher_fiche()
+                self._annoncer_etat(m, dossier)
+
+        if self.courante is m:
+            self.executeur.lancer(lambda: source.dossier(self.client, m), recevoir, priorite=2)
 
     def _lire_statuts(self, dossier):
         """Lit les comptes de l'historique affiché, pour y montrer leur statut."""
@@ -325,26 +389,51 @@ class Lecture:
         while len(self.dossiers) > 30:
             self.dossiers.pop(next(iter(self.dossiers)))
 
+    def _dossier_garde(self, m):
+        """Dossier déjà chargé s'il est encore à jour, sinon None."""
+        instant, dossier = self.dossiers.get(m.revid, (0, None))
+        age = time.monotonic() - instant
+        if not dossier or age >= FRAICHEUR:
+            return None
+        passage = self.file.passages.get(m.page)
+        lue = dossier.versions[0]["revid"] if dossier.versions else 0
+        # Un serveur en retard rendrait le même dossier : inutile d'insister aussitôt.
+        return None if passage and passage.revid > lue and age > 5 else dossier
+
     def _precharger(self):
-        """Charge d'avance le diff que la touche Espace affichera."""
-        if not self.client.identifie or not self.courante:
+        """Charge d'avance les diffs que la touche Espace affichera, un à la fois.
+
+        Il reste ainsi toujours une place pour ce que l'opérateur demande lui-même.
+        """
+        maintenant = time.monotonic()
+        if (not self.client.identifie or not self.courante or not self.dossier_affiche
+                or self._precharge_occupee or maintenant < self._precharge_reprise
+                or maintenant - self._diff_visible_depuis > DUREE_AVANCE):
             return
         rang = self.modele.rang(self.courante.revid) + 1
-        if rang >= len(self.modele.lignes):
+        # Sans connexion, Wikimedia accorde bien moins de requêtes.
+        suivantes = self.modele.lignes[rang:rang + (AVANCE if self.client.connecte else 1)]
+        m = next((x for x in suivantes if x.revid not in self._precharge_echecs
+                  and not self._dossier_garde(x)), None)
+        if m is None:
             return
-        m = self.modele.lignes[rang]
-        if m.revid in self.dossiers or m.revid in self._prechargements:
-            return
-        self._prechargements.add(m.revid)
+        self._precharge_occupee = True
 
-        def recevoir(d):
-            self._prechargements.discard(m.revid)
-            self._garder(m, d)
+        def recevoir(dossier):
+            self._precharge_occupee = False
+            self._garder(m, dossier)
+            self._precharger()
+
+        def echec(erreur):
+            self._precharge_occupee = False
+            if isinstance(erreur, LimiteAtteinte):
+                self._precharge_reprise = time.monotonic() + erreur.attente
+            else:  # page supprimée entre-temps, par exemple : on passe à la suivante
+                self._precharge_echecs.add(m.revid)
+                self._precharger()
 
         self.executeur.lancer(
-            lambda: source.dossier(self.client, m, fond=True), recevoir,
-            lambda _: self._prechargements.discard(m.revid),
-        )
+            lambda: source.dossier(self.client, m, fond=True), recevoir, echec)
 
     def _recharger(self):
         m = self.courante

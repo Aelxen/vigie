@@ -121,6 +121,8 @@ Le panneau « Tes actions » (Ctrl+J) montre ce que tu as fait depuis l'ouvertur
 
 ### Contributeurs annulés récemment
 
+Si un autre compte annule la modification affichée ou change la page pendant que tu l'examines, un message au-dessus du diff dit qui, et les boutons s'accordent au nouvel état de la page. Une étiquette « Retour de… » signale une annulation faite sur la page dans les dix dernières minutes : son auteur la surveille peut-être encore.
+
 Une icône rouge dans la liste signale un compte dont au moins une modification a été annulée dans les dernières 24 heures. Le panneau « Compte » donne leur nombre, y compris pour les comptes de confiance, sans icône dans la liste. Vigie relit cette information toutes les deux minutes. Elle ne change pas le score : l'annulation peut être une erreur, ou venir du compte lui-même.
 
 ### Notifications
@@ -348,6 +350,13 @@ cd vigie
 | --- | --- |
 | `vigie/api.py` | Requêtes, connexion, limites de débit |
 | `vigie/oauth.py` | Connexion par le navigateur (OAuth 2.0) |
+| `vigie/fenetre.py` | Fenêtre principale : état, ouverture et fermeture |
+| `vigie/disposition.py` | Menus, barres, panneaux, thème et réglages de la fenêtre |
+| `vigie/flux.py` | Arrivée des modifications, scores et liste |
+| `vigie/lecture.py` | Diff affiché, diffs d'avance et onglets |
+| `vigie/gestes.py` | Actions demandées par l'opérateur |
+| `vigie/veille.py` | Notifications et suivis dans la fenêtre |
+| `vigie/assistance.py` | Compte, aide, nouveautés et mises à jour |
 | `vigie/actions.py` | Révocation, annulation et messages |
 | `vigie/moderation.py` | Suppression, blocage et signalement |
 | `Vigie.pyw` | Démarrage : installation des composants et fenêtre d'avancement |

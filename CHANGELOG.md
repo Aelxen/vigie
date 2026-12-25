@@ -2,6 +2,12 @@
 
 Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2.0.0 pour un changement qui modifie les habitudes ou les réglages.
 
+## 1.14.0
+
+- **Un autre patrouilleur est passé** : si quelqu'un annule la modification que tu examines, ou change la page, Vigie dit qui juste au-dessus du diff, et retire les actions devenues inutiles. À l'ouverture d'un diff, une étiquette signale aussi un retour fait sur la page dans les dix dernières minutes.
+- **Trois diffs d'avance** : Vigie prépare les trois modifications suivantes au lieu d'une, pour enchaîner avec Espace sans attendre. Elle les demande une par une, et s'arrête si tu ne changes pas de modification pendant deux minutes. Sans connexion, un seul diff est préparé.
+- **Code** : la fenêtre principale est répartie en plusieurs fichiers, plus faciles à corriger.
+
 ## 1.13.0
 
 - **Annuler une révocation faite par erreur** : dans « Tes actions », le bouton « Annuler » remet en place la modification que tu as révoquée ou annulée. Ctrl+Z fait de même pour la dernière. Vigie demande confirmation, et ne publie rien si quelqu'un a modifié la page depuis.

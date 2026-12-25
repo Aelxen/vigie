@@ -177,6 +177,33 @@ class Serie:
         )
 
 
+DELAI_PASSAGE = timedelta(minutes=10)
+
+
+def _est_retour(version, nom):
+    return (bool(BALISES_RETOUR & set(version.get("tags", ())))
+            and version.get("user", AUTEUR_MASQUE) != nom)
+
+
+def _auteur(versions, serie):
+    return next((v.get("user") for v in versions if v["revid"] == serie.derniere), None)
+
+
+def retour_apres(versions, serie):
+    """Version qui a annulé `serie`, faite par un autre compte, ou None."""
+    nom = _auteur(versions, serie)
+    return next((v for v in reversed(versions)
+                 if v["revid"] > serie.derniere and _est_retour(v, nom)), None)
+
+
+def retour_juste_avant(versions, serie, maintenant=None):
+    """Annulation faite sur la page dans les minutes qui précèdent, ou None."""
+    maintenant = maintenant or datetime.now(timezone.utc)
+    nom = _auteur(versions, serie)
+    return next((v for v in versions if v["revid"] <= serie.base and _est_retour(v, nom)
+                 and maintenant - lire_date(v["timestamp"]) < DELAI_PASSAGE), None)
+
+
 @dataclass(frozen=True)
 class Instabilite:
     """Page souvent révoquée ces derniers jours, sans protection en place."""

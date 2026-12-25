@@ -24,6 +24,7 @@ class FileAttente:
         self._connus = {}  # revid -> date, pour ne pas reprendre une ligne déjà lue
         self._risques = {}
         self.createurs = {}  # page récente -> compte qui l'a créée et reste seul à la modifier
+        self.passages = {}  # page -> dernière modification reçue, tous comptes confondus
         self._arrivees = {}  # revid -> instant d'entrée dans la file
 
     def ajouter(self, entrees):
@@ -33,6 +34,7 @@ class FileAttente:
             if m.revid in self._connus:
                 continue
             self._connus[m.revid] = m.date
+            self.passages[m.page] = m
             self._reperer_creation(m)
             self._recouvrir(m)
             if m.robot or m.deja_annulee or m.auteur in self.ignores:
@@ -102,6 +104,7 @@ class FileAttente:
                 self.retirer(m.revid)
         limite = maintenant - AGE_MAX * 2
         self._connus = {k: d for k, d in self._connus.items() if d > limite}
+        self.passages = {p: m for p, m in self.passages.items() if m.date > limite}
 
     def _presente_depuis(self, m):
         return time.monotonic() - self._arrivees.get(m.revid, float("-inf"))
@@ -136,6 +139,11 @@ class FileAttente:
         return max((x for x in self.modifications.values()
                     if x.page == m.page and x.auteur == m.auteur and x.revid > m.revid),
                    key=lambda x: x.revid, default=None)
+
+    def passage(self, m):
+        """Dernière modification de la page si un autre compte l'a faite après `m`, ou None."""
+        p = self.passages.get(m.page)
+        return p if p and p.revid > m.revid and p.auteur != m.auteur else None
 
     def ignorer(self, nom):
         self.ignores.add(nom)
