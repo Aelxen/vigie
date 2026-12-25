@@ -31,6 +31,11 @@ class FileAttente:
         self._elaguer()
         return [m for m in nouvelles if m.revid in self.modifications]
 
+    def passer(self, entrees):
+        """Tient des modifications pour déjà lues, sans les proposer."""
+        for m in entrees:
+            self._connus[m.revid] = m.date
+
     def _recouvrir(self, nouvelle):
         """Met à jour les entrées de la même page, antérieures à `nouvelle`."""
         for ancienne in list(self.modifications.values()):

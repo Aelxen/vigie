@@ -118,6 +118,7 @@ Le volet de droite détaille chaque score. Un score élevé signale une modifica
 
 ## Fonctionnement
 
+- La liste est vide à chaque ouverture : elle ne montre que les modifications publiées depuis.
 - Les modifications successives d'un même compte sont réunies dans un seul diff.
 - Une modification annulée par quelqu'un d'autre quitte la liste.
 - Une modification quitte la liste au bout de deux heures.

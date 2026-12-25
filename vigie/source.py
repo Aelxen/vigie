@@ -21,7 +21,7 @@ class Dossier:
 
 
 def modifications_recentes(client, depuis=None):
-    """Modifications depuis `depuis`, ou les 200 dernières au démarrage."""
+    """Modifications depuis `depuis`, ou les 200 dernières."""
     parametres = dict(
         action="query", list="recentchanges", rctype="edit|new", rcprop=PROPS_RC,
         rclimit="200",

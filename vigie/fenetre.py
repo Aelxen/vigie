@@ -541,6 +541,10 @@ class Fenetre(QMainWindow):
             self.direct_actif = False
             self._regler_cadence()
         self._recues = 0
+        if self.depuis is None and not self.demo:
+            # Première lecture : la liste part vide. Elle sert seulement de repère, pris
+            # sur le serveur car l'horloge du PC peut être décalée.
+            self.file.passer(entrees)
         if entrees:
             self.depuis = max([m.date for m in entrees] + ([self.depuis] if self.depuis else []))
         self.a_noter += [m.revid for m in self.file.ajouter(entrees)]
@@ -888,7 +892,7 @@ class Fenetre(QMainWindow):
         self.vue.viewport().update()
         if not lignes:
             self.liste_vide.setText(
-                "Rien à examiner avec ces filtres.\nLes nouvelles modifications s'afficheront ici."
+                "Rien à examiner pour l'instant.\nLes nouvelles modifications s'afficheront ici."
             )
         if lignes and self.pile_liste.currentIndex() == 0:
             self.pile_liste.setCurrentIndex(1)

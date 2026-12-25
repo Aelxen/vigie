@@ -197,7 +197,7 @@ def f(app, tmp_path, monkeypatch):
     fenetre = Fenetre(ClientDemo(), Reglages(source="irc"))
     fenetre.show()
     fenetre.demarrer()
-    attendre(lambda: fenetre.modele.lignes and not fenetre._flux_occupe)
+    attendre(lambda: fenetre.depuis and not fenetre._flux_occupe)
     yield fenetre
     fenetre.close()
 
@@ -237,3 +237,15 @@ def test_changer_de_source_ferme_la_precedente(f):
     f._choisir_source("api")
     assert ancienne._fin.is_set() and f.direct is None
     assert Reglages.charger().source == "api" and f.bouton_source.text() == "API"
+
+
+def test_la_liste_part_vide_puis_montre_les_nouvelles(f):
+    assert not f.modele.lignes and not f.file.modifications
+    f._lire_flux()  # le recouvrement renvoie les anciennes : toujours rien
+    attendre(lambda: not f._flux_occupe)
+    assert not f.file.modifications
+    f.client._publier(0, datetime.now(timezone.utc))
+    f.client.lignes[-1]["revid"] = 7000
+    f._lire_flux()
+    attendre(lambda: not f._flux_occupe)
+    assert set(f.file.modifications) == {7000}
