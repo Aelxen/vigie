@@ -90,6 +90,8 @@ def decrire(p):
         if p.get("list") == "recentchanges":
             return ("lecture des nouvelles pages" if p.get("rctype") == "new"
                     else "lecture des modifications récentes")
+        if p.get("list") == "usercontribs":
+            return f"contributions de « {p.get('ucuser')} »"
         if p.get("list") == "users":
             return "lecture de " + _nombre(p.get("ususers", ""), "compte", "comptes")
         if p.get("meta") == "tokens":
@@ -103,6 +105,8 @@ def decrire(p):
             if quoi == "contenu":
                 return f"contenu de la version {p.get('revids')}"
             return "balises et scores de " + _nombre(str(p.get("revids")), "version", "versions")
+    if action == "parse":
+        return "aperçu d'un message"
     if action == "compare":
         return f"diff entre {p.get('fromrev')} et {p.get('torev')}"
     if action in ("login", "clientlogin"):

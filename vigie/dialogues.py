@@ -7,12 +7,12 @@ from PySide6.QtWidgets import (
 )
 
 from . import VERSION, coffre, journal, maj
-from .actions import motif_libre
+from .actions import Message, motif_libre
 from .composants import Bouton, Choix, Icone, cadre, etiquette
 from .modele import AUTEUR_MASQUE
 from .moderation import (
     DUREE_TEMPORAIRE, DUREES, MOTIFS_BLOCAGE, Critere, DemandeBlocage, critere_libre, criteres,
-    message_suppression, motif_complet,
+    message_blocage, message_suppression, motif_complet,
 )
 
 ROBOTS = "https://fr.wikipedia.org/wiki/Special:BotPasswords"
@@ -47,6 +47,12 @@ class Dialogue(QDialog):
             "Mode essai : rien ne sera publié." if essai
             else "Mode réel : l'action part tout de suite sur frwiki.", "discret", True))
 
+    def bouton_apercu(self, action):
+        b = Bouton("Voir le message", "oeil")
+        b.clicked.connect(action)
+        self.corps.addWidget(b, 0, Qt.AlignmentFlag.AlignLeft)
+        return b
+
     def showEvent(self, evenement):
         self.ajuster()
         super().showEvent(evenement)
@@ -72,16 +78,19 @@ def confirmer(parent, question):
 
 
 class DialogueMotif(Dialogue):
-    """Motif libre, repris dans le résumé et dans le message."""
+    """Motif libre, repris dans le message, et dans le résumé s'il y a un retour."""
 
-    def __init__(self, parent):
-        super().__init__(parent, "Autre motif", "Pourquoi reviens-tu sur cette modification ?")
+    def __init__(self, parent, retour=True):
+        super().__init__(parent, "Autre motif",
+                         "Pourquoi reviens-tu sur cette modification ?" if retour
+                         else "Que veux-tu signaler à ce compte ?")
         self.motif = None
         self.saisie = self.champ("Par exemple : date contredite par la source citée")
-        self.erreur = etiquette("Le texte figurera dans l'historique et dans le message.",
+        self.erreur = etiquette("Le texte figurera dans l'historique et dans le message." if retour
+                                else "Le texte figurera dans le message.",
                                 "discret", True)
         self.corps.addWidget(self.erreur)
-        self.boutons("Ne rien faire", "Publier")
+        self.boutons("Ne rien faire", "Publier" if retour else "Envoyer")
 
     def accept(self):
         try:
@@ -154,7 +163,7 @@ class CarteVersion(QFrame):
         if not maj.plus_recente(version):
             self._dire(f"Vigie est à jour (version {VERSION}).")
             return
-        self.accord.changer(texte="Mettre à jour" if maj.installable() else "Voir sur GitHub")
+        self.accord.changer(texte="Mettre à jour" if maj.installable() else "Télécharger")
         self._dire(f"La version {version} est disponible. Tu utilises la {VERSION}.", "fort", True)
 
     def _echouer(self, erreur):
@@ -166,7 +175,7 @@ class CarteVersion(QFrame):
 
     def _accepter(self):
         if not maj.installable():
-            QDesktopServices.openUrl(QUrl(maj.DEPOT))
+            QDesktopServices.openUrl(QUrl(maj.PUBLICATIONS))
             return
         version = self.derniere
         self.occuper(True)
@@ -367,7 +376,8 @@ class Authentification(Dialogue):
 class DialogueSuppression(Dialogue):
     """Motif de suppression. `directe` : le compte peut supprimer lui-même."""
 
-    def __init__(self, parent, m, versions, avertissements, directe, essai, personnels=()):
+    def __init__(self, parent, m, versions, avertissements, directe, essai, personnels=(),
+                 apercevoir=None):
         verbe = "Supprimer" if directe else "Demander la suppression de"
         super().__init__(parent, "Suppression", f"{verbe} «\u00a0{m.page}\u00a0»")
         self.m, self.avertissements = m, avertissements
@@ -390,6 +400,8 @@ class DialogueSuppression(Dialogue):
         self.libre.hide()
         self.prevenir = QCheckBox()
         self.corps.addWidget(self.prevenir)
+        self.apercu = self.bouton_apercu(lambda: apercevoir(self, message_suppression(
+            self.m, self.critere(), self.avertissements)))
         self.pied(essai)
         self.boutons("Ne rien faire", "Supprimer" if directe else "Demander")
         self.choix.currentIndexChanged.connect(self._changer)
@@ -413,6 +425,7 @@ class DialogueSuppression(Dialogue):
         message = critere and message_suppression(self.m, critere, self.avertissements)
         self.prevenir.setEnabled(bool(message))
         self.prevenir.setChecked(bool(message))
+        self.apercu.setEnabled(bool(message))
         self.prevenir.setText(f"Prévenir {self.m.auteur}" if message or not critere
                               else "Pas de message prévu pour ce motif")
         self.ajuster()
@@ -431,7 +444,7 @@ def motifs_blocage(personnels):
 class DialogueBlocage(Dialogue):
     """Durée et motif d'un blocage. Rien n'est présélectionné pour un compte enregistré."""
 
-    def __init__(self, parent, m, essai, personnels=()):
+    def __init__(self, parent, m, essai, personnels=(), apercevoir=None):
         super().__init__(parent, "Blocage", f"Bloquer {m.auteur}")
         temporaire = m.temporaire
         self.duree = Choix([(d[0], d) for d in DUREES], "Choisis une durée",
@@ -450,6 +463,8 @@ class DialogueBlocage(Dialogue):
         self.prevenir.setChecked(True)
         for case in (self.discussion, self.courriel, self.prevenir):
             self.corps.addWidget(case)
+        self.apercu = self.bouton_apercu(lambda: apercevoir(self, Message(
+            "Blocage", message_blocage(self.demande()), "Notification de blocage")))
         self.pied(essai)
         self.boutons("Ne rien faire", "Bloquer")
         self.nom = m.auteur
@@ -476,6 +491,7 @@ class DialogueBlocage(Dialogue):
 
     def _changer(self, *_):
         self.accord.setEnabled(self.demande() is not None)
+        self.apercu.setEnabled(self.demande() is not None)
 
     def accept(self):
         if self.demande():

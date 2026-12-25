@@ -25,6 +25,7 @@ class Reglages:
     confiance: bool = False
     cote_a_cote: bool = True
     console: bool = True  # activité en arrière-plan, en bas de la fenêtre
+    apercu: bool = False  # montrer chaque message avant de l'envoyer
     essai: bool = True  # les actions sont décrites sans être publiées
 
     @classmethod

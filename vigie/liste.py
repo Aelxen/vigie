@@ -50,7 +50,8 @@ class ModeleListe(QAbstractListModel):
         self.endResetModel()
 
     def genres(self, m):
-        return (genres.contribution(m), genres.espace(m),
+        suivi = (genres.SUIVI,) if self.file.suivis.suit(m) else ()
+        return (*suivi, genres.contribution(m), genres.espace(m),
                 genres.contributeur(m, self.file.auteurs.get(m.auteur)))
 
     def rang(self, revid):

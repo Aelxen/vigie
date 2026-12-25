@@ -2,13 +2,22 @@
 
 Surveillance des modifications récentes de Wikipédia en français. Elle trie les modifications par risque, montre leur diff, et permet de revenir dessus puis d'avertir leur auteur.
 
-## Lancer sous Windows
+## Installer
+
+Les installateurs sont sur la [page des versions](https://github.com/Aelxen/vigie/releases/latest). Ils contiennent tout, y compris Python.
+
+- **Windows** : ouvre `Vigie-…-windows.exe`. Il n'est pas signé : Windows peut afficher « Windows a protégé votre ordinateur ». Clique alors sur « Informations complémentaires », puis « Exécuter quand même ».
+- **Debian 12, Ubuntu 22.04, Mint 21 ou plus récents** : `sudo apt install ./vigie_…_amd64.deb`.
+
+Vigie signale les nouvelles versions et ouvre cette page ; l'installateur remplace l'ancienne version sans toucher à tes réglages. Tu peux aussi lancer Vigie depuis son code, comme ci-dessous : les mises à jour s'installent alors toutes seules.
+
+## Lancer le code sous Windows
 
 1. Installe [Python](https://www.python.org/downloads/) 3.10 ou plus récent s'il manque.
 2. Double-clique sur `Vigie.pyw`. Une fenêtre montre l'avancement. Le premier lancement installe l'interface dans le dossier de Vigie. Si Windows ne sait pas ouvrir ce fichier, Python manque.
 3. Connecte-toi dans la fenêtre d'authentification, ou choisis « Consulter sans connexion ».
 
-## Lancer sous Linux
+## Lancer le code sous Linux
 
 Il faut Python 3.10 ou plus récent et un bureau X11 ou Wayland. Sous Debian, Ubuntu ou Mint :
 
@@ -48,6 +57,8 @@ Vigie démarre en mode **Essai** : elle décrit chaque action sans rien publier.
 | R | Révoquer, ou annuler si la révocation est impossible |
 | E | Faire de même, puis avertir pour vandalisme |
 | M | Choisir un motif, puis laisser {{Maladresse}} ou un de tes messages |
+| L | Avertir sans révoquer, par exemple si quelqu'un a déjà annulé |
+| N | Accueillir un nouveau compte |
 | S | Supprimer une nouvelle page, ou demander sa suppression |
 | B | Bloquer le compte, ou le signaler aux administrateurs |
 
@@ -55,6 +66,24 @@ Vigie démarre en mode **Essai** : elle décrit chaque action sans rien publier.
 - E dépose {{Avertissement vandalisme}}, puis {{Dernier avertissement vandalisme}} si le compte a déjà été averti depuis moins de sept jours. Après un dernier avertissement, Vigie propose de bloquer ou de signaler le compte.
 - Si la page a changé depuis l'affichage du diff, rien n'est publié et la modification revient dans la liste.
 - Une confirmation est demandée pour un compte de confiance ou pour ta propre modification.
+
+### Messages
+
+- « Aperçu avant chaque message », dans le menu Modification, montre chaque message tel que frwiki l'affichera avant de l'envoyer, et signale les modèles introuvables. Il vaut pour E, M, L et N. Les fenêtres de suppression et de blocage ont un bouton « Voir le message ».
+- N dépose {{Bienvenue nouveau}}, ou {{Bienvenue IP méritante}} pour un compte temporaire. Rien ne part si le compte a déjà une page de discussion.
+- L n'envoie rien si le compte a reçu un autre message depuis l'affichage.
+
+### Contributions du compte
+
+Le volet de droite montre les dernières modifications du compte affiché, et celles déjà annulées. Un clic en ouvre une dans un onglet, où toutes les actions sont possibles.
+
+### Surveillance
+
+Maj+U suit le compte affiché, Maj+A suit la page. Leurs modifications passent en haut de la liste, malgré les filtres, avec une icône en forme d'œil. Ctrl+L montre la liste des suivis. Ils sont gardés dans `suivis.json`, à côté des réglages. Vigie ne voit que les modifications publiées pendant qu'elle est ouverte.
+
+### Journal de tes actions
+
+Ctrl+J montre ce que tu as fait depuis l'ouverture, échecs compris, avec un accès direct à chaque page. Il s'efface à la fermeture.
 
 ### Nouvelles pages
 
@@ -80,6 +109,7 @@ Le menu Vigie, « Configuration… » (Ctrl+,) permet d'ajouter les tiens. Ils s
 | Avertissement | Touche M | Message à l'auteur, et motif ajouté au résumé si tu veux |
 | Suppression | Touche S | Motif du journal, et message au créateur si tu veux |
 | Blocage | Touche B | Motif du journal, et message à la place de {{Bloqué}} si tu veux |
+| Accueil | Touche N | Message au nouveau compte, et résumé si tu veux |
 | Signalement | Touche B, sans le droit de blocage | Motif de la demande |
 
 - Un message est du wikicode : un texte, ou un modèle comme `{{subst:Mon modèle|1=$page}}`.
@@ -104,6 +134,9 @@ Le menu Vigie, « Configuration… » (Ctrl+,) permet d'ajouter les tiens. Ils s
 | C | Afficher ou masquer la console |
 | D, A, H | Ouvrir le diff, l'article ou l'historique dans le navigateur |
 | U, T | Ouvrir les contributions ou la discussion du compte |
+| Maj+U, Maj+A | Suivre le compte ou la page |
+| Ctrl+L | Comptes et pages suivis |
+| Ctrl+J | Journal de tes actions |
 | Ctrl+, | Configuration : tes messages et tes motifs |
 | F1 | Aide |
 
@@ -200,6 +233,9 @@ Réglages et journal d'erreurs : `%APPDATA%\Vigie` sous Windows, `~/.config/Vigi
 | `vigie/risque.py` | Calcul du score |
 | `vigie/droits.py` | Choix entre révocation et annulation |
 | `vigie/diff.py` | Lecture et affichage des diffs |
+| `vigie/outils.py` | Aperçu, journal des actions et suivis |
+| `vigie/suivis.py` | Comptes et pages suivis |
+| `installateur/` | Fabrication des installateurs, lancée par GitHub à chaque version |
 | `vigie/messages.py`, `vigie/configuration.py` | Messages de l'opérateur et leur fenêtre |
 | `vigie/dialogues.py` | Fenêtre d'authentification et autres dialogues |
 | `vigie/fenetre.py`, `volet.py`, `liste.py`, `composants.py`, `icones.py`, `theme.py`, `taches.py` | Interface |

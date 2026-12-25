@@ -30,6 +30,9 @@ MOTIFS = [
 ]
 
 
+RESUME_ACCUEIL = "Message de bienvenue"
+
+
 def texte_libre(texte):
     """Texte rédigé par l'opérateur, sans caractère qui casserait un modèle."""
     texte = " ".join(texte.split())
@@ -105,6 +108,49 @@ def resume_retour(action, auteur, serie, motif):
     return debut + (f" : {precision}" if precision else "")
 
 
+def message_prevu(demande):
+    """Message qui suivra le retour, ou None."""
+    if demande.motif:
+        return message_motif(demande.modification, demande.serie.derniere, demande.motif)
+    if demande.vandalisme:
+        return message_vandalisme(demande.modification.page, demande.avertissements)
+    return None
+
+
+def message_accueil(m, personnel=None):
+    """Accueil d'un nouveau compte : celui de l'opérateur, sinon celui de frwiki."""
+    if personnel:
+        return Message(personnel.nom, completer(personnel.message, page=m.page, compte=m.auteur),
+                       personnel.motif or RESUME_ACCUEIL)
+    modele = "Bienvenue IP méritante" if m.temporaire or m.anonyme else "Bienvenue nouveau"
+    return Message(modele, f"{{{{{modele}|{{{{subst:REVISIONUSER}}}}|sign=~~~~}}}}", RESUME_ACCUEIL)
+
+
+@dataclass(frozen=True)
+class Envoi:
+    """Message déposé seul, sans retour sur la page."""
+
+    compte: str
+    message: Message
+    avertissements: Avertissements = Avertissements()  # tels qu'affichés à l'opérateur
+    accueil: bool = False
+
+
+def envoyer(client, envoi, essai):
+    discussion = f"Discussion utilisateur:{envoi.compte}"
+    contenu = source.contenu(client, discussion)
+    if envoi.accueil and contenu.strip():
+        raise ErreurApi("Ce compte a déjà une page de discussion, rien n'a été envoyé")
+    if not envoi.accueil and Avertissements.lire(contenu) != envoi.avertissements:
+        raise ErreurApi("Ce compte vient de recevoir un autre message, rien n'a été envoyé")
+    nom = f"Message «\u00a0{envoi.message.titre}\u00a0»"
+    if essai:
+        return Bilan(f"Essai, rien n'est publié. {nom} à {envoi.compte}.")
+    reponse = client.ecrire("edit", title=discussion, summary=envoi.message.resume,
+                            appendtext=("\n\n" if contenu else "") + envoi.message.wikicode)
+    return Bilan(f"{nom} envoyé à {envoi.compte}.", reponse["edit"].get("newrevid"))
+
+
 def executer(client, demande, droits, essai):
     """Fait le retour, puis dépose le message éventuel. `essai` : ne publie rien."""
     m, vue = demande.modification, demande.serie
@@ -119,11 +165,7 @@ def executer(client, demande, droits, essai):
         raise ErreurApi(decision.motif.rstrip("."))
 
     resume = resume_retour(decision.action, m.auteur, serie, demande.motif)
-    message = None
-    if demande.motif:
-        message = message_motif(m, serie.derniere, demande.motif)
-    elif demande.vandalisme:
-        message = message_vandalisme(m.page, demande.avertissements)
+    message = message_prevu(demande)
     a_bloquer = demande.vandalisme and message is None
 
     nom_action = decision.action.value

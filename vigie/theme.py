@@ -106,6 +106,8 @@ def feuille(c):
     QMenu::icon {{ padding-left: 8px; }}
     QLineEdit {{ background: {c['carte']}; border: 1px solid {c['trait']};
         border-radius: 8px; padding: 9px 11px; font-size: 11pt; }}
+    QTextBrowser#apercu {{ background: {c['carte']}; border: 1px solid {c['trait']};
+        border-radius: 8px; padding: 8px; }}
     QPlainTextEdit#message {{ background: {c['carte']}; border: 1px solid {c['trait']};
         border-radius: 8px; padding: 6px 8px; font-size: 10.5pt; }}
     QPlainTextEdit#message:focus {{ border: 1px solid {c['focus']}; }}

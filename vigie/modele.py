@@ -99,6 +99,14 @@ class Modification:
             ores=lire_ores(e),
         )
 
+    @classmethod
+    def depuis_contribution(cls, c, temporaire):
+        """Ligne de usercontribs, qui n'a ni rcid ni type."""
+        ligne = {**c, "rcid": 0, "old_revid": c.get("parentid", 0), "temp": temporaire,
+                 "newlen": c.get("size", 0), "oldlen": c.get("size", 0) - c.get("sizediff", 0),
+                 "type": "edit" if c.get("parentid") else "new"}
+        return cls.depuis_api(ligne)
+
     @property
     def ecart(self):
         return self.taille_apres - self.taille_avant

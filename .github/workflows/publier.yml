@@ -1,0 +1,109 @@
+# À chaque nouveau numéro de version sur main : tests, installateurs, puis publication.
+name: Publier
+
+on:
+  push:
+    branches: [main]
+    paths: [vigie/__init__.py, installateur/**, .github/workflows/publier.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: publier
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.lire.outputs.version }}
+      nouvelle: ${{ steps.lire.outputs.nouvelle }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: lire
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' vigie/__init__.py)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" >/dev/null 2>&1; then nouvelle=non; else nouvelle=oui; fi
+          echo "nouvelle=$nouvelle" >> "$GITHUB_OUTPUT"
+
+  windows:
+    needs: version
+    if: needs.version.outputs.nouvelle == 'oui'
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt pyinstaller pytest
+      - name: Tests
+        run: python installateur/tester.py
+      - name: Inno Setup
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --yes --no-progress
+          }
+      - run: python installateur/construire.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*.exe
+          if-no-files-found: error
+
+  linux:
+    needs: version
+    if: needs.version.outputs.nouvelle == 'oui'
+    runs-on: ubuntu-latest
+    # Une distribution ancienne : le paquet marche alors aussi sur les suivantes.
+    container: ubuntu:22.04
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - run: |
+          apt-get update
+          apt-get install --yes --no-install-recommends git python3-venv python3-pip \
+            libpython3.10 binutils ca-certificates libgl1 libegl1 libfontconfig1 \
+            libdbus-1-3 libglib2.0-0 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 \
+            libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 libxcb-randr0 libxcb-image0
+      - uses: actions/checkout@v4
+      - run: |
+          python3 -m venv /tmp/env
+          /tmp/env/bin/pip install -r requirements.txt pyinstaller pytest
+      - name: Tests
+        run: /tmp/env/bin/python installateur/tester.py
+      - run: /tmp/env/bin/python installateur/construire.py
+      - name: Installation du paquet
+        run: |
+          apt-get install --yes ./dist/*.deb
+          test -x /usr/bin/vigie
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist/*.deb
+          if-no-files-found: error
+
+  publier:
+    needs: [version, windows, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: installateurs
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          # Les notes sont la partie du journal des versions qui porte ce numéro.
+          awk -v v="$VERSION" '/^## /{dedans = ($2 == v); next} dedans' CHANGELOG.md > notes.md
+          (cd installateurs && sha256sum * > SHA256SUMS.txt)
+          gh release create "v$VERSION" installateurs/* --target "$GITHUB_SHA" \
+            --title "Vigie $VERSION" --notes-file notes.md

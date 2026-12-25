@@ -39,7 +39,10 @@ ROBOT = Genre("robot", "Robot", "info")
 ENREGISTRE = Genre("compte", "Compte enregistré")
 ADRESSE_IP = Genre("temporaire", "Adresse IP", "moyen")
 
+SUIVI = Genre("oeil", "Suivi par toi", "info")
+
 LEGENDE = [
+    ("Surveillance", [SUIVI]),
     ("Contributeur", [TEMPORAIRE, NOUVEAU, AUTOPATROUILLE, ROBOT, ENREGISTRE]),
     ("Contribution", [MODIFICATION, CREATION]),
     ("Espace de noms", [ARTICLE, UTILISATEUR, Genre("accolades", "Espace modèle ou module"),

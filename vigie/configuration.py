@@ -9,10 +9,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .actions import MOTIFS, message_motif, message_vandalisme
+from .actions import MOTIFS, Message, message_accueil, message_motif, message_vandalisme
 from .composants import Bouton, Segments, etiquette
 from .dialogues import Dialogue, confirmer
-from .messages import GENRES, PAR_CLE, Personnel, enregistrer
+from .messages import GENRES, PAR_CLE, Personnel, completer, enregistrer
 from .modele import Avertissements
 from .moderation import (
     CRITERES, DUREES, MOTIFS_BLOCAGE, DemandeBlocage, message_blocage, message_suppression,
@@ -22,10 +22,12 @@ VARIABLES = {
     "avertissement": "$page, $compte et $version (numéro de la modification)",
     "suppression": "$page et $compte",
     "blocage": "$compte et $duree",
+    "accueil": "$page et $compte",
 }
 EXEMPLES = {
     "avertissement": "{{subst:Mon modèle|1=$page}}\nou un texte : Bonjour $compte, …",
     "suppression": "Bonjour, la page « $page » a été supprimée car…",
+    "accueil": "Bienvenue $compte ! Merci pour ta modification de « $page ».",
     "blocage": "Bonjour $compte, ton compte est bloqué ($duree) car…",
 }
 
@@ -46,6 +48,13 @@ def natifs(genre):
             (Personnel(genre, x.libelle, x.resume, message_motif(m, "$version", x).wikicode),
              "Proposé par la touche M.") for x in MOTIFS
         ]
+    if genre == "accueil":
+        choix = []
+        for temporaire, remarque in ((False, "Pour un compte enregistré."),
+                                     (True, "Pour un compte temporaire.")):
+            v = message_accueil(SimpleNamespace(temporaire=temporaire, anonyme=False))
+            choix.append((Personnel(genre, v.titre, v.resume, v.wikicode), remarque))
+        return choix
     if genre == "suppression":
         choix = []
         for c in CRITERES:
@@ -64,7 +73,7 @@ def natifs(genre):
 class Configuration(Dialogue):
     """Un onglet par genre : la liste à gauche, le message choisi à droite."""
 
-    def __init__(self, parent, messages, genre="avertissement"):
+    def __init__(self, parent, messages, apercevoir=None, genre="avertissement"):
         super().__init__(parent, "Configuration", "Messages et motifs")
         self.setFixedWidth(780)
         self.depart = messages
@@ -115,10 +124,16 @@ class Configuration(Dialogue):
         self.retrait.clicked.connect(self._retirer)
         self.reste = QWidget(objectName="transparent")  # tient la place du message absent
         f.addWidget(self.reste, 1)
-        f.addWidget(self.retrait, 0, Qt.AlignmentFlag.AlignRight)
+        bas = QHBoxLayout()
+        self.apercu = Bouton("Aperçu", "oeil")
+        self.apercu.clicked.connect(lambda: apercevoir(self, self._exemple()))
+        bas.addWidget(self.apercu)
+        bas.addStretch(1)
+        bas.addWidget(self.retrait)
         self.copie = Bouton("Copier pour modifier", "plus")
         self.copie.clicked.connect(self._copier)
-        f.addWidget(self.copie, 0, Qt.AlignmentFlag.AlignRight)
+        bas.addWidget(self.copie)
+        f.addLayout(bas)
         droite.addWidget(self.fiche, 1)
         rang.addWidget(cote, 1)
         self.corps.addLayout(rang)
@@ -143,7 +158,7 @@ class Configuration(Dialogue):
         self.genre, g = cle, PAR_CLE[cle]
         self.usage.setText(g.usage)
         self.titre_motif.setText(f"Motif ({g.motif[0].lower()}{g.motif[1:]})")
-        for w in (self.titre_message, self.message, self.variables):
+        for w in (self.titre_message, self.message, self.variables, self.apercu):
             w.setVisible(bool(g.message))
         self.reste.setVisible(not g.message)
         if g.message:
@@ -189,6 +204,7 @@ class Configuration(Dialogue):
                 for d in (DUREES[3], DUREES[-1])))
         self.variables.setText(remarque)
         self.retrait.setVisible(modifiable)
+        self.apercu.setEnabled(bool(m.message))
         self.copie.setVisible(not modifiable)
         self.actuel = m if modifiable else None
 
@@ -200,6 +216,14 @@ class Configuration(Dialogue):
         m.message = self.message.toPlainText().strip()
         self.liste.currentItem().setText(m.nom or "Sans nom")
         self.erreur.setText("")
+        self.apercu.setEnabled(bool(m.message))
+
+    def _exemple(self):
+        """Message choisi, avec des valeurs d'exemple."""
+        m, _, _ = self.rangs[self.liste.currentRow()]
+        wikicode = completer(m.message, page="Phare", compte="Exemple", version=1,
+                             duree="3 jours")
+        return Message(m.nom, wikicode, "")
 
     def _copier(self):
         self._ajouter(replace(self.rangs[self.liste.currentRow()][0]))
@@ -234,8 +258,8 @@ class Configuration(Dialogue):
             super().reject()
 
 
-def configurer(parent, messages, genre="avertissement"):
+def configurer(parent, messages, apercevoir):
     """Messages enregistrés, ou `messages` inchangés si l'opérateur renonce."""
-    boite = Configuration(parent, messages, genre)
+    boite = Configuration(parent, messages, apercevoir)
     accepte = boite.exec() == QDialog.DialogCode.Accepted
     return boite.messages if accepte else messages

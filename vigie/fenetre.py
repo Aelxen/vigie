@@ -2,6 +2,7 @@
 
 import time
 import urllib.parse
+from datetime import datetime
 from html import escape
 
 from PySide6.QtCore import QItemSelectionModel, QPoint, Qt, QTimer, QUrl, Signal
@@ -15,7 +16,10 @@ from PySide6.QtWidgets import (
 )
 
 from . import VERSION, coffre, genres, journal, maj, messages, source
-from .actions import MOTIFS, Demande, Motif, executer
+from .actions import (
+    MOTIFS, Demande, Envoi, Motif, envoyer, executer, message_accueil, message_motif,
+    message_prevu, message_vandalisme,
+)
 from .api import LimiteAtteinte
 from .attente import FileAttente
 from .commandes import TEINTES, Commandes, icone_menu
@@ -31,8 +35,10 @@ from .direct import SOURCES
 from .droits import Action, choisir_action
 from .icones import dessiner
 from .liste import DessinLigne, ModeleListe, ecart, il_y_a
-from .modele import AUTEUR_MASQUE, Auteur
+from .modele import AUTEUR_MASQUE, Auteur, Avertissements
 from .moderation import DemandeSuppression, Signalement, bloquer, signaler, supprimer
+from .outils import Acte, DialogueActes, DialogueApercu, DialogueSuivis
+from .suivis import Suivis
 from .taches import Executeur
 from .theme import CLAIR, accorder, feuille
 from .volet import VERSIONS_MONTREES, Volet
@@ -58,6 +64,8 @@ RACCOURCIS = [
     ("R", "Révoquer, ou annuler si la révocation est impossible"),
     ("E", "Faire de même et avertir le compte pour vandalisme"),
     ("M", "Choisir un motif et laisser un message de bonne foi"),
+    ("L", "Avertir sans révoquer"),
+    ("N", "Accueillir un nouveau compte"),
     ("S", "Supprimer une nouvelle page, ou demander sa suppression"),
     ("B", "Bloquer le compte, ou le signaler aux administrateurs"),
     ("I", "Ignorer ce compte jusqu'à la fermeture"),
@@ -70,6 +78,9 @@ RACCOURCIS = [
     ("H", "Ouvrir l'historique"),
     ("U", "Ouvrir les contributions du compte"),
     ("T", "Ouvrir la page de discussion du compte"),
+    ("Maj+U, Maj+A", "Suivre le compte ou la page"),
+    ("Ctrl+L", "Comptes et pages suivis"),
+    ("Ctrl+J", "Journal de tes actions"),
     ("Ctrl+,", "Ajouter tes messages et tes motifs"),
     ("F1", "Afficher cette aide"),
 ]
@@ -116,6 +127,10 @@ class Fenetre(QMainWindow):
         self.courante = None  # modification affichée : toutes les actions portent sur elle
         self.dossier_affiche = None
         self.messages = messages.charger()
+        self.file.suivis = Suivis.charger()
+        self.contributions = {}  # compte -> (instant, dernières modifications)
+        self.actes = []  # actions de la session, pour le journal
+        self._envois = set()  # comptes à qui un message est en train de partir
         self.onglets = []  # modifications gardées, en plus du flux
         self.onglet = None  # celle dont l'onglet est affiché, None pour le flux
         self.en_flux = None  # modification du flux, pendant qu'un onglet est affiché
@@ -255,6 +270,12 @@ class Fenetre(QMainWindow):
             ("deconnecter", "Se déconnecter", self._deconnecter, "", None),
             ("version", "Rechercher une mise à jour…", self._montrer_version, "", None),
             ("configurer", "Configuration…", self._configurer, "Ctrl+,", "configurer"),
+            ("actes", "Journal de tes actions…", self._montrer_actes, "Ctrl+J", "liste"),
+            ("suivis", "Comptes et pages suivis…", self._montrer_suivis, "Ctrl+L", "oeil"),
+            ("message", "Avertir sans révoquer", self._action("L"), "L", "discussion"),
+            ("accueillir", "Accueillir", self._action("N"), "N", "accueil"),
+            ("suivre_compte", "Suivre ce compte", lambda: self._suivre("comptes"), "Maj+U", "oeil"),
+            ("suivre_page", "Suivre cette page", lambda: self._suivre("pages"), "Maj+A", "oeil"),
             ("quitter", "Quitter Vigie", self.close, "", None),
             ("precedente", "Précédente", self._precedente, "⌫", "precedente"),
             ("suivante", "Suivante", self._suivante, "Espace", "suivante"),
@@ -282,6 +303,7 @@ class Fenetre(QMainWindow):
         for cle, texte, action, touche in (
             ("pause", "Flux en pause", lambda: self.bouton_pause.click(), "P"),
             ("cote_a_cote", "Diff côte à côte", self._basculer_vue, "V"),
+            ("apercu", "Aperçu avant chaque message", self._basculer_apercu, ""),
             ("console", "Console", self._basculer_console, "C"),
             ("sombre", "Thème sombre", self._basculer_theme, ""),
         ):
@@ -322,12 +344,14 @@ class Fenetre(QMainWindow):
 
         filtres = a_remplir("Filtres", lambda m: self._remplir(m, self._choix_filtres()))
         sources = a_remplir("Source du flux", lambda m: self._remplir(m, self._choix_sources()))
-        menu("&Vigie", "compte", "deconnecter", None, "configurer", "version", None, "quitter")
+        menu("&Vigie", "compte", "deconnecter", None, "actes", "configurer", "version", None, "quitter")
         menu("&File", "suivante", "precedente", None, "nouvel_onglet", "onglet", "fermer_onglet", None, "pause", filtres,
+             "suivis",
              *(() if self.demo else (sources,)))
-        menu("&Modification", "revoquer", "avertir", motifs, None, "diff", "recharger")
-        menu("&Page", "article", "historique", None, "supprimer")
-        menu("&Contributeur", "contributions", "discussion", None, "ignorer", "bloquer")
+        menu("&Modification", "revoquer", "avertir", motifs, None, "apercu", None, "diff", "recharger")
+        menu("&Page", "article", "historique", None, "suivre_page", "supprimer")
+        menu("&Contributeur", "contributions", "discussion", None, "message", "accueillir", None,
+             "suivre_compte", "ignorer", "bloquer")
         menu("&Affichage", "cote_a_cote", "console", "sombre")
         menu("A&ide", "aide", "code")
         return barre
@@ -375,7 +399,7 @@ class Fenetre(QMainWindow):
     def _cocher_menus(self):
         """Accorde coches et noms du menu qui s'ouvre avec l'état de Vigie."""
         c = self.commandes
-        for cle, actif in (("pause", self.pause), ("console", self.reglages.console),
+        for cle, actif in (("pause", self.pause), ("apercu", self.reglages.apercu), ("console", self.reglages.console),
                            ("cote_a_cote", self.reglages.cote_a_cote),
                            ("sombre", self.c["sombre"])):
             c[cle].setChecked(actif)
@@ -404,8 +428,15 @@ class Fenetre(QMainWindow):
             revoquer=possible, avertir=possible, motiver=possible,
             supprimer=agir and serie and serie.base == 0,
             bloquer=agir and compte and m.auteur != operateur.nom,
-            contributions=compte, discussion=compte,
+            contributions=compte, discussion=compte, suivre_compte=compte, suivre_page=m,
+            message=agir and compte and m.auteur != operateur.nom,
+            accueillir=agir and compte and m.auteur != operateur.nom,
             **dict.fromkeys(("ignorer", "diff", "article", "historique"), m))
+        suivis = self.file.suivis
+        c.nommer("suivre_compte", "Ne plus suivre ce compte" if m and m.auteur in suivis.comptes
+                 else "Suivre ce compte")
+        c.nommer("suivre_page", "Ne plus suivre cette page" if m and m.page in suivis.pages
+                 else "Suivre cette page")
         self.menu_motifs.menuAction().setEnabled(possible)
         c.nommer("suivante", "Fermer et passer à la suite" if self.onglet else "Suivante")
         self.bouton_suivante.changer("Fermer" if self.onglet else "Suivante",
@@ -532,7 +563,8 @@ class Fenetre(QMainWindow):
     def _panneau_droit(self):
         panneau, v = cadre("panneau", (0, 0, 0, 0), 0)
         panneau.setMinimumWidth(330)
-        self.volet = Volet({t: self._action(t) for t in ("U", "T", "R", "E", "M", "connexion")})
+        self.volet = Volet({t: self._action(t) for t in (*"UTREMSBLN", "connexion")})
+        self.volet.contribution.connect(self._ouvrir_dans_onglet)
         vide = etiquette("Le score et le compte s'afficheront ici.", "discret", True)
         vide.setAlignment(Qt.AlignmentFlag.AlignCenter)
         vide.setMargin(24)
@@ -575,6 +607,8 @@ class Fenetre(QMainWindow):
             "R": self._agir,
             "E": lambda: self._agir(vandalisme=True),
             "M": self._choisir_motif,
+            "L": self._choisir_message,
+            "N": self._accueillir,
             "S": self._supprimer,
             "B": lambda: self._bloquer(m()),
             "connexion": self._demander_compte,
@@ -599,7 +633,11 @@ class Fenetre(QMainWindow):
         lier("Ctrl+T", self._ouvrir_onglet)
         lier("Ctrl+Tab", lambda: self.barre_onglets.decaler(1))
         lier("Ctrl+Shift+Tab", lambda: self.barre_onglets.decaler(-1))
-        for t in "DAHUTIREMSB":
+        lier("Ctrl+J", self._montrer_actes)
+        lier("Ctrl+L", self._montrer_suivis)
+        lier("Shift+U", lambda: self._suivre("comptes"), True)
+        lier("Shift+A", lambda: self._suivre("pages"), True)
+        for t in "DAHUTIREMLNSB":
             lier(t, self._action(t), True)
 
     # --- thème et réglages ----------------------------------------------------
@@ -758,6 +796,7 @@ class Fenetre(QMainWindow):
         if self.file.ajouter([m]):
             self.a_completer[m.revid] = time.monotonic()
             self._actualiser_liste()
+            self._signaler_suivis([m])
 
     def _completer_direct(self):
         """Demande balises et scores ORES des modifications poussées par la source."""
@@ -821,6 +860,7 @@ class Fenetre(QMainWindow):
         self.a_noter += [m.revid for m in nouvelles]
         self._annoncer_flux()
         self._actualiser_liste()
+        self._signaler_suivis(nouvelles)
         self._travail_de_fond()
 
     def _annoncer_flux(self):
@@ -1030,6 +1070,8 @@ class Fenetre(QMainWindow):
                           vandalisme and not soi_meme, None if soi_meme else motif)
         droits = self.operateur.droits
         essai = self.demo or self.reglages.essai
+        if not self._message_accepte(m, message_prevu(demande)) or self.courante is not m:
+            return
         self._suivante()
         self._publier(lambda: executer(self.client, demande, droits, essai),
                       lambda bilan: self._action_faite(m, bilan),
@@ -1039,12 +1081,18 @@ class Fenetre(QMainWindow):
         self._actions_encours += 1
         self.executeur.lancer(fonction, suite, echec, priorite=5)
 
-    def _noter_bilan(self, bilan):
+    def _noter_acte(self, texte, echec=False, **lien):
+        self.actes.append(Acte(texte, lien, echec, datetime.now()))
+
+    def _noter_bilan(self, bilan, **lien):
+        """`lien` : page à ouvrir depuis le journal si rien n'a été publié."""
+        self._noter_acte(bilan.texte, **({"diff": bilan.revid} if bilan.revid else lien))
         journal.noter("Action", bilan.texte, "moyen" if bilan.incident else "direct")
 
     def _action_faite(self, m, bilan):
         self._actions_encours -= 1
-        self._noter_bilan(bilan)
+        self._noter_bilan(bilan, title=m.page, action="history")
+        self.contributions.pop(m.auteur, None)
         if bilan.a_bloquer:
             bouton = "Bloquer" if self._peut("block") else "Signaler"
             self.annonce.montrer(
@@ -1060,6 +1108,8 @@ class Fenetre(QMainWindow):
         """Rien n'est sûr d'être publié : la modification revient dans la liste."""
         self._actions_encours -= 1
         journal.noter("Action", f"« {m.page} » : {erreur}", "eleve")
+        self._noter_acte(f"«\u00a0{m.page}\u00a0» : {erreur}.", True, title=m.page,
+                         action="history")
         self.dossiers.pop(m.revid, None)
         self.parcours = [x for x in self.parcours if x is not m]
         self.file.remettre(m)
@@ -1087,23 +1137,28 @@ class Fenetre(QMainWindow):
     def _remplir_motifs(self, menu):
         m = self.courante
         menu.addAction("Retour et message de bonne foi").setEnabled(False)
-        motifs = MOTIFS + [Motif(p.nom, p.motif, message=p.message)
-                           for p in self._personnels("avertissement")]
-        for i, motif in enumerate(motifs, 1):
-            # Une esperluette seule soulignerait la lettre suivante.
-            touche = "&" if i < 10 else ""
-            a = menu.addAction(f"{touche}{i}   {motif.libelle.replace('&', '&&')}")
+        for i, motif in enumerate(self._motifs(), 1):
+            a = menu.addAction(self._numeroter(i, motif.libelle))
             a.triggered.connect(lambda _=False, x=motif: self._agir_si(m, x))
         a = menu.addAction("&0   Autre motif…")
         a.triggered.connect(lambda: self._rediger_motif(m))
         menu.addSeparator()
         menu.addAction("Ajouter un message…").triggered.connect(self._configurer)
 
+    def _motifs(self):
+        return MOTIFS + [Motif(p.nom, p.motif, message=p.message)
+                         for p in self._personnels("avertissement")]
+
+    @staticmethod
+    def _numeroter(i, libelle):
+        # Une esperluette seule soulignerait la lettre suivante.
+        return f"{'&' if i < 10 else ''}{i}   {libelle.replace('&', '&&')}"
+
     def _personnels(self, genre):
         return [p for p in self.messages if p.genre == genre]
 
     def _configurer(self):
-        self.messages = configurer(self, self.messages)
+        self.messages = configurer(self, self.messages, self._apercevoir)
 
     def _agir_si(self, m, motif):
         if self.courante is m:
@@ -1113,6 +1168,181 @@ class Fenetre(QMainWindow):
         boite = DialogueMotif(self)
         if boite.exec() == QDialog.DialogCode.Accepted:
             self._agir_si(m, boite.motif)
+
+    # --- messages seuls -------------------------------------------------------
+
+    def _apercevoir(self, parent, message, compte="Exemple", envoyer=False):
+        boite = DialogueApercu(parent, self.client, self.executeur, message, compte, envoyer)
+        return boite.exec() == QDialog.DialogCode.Accepted
+
+    def _message_accepte(self, m, message):
+        """Montre le message avant l'envoi, si l'opérateur l'a demandé."""
+        if not message or not self.reglages.apercu:
+            return True
+        return self._apercevoir(self, message, m.auteur, envoyer=True)
+
+    def _apercu_pour(self, m):
+        return lambda parent, message: self._apercevoir(parent, message, m.auteur)
+
+    def _basculer_apercu(self):
+        self.reglages.apercu = not self.reglages.apercu
+        self.reglages.enregistrer()
+
+    def _peut_ecrire_a(self, m):
+        if not self.client.connecte or not self.operateur:
+            self._demander_compte()
+            return False
+        return bool(m) and m.auteur not in (AUTEUR_MASQUE, self.operateur.nom)
+
+    def _choisir_message(self):
+        """Menu des messages envoyés sans revenir sur la modification."""
+        m, dossier = self.courante, self.dossier_affiche
+        if not self._peut_ecrire_a(m) or not dossier:
+            return
+        revid = dossier.serie.derniere if dossier.serie else m.revid
+        menu = self._menu()
+        menu.setObjectName("choix")
+        menu.addAction("Message seul, sans toucher à la page").setEnabled(False)
+        vandalisme = message_vandalisme(m.page, dossier.avertissements)
+        a = menu.addAction(f"&1   {vandalisme.titre}" if vandalisme
+                           else "Dernier avertissement déjà reçu")
+        a.setEnabled(bool(vandalisme))
+        a.triggered.connect(lambda: self._envoyer(m, vandalisme, dossier.avertissements))
+        for i, motif in enumerate(self._motifs(), 2):
+            a = menu.addAction(self._numeroter(i, motif.libelle))
+            a.triggered.connect(lambda _=False, x=motif: self._envoyer(
+                m, message_motif(m, revid, x), dossier.avertissements))
+
+        def libre():
+            boite = DialogueMotif(self, retour=False)
+            if boite.exec() == QDialog.DialogCode.Accepted:
+                self._envoyer(m, message_motif(m, revid, boite.motif), dossier.avertissements)
+
+        menu.addAction("&0   Autre motif…").triggered.connect(libre)
+        bouton = self.volet.message
+        menu.exec(bouton.mapToGlobal(QPoint(0, bouton.height() + 4)))
+        menu.deleteLater()
+
+    def _accueillir(self):
+        m = self.courante
+        if (not self._peut_ecrire_a(m) or not self.dossier_affiche
+                or time.monotonic() - self._diff_visible_depuis < DELAI_LECTURE):
+            return
+        personnels = self._personnels("accueil")
+        if not personnels:
+            self._envoyer(m, message_accueil(m), accueil=True)
+            return
+        menu = self._menu()
+        menu.setObjectName("choix")
+        menu.addAction("Message d'accueil").setEnabled(False)
+        for i, p in enumerate([*personnels, None], 1):
+            message = message_accueil(m, p)
+            menu.addAction(self._numeroter(i, message.titre)).triggered.connect(
+                lambda _=False, x=message: self._envoyer(m, x, accueil=True))
+        bouton = self.volet.accueillir if self.volet.accueillir.isVisible() else self.volet.message
+        menu.exec(bouton.mapToGlobal(QPoint(0, bouton.height() + 4)))
+        menu.deleteLater()
+
+    def _envoyer(self, m, message, recus=None, accueil=False):
+        if m.auteur in self._envois:
+            self.annonce.montrer(f"Un message à {m.auteur} est déjà en train de partir.")
+            return
+        auteur = self.file.auteurs.get(m.auteur)
+        if auteur and auteur.de_confiance and not confirmer(
+                self, f"{m.auteur} est un compte de confiance. Continuer ?"):
+            return
+        if not self._message_accepte(m, message):
+            return
+        envoi = Envoi(m.auteur, message, recus or Avertissements(), accueil)
+        essai = self.demo or self.reglages.essai
+        discussion = f"Discussion utilisateur:{m.auteur}"
+        self._envois.add(m.auteur)
+
+        def fait(bilan):
+            self._actions_encours -= 1
+            self._envois.discard(m.auteur)
+            self._noter_bilan(bilan, title=discussion)
+            if not bilan.revid:
+                self.annonce.montrer(bilan.texte)
+                return
+            self.annonce.montrer(bilan.texte, "Voir", lambda: self._ouvrir(diff=bilan.revid))
+            # Les avertissements déjà lus de ce compte ne sont plus à jour.
+            for revid, (_, dossier) in list(self.dossiers.items()):
+                connue = self.file.trouver(revid)
+                if connue is None or connue.auteur == m.auteur:
+                    del self.dossiers[revid]
+            if self.courante and self.courante.auteur == m.auteur:
+                self._montrer(self.courante)
+
+        def rate(erreur):
+            self._actions_encours -= 1
+            self._envois.discard(m.auteur)
+            journal.noter("Action", f"{m.auteur} : {erreur}", "eleve")
+            self._noter_acte(f"{m.auteur} : {erreur}.", True, title=discussion)
+            self.annonce.montrer(f"{m.auteur} : {erreur}.", "Discussion",
+                                 lambda: self._ouvrir(title=discussion), durable=True)
+
+        self._publier(lambda: envoyer(self.client, envoi, essai), fait, rate)
+
+    # --- journal et suivis ----------------------------------------------------
+
+    def _montrer_actes(self):
+        DialogueActes(self, self.actes, self._ouvrir).exec()
+
+    def _montrer_suivis(self):
+        DialogueSuivis(self, self.file.suivis, self._changer_suivi).exec()
+
+    def _changer_suivi(self, genre, nom):
+        suivi = self.file.suivis.basculer(genre, nom)
+        if suivi and genre == "comptes":
+            self.file.ignores.discard(nom)
+        try:
+            self.file.suivis.enregistrer()
+        except OSError as e:
+            self.annonce.montrer(f"Suivi non enregistré : {e.strerror or e}.", durable=True)
+        self._actualiser_liste()
+        self._actualiser_commandes()
+        return suivi
+
+    def _suivre(self, genre):
+        m = self.courante
+        nom = m and (m.auteur if genre == "comptes" else m.page)
+        if not nom or nom == AUTEUR_MASQUE:
+            return
+        suivi = self._changer_suivi(genre, nom)
+        self.annonce.montrer(f"Tu suis «\u00a0{nom}\u00a0»." if suivi
+                             else f"Tu ne suis plus «\u00a0{nom}\u00a0».")
+
+    def _signaler_suivis(self, nouvelles):
+        for m in nouvelles:
+            if self.file.suivis.suit(m):
+                texte = f"«\u00a0{m.page}\u00a0» vient d'être modifiée par {m.auteur}"
+                journal.noter("Suivi", texte, "direct")
+                if not self.annonce.isVisible():  # un compte rendu d'action passe avant
+                    self.annonce.montrer(f"{texte}.", "Ouvrir",
+                                         lambda m=m: self._ouvrir_dans_onglet(m))
+
+    # --- contributions du compte ----------------------------------------------
+
+    def _lire_contributions(self, m):
+        """Montre les autres modifications du compte affiché, lues au plus une fois par minute."""
+        garde = self.contributions.get(m.auteur)
+        self.volet.montrer_contributions(m, garde and garde[1])
+        if (m.auteur == AUTEUR_MASQUE or not self.client.identifie
+                or garde and time.monotonic() - garde[0] < FRAICHEUR):
+            return
+
+        def recevoir(liste):
+            self.contributions[m.auteur] = (time.monotonic(), liste)
+            while len(self.contributions) > 50:
+                self.contributions.pop(next(iter(self.contributions)))
+            if self.courante is m:
+                self.volet.montrer_contributions(m, liste)
+
+        self.executeur.lancer(
+            lambda: source.contributions(self.client, m.auteur, m.temporaire), recevoir,
+            lambda e: journal.noter("Compte", f"contributions de {m.auteur} non lues : {e}",
+                                    "moyen"), priorite=1)
 
     # --- suppression et blocage -----------------------------------------------
 
@@ -1145,7 +1375,8 @@ class Fenetre(QMainWindow):
             return
         droits, essai = self.operateur.droits, self.demo or self.reglages.essai
         boite = DialogueSuppression(self, m, dossier.versions, dossier.avertissements,
-                                    "delete" in droits, essai, self._personnels("suppression"))
+                                    "delete" in droits, essai, self._personnels("suppression"),
+                                    self._apercu_pour(m))
         if boite.exec() != QDialog.DialogCode.Accepted:
             return
         demande = DemandeSuppression(
@@ -1169,7 +1400,8 @@ class Fenetre(QMainWindow):
             return
         essai = self.demo or self.reglages.essai
         directe = self._peut("block")
-        boite = (DialogueBlocage(self, m, essai, self._personnels("blocage")) if directe
+        boite = (DialogueBlocage(self, m, essai, self._personnels("blocage"),
+                                 self._apercu_pour(m)) if directe
                  else DialogueSignalement(self, m, essai, self._personnels("signalement")))
         if boite.exec() != QDialog.DialogCode.Accepted:
             return
@@ -1184,13 +1416,15 @@ class Fenetre(QMainWindow):
 
     def _blocage_fait(self, m, bilan):
         self._actions_encours -= 1
-        self._noter_bilan(bilan)
+        self._noter_bilan(bilan, title="Spécial:Journal/block", page=f"Utilisateur:{m.auteur}")
         self.file.auteurs.pop(m.auteur, None)  # relu, pour afficher son nouvel état
         self.annonce.montrer(bilan.texte, durable=bilan.incident)
 
     def _blocage_en_echec(self, m, erreur):
         self._actions_encours -= 1
         journal.noter("Action", f"{m.auteur} : {erreur}", "eleve")
+        self._noter_acte(f"{m.auteur} : {erreur}.", True, title="Spécial:Journal/block",
+                         page=f"Utilisateur:{m.auteur}")
         self.annonce.montrer(f"{m.auteur} : {erreur}.", "Journal", lambda: self._ouvrir(
             title="Spécial:Journal/block", page=f"Utilisateur:{m.auteur}"), durable=True)
 
@@ -1297,8 +1531,12 @@ class Fenetre(QMainWindow):
         if not suivantes:
             self.annonce.montrer("Rien d'autre à ouvrir dans la liste pour l'instant.")
             return
-        m = suivantes[0]
-        self._garder_onglet(m)
+        self._ouvrir_dans_onglet(suivantes[0])
+
+    def _ouvrir_dans_onglet(self, m):
+        m = self.file.trouver(m.revid) or m
+        if not any(x is m for x in self.onglets):
+            self._garder_onglet(m)
         if any(x is m for x in self.onglets):  # sauf si le nombre d'onglets est atteint
             self._afficher_onglet(m)
 
@@ -1410,6 +1648,7 @@ class Fenetre(QMainWindow):
             return
         self._montrer_details(True)
         self.titre.setText(m.page)
+        self.volet.montrer_contributions(m, None)
         self.sous_titre.setText(m.commentaire or "Sans résumé de modification")
         self._poser_puces(m)
         self._afficher_fiche()
@@ -1455,6 +1694,7 @@ class Fenetre(QMainWindow):
         self._afficher_diff()
         self._afficher_fiche()
         self._lire_statuts(dossier)
+        self._lire_contributions(m)
         self.texte.verticalScrollBar().setValue(0)
         serie = dossier.serie
         if serie and serie.nombre > 1:

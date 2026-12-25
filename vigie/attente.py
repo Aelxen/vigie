@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 from .modele import AUTEUR_MASQUE
 from .risque import evaluer
+from .suivis import Suivis
 
 TAILLE_MAX = 400
 AGE_MAX = timedelta(hours=2)
@@ -18,6 +19,7 @@ class FileAttente:
         self.de_cote = {}  # revid -> Modification gardée dans un onglet, hors de la liste
         self.auteurs = {}  # nom -> Auteur
         self.ignores = set()
+        self.suivis = Suivis()
         self._connus = {}  # revid -> date, pour ne pas reprendre une ligne déjà lue
         self._risques = {}
         self.createurs = {}  # page récente -> compte qui l'a créée et reste seul à la modifier
@@ -92,7 +94,8 @@ class FileAttente:
         exces = len(self.modifications) - TAILLE_MAX
         if exces > 0:
             moins_risquees = sorted(
-                self.modifications.values(), key=lambda m: (self.risque(m).score, m.revid)
+                self.modifications.values(), key=lambda m: (
+                    self.suivis.suit(m), self.risque(m).score, m.revid)
             )
             for m in moins_risquees[:exces]:
                 self.retirer(m.revid)
@@ -181,6 +184,9 @@ class FileAttente:
                  creations_seules=False):
         choix = []
         for m in self.modifications.values():
+            if self.suivis.suit(m):  # montrée malgré les filtres
+                choix.append(m)
+                continue
             if creations_seules and not m.creation:
                 continue
             if articles_seuls and m.espace != 0:
@@ -198,9 +204,10 @@ class FileAttente:
                 continue
             choix.append(m)
         if par_risque:
-            choix.sort(key=lambda m: (self.risque(m).score, m.revid), reverse=True)
+            choix.sort(key=lambda m: (self.suivis.suit(m), self.risque(m).score, m.revid),
+                       reverse=True)
         else:
-            choix.sort(key=lambda m: m.revid, reverse=True)
+            choix.sort(key=lambda m: (self.suivis.suit(m), m.revid), reverse=True)
         return choix
 
 

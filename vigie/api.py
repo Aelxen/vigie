@@ -22,7 +22,7 @@ LIFTWING = (
     "https://api.wikimedia.org/service/lw/inference/v1/models/"
     "revertrisk-language-agnostic:predict"
 )
-MODULES_LECTURE = {"query", "compare"}
+MODULES_LECTURE = {"query", "compare", "parse"}
 # Seuls modules d'écriture, avec leur jeton.
 JETONS = {"edit": "csrf", "rollback": "rollback", "delete": "csrf", "block": "csrf"}
 SESSION_PERDUE = {"assertuserfailed", "assertnameduserfailed"}
@@ -218,7 +218,9 @@ class Client:
     def lire(self, fond=False, **parametres):
         if parametres.get("action") not in MODULES_LECTURE:
             raise ValueError("Module d'API absent de la liste de lecture.")
-        return self._avec_session(lambda: self._appeler(self._signer(parametres), fond=fond))
+        return self._avec_session(lambda: self._appeler(
+            # Un message à prévisualiser peut dépasser la longueur d'une adresse.
+            self._signer(parametres), post=parametres["action"] == "parse", fond=fond))
 
     def ecrire(self, module, **parametres):
         """Publie une modification. Une réponse perdue n'est jamais renvoyée."""

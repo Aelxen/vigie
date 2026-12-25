@@ -1,5 +1,6 @@
 """Requêtes métier : chaque fonction correspond à une question de l'interface."""
 
+import re
 from dataclasses import dataclass
 from datetime import timedelta
 
@@ -120,6 +121,37 @@ def contenu(client, titre, fond=False):
     )
     versions = reponse["query"]["pages"][0].get("revisions")
     return versions[0]["slots"]["main"].get("content", "") if versions else ""
+
+
+def contributions(client, nom, temporaire=False):
+    """Dernières modifications du compte, tous espaces compris, de la plus récente."""
+    reponse = client.lire(
+        fond=True, action="query", list="usercontribs", ucuser=nom, uclimit="20",
+        ucprop="ids|title|timestamp|comment|size|sizediff|flags|tags|oresscores",
+    )
+    return [Modification.depuis_contribution(c, temporaire)
+            for c in reponse["query"]["usercontribs"] if c.get("revid")]
+
+
+@dataclass(frozen=True)
+class Apercu:
+    html: str
+    manquants: tuple  # modèles qui n'existent pas
+
+
+def apercu(client, wikicode, titre):
+    """Rendu d'un message tel que frwiki le publierait. Rien n'est enregistré."""
+    p = client.lire(
+        action="parse", text=wikicode, title=titre, contentmodel="wikitext", pst="1",
+        prop="text|templates", disablelimitreport="1", disableeditsection="1",
+    )["parse"]
+    html = p["text"]
+    # Un modèle absent reste tel quel s'il est substitué, sinon il figure dans la liste.
+    manquants = [nom.strip() for nom in re.findall(r"\{\{subst:([^|{}<]+)", html)]
+    manquants += [t["title"].split(":", 1)[-1] for t in p.get("templates", ())
+                  if not t.get("exists")]
+    html = re.sub(r"(?s)<style.*?</style>|<(?:link|img)\b[^>]*>", "", html)
+    return Apercu(html, tuple(dict.fromkeys(manquants)))
 
 
 def avertissements(client, nom, fond=False):

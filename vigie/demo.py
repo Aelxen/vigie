@@ -122,6 +122,11 @@ class ClientDemo:
                 self._publier(len(self.lignes), maintenant)
             lignes = [e for e in self.lignes if e["type"] in p["rctype"].split("|")]
             return {"query": {"recentchanges": lignes[::-1]}}
+        if p["action"] == "parse":
+            texte = escape(p["text"]).replace("\n", "<br>").replace("{{subst:", "{{<i>subst</i>:")
+            return {"parse": {"text": f"<p>{texte}</p>", "templates": []}}
+        if p.get("list") == "usercontribs":
+            return {"query": {"usercontribs": self._contributions(p["ucuser"])}}
         if p.get("list") == "users":
             return {"query": {"users": [self._compte(n) for n in p["ususers"].split("|")]}}
         if p.get("meta") == "userinfo":
@@ -151,6 +156,16 @@ class ClientDemo:
             {"revisions": [{"revid": e["revid"], "tags": e["tags"], "oresscores": e["oresscores"]}]}
             for e in self.lignes if e["revid"] in revids
         ]}}
+
+    def _contributions(self, nom):
+        lignes = [{**e, "parentid": e["old_revid"], "size": e["newlen"],
+                   "sizediff": e["newlen"] - e["oldlen"]}
+                  for e in reversed(self.lignes) if e["user"] == nom]
+        if nom == SCENES[0][1]:  # une modification plus ancienne, déjà annulée
+            lignes.append({**lignes[-1], "revid": 901, "parentid": 900, "comment": "coucou",
+                           "timestamp": _iso(self._debut - timedelta(minutes=8)),
+                           "tags": ["mw-reverted"]})
+        return lignes
 
     def _discussion(self, titre):
         """Le compte du premier scénario a déjà reçu un avertissement hier."""

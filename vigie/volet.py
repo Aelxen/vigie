@@ -1,7 +1,8 @@
 """Volet de droite : score, compte, retour possible et dernières versions."""
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QHBoxLayout, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtCore import QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QPainter
+from PySide6.QtWidgets import QAbstractButton, QHBoxLayout, QScrollArea, QVBoxLayout, QWidget
 
 from .composants import (
     Avatar, Bouton, Flot, Frise, Icone, Jauge, Mesure, Puce, cadre, etiquette, vider,
@@ -11,6 +12,7 @@ from .actions import message_vandalisme
 from .droits import Action, choisir_action
 from .liste import NIVEAUX, ecart, il_y_a, nombre
 from .modele import AUTEUR_MASQUE, lire_date
+from .theme import couleurs
 
 GROUPES = {
     "sysop": "Administrateur", "rollbacker": "Révocateur", "bureaucrat": "Bureaucrate",
@@ -18,10 +20,65 @@ GROUPES = {
     "interface-admin": "Administrateur d'interface",
 }
 VERSIONS_MONTREES = 6
+CONTRIBUTIONS_MONTREES = 8
 ICONES_ACTION = {Action.REVOQUER: "retour", Action.ANNULER: "retour", Action.AUCUNE: "ignorer"}
 
 
+class LigneContribution(QAbstractButton):
+    """Une autre modification du compte. Un clic l'ouvre dans un onglet."""
+
+    def __init__(self, m, affichee):
+        super().__init__()
+        self.m, self.affichee = m, affichee
+        self.setFixedHeight(42)
+        self.setEnabled(not affichee)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover)
+        if not affichee:
+            self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setAccessibleName(f"{m.page}, {self._etat()}")
+        self.setToolTip("\n".join(filter(None, (m.page, m.commentaire))))
+
+    def sizeHint(self):
+        return QSize(200, 42)
+
+    def _etat(self):
+        if self.affichee:
+            return "affichée"
+        return "annulée" if self.m.deja_annulee else ""
+
+    def paintEvent(self, _):
+        c, p = couleurs(), QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if self.underMouse() and self.isEnabled():
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(c["survol"]))
+            p.drawRoundedRect(self.rect(), 7, 7)
+        droite = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        gauche = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        haut = QRectF(6, 3, self.width() - 12, 19)
+        bas = haut.translated(0, 18)
+        delta = ecart(self.m.ecart)
+        p.setPen(QColor(c["discret"]))
+        p.drawText(haut, droite, delta)
+        place = haut.width() - p.fontMetrics().horizontalAdvance(delta) - 8
+        p.setPen(QColor(c["texte"]))
+        p.drawText(haut, gauche, p.fontMetrics().elidedText(
+            self.m.page, Qt.TextElideMode.ElideRight, int(place)))
+        p.setPen(QColor(c["eleve"] if self.m.deja_annulee else c["discret"]))
+        etat = self._etat()
+        p.drawText(bas, droite, etat)
+        place = bas.width() - p.fontMetrics().horizontalAdvance(etat) - 8
+        p.setPen(QColor(c["discret"]))
+        quand = f"il y a {il_y_a(self.m.date)}"
+        p.drawText(bas, gauche, p.fontMetrics().elidedText(
+            f"{quand} · {self.m.commentaire}" if self.m.commentaire else quand,
+            Qt.TextElideMode.ElideRight, int(place)))
+
+
 class Volet(QScrollArea):
+    contribution = Signal(object)  # Modification choisie dans les contributions
+
     def __init__(self, actions):
         """`actions` : touche -> fonction, pour les boutons du volet."""
         super().__init__()
@@ -84,7 +141,29 @@ class Volet(QScrollArea):
         self.bloquer = Bouton("", touche="B", genre="secondaire")
         self.bloquer.clicked.connect(lambda: actions["B"]())
         d.addWidget(self.bloquer)
+        self.seuls = QWidget(objectName="transparent")
+        rang = QHBoxLayout(self.seuls)
+        rang.setContentsMargins(0, 0, 0, 0)
+        rang.setSpacing(4)
+        self.message = Bouton("Avertir seulement", touche="L")
+        self.message.setToolTip("Laisser un message sans toucher à la page")
+        self.message.clicked.connect(lambda: actions["L"]())
+        self.accueillir = Bouton("Accueillir", touche="N")
+        self.accueillir.clicked.connect(lambda: actions["N"]())
+        rang.addWidget(self.message, 1)
+        rang.addWidget(self.accueillir, 1)
+        d.addWidget(self.seuls)
         v.addWidget(compte)
+
+        self.contributions, d = cadre("carte", (10, 12, 10, 8), 2)
+        self.titre_contributions = etiquette("Contributions récentes", "fort")
+        d.addWidget(self.titre_contributions)
+        self.bilan_contributions = etiquette("", "petit", True)
+        d.addWidget(self.bilan_contributions)
+        self.lignes_contributions = QVBoxLayout()
+        self.lignes_contributions.setSpacing(0)
+        d.addLayout(self.lignes_contributions)
+        v.addWidget(self.contributions)
 
         self.retour, corps_retour = cadre("carte", espace=10)
         d = QHBoxLayout()
@@ -120,6 +199,23 @@ class Volet(QScrollArea):
         d.addWidget(self.frise)
         v.addWidget(self.versions)
         v.addStretch(1)
+
+    def montrer_contributions(self, m, liste):
+        """`liste` : dernières modifications du compte, ou None si elles ne sont pas lues."""
+        self.contributions.setVisible(liste is not None)
+        vider(self.lignes_contributions)
+        if liste is None:
+            return
+        annulees = sum(x.deja_annulee for x in liste)
+        s = "s" if len(liste) > 1 else ""
+        self.bilan_contributions.setText(
+            f"{len(liste)} dernière{s} modification{s}, dont {annulees} "
+            f"annulée{'s' if annulees > 1 else ''}" if annulees
+            else f"{len(liste)} dernière{s} modification{s}, aucune annulée")
+        for x in liste[:CONTRIBUTIONS_MONTREES]:
+            ligne = LigneContribution(x, x.revid == m.revid)
+            ligne.clicked.connect(lambda _=False, x=x: self.contribution.emit(x))
+            self.lignes_contributions.addWidget(ligne)
 
     def montrer(self, m, risque, auteurs, dossier, operateur, connecte):
         """`auteurs` : nom -> Auteur, pour les comptes déjà lus."""
@@ -199,6 +295,8 @@ class Volet(QScrollArea):
             texte="Supprimer la page" if "delete" in droits else "Demander la suppression")
         self.bloquer.setVisible(connecte and bool(operateur) and m.auteur not in (
             operateur.nom, AUTEUR_MASQUE))
+        self.seuls.setVisible(self.bloquer.isVisibleTo(self.bloquer.parentWidget()))
+        self.accueillir.setVisible(genre in (genres.TEMPORAIRE, genres.NOUVEAU))
         self.bloquer.changer(texte="Bloquer" if "block" in droits else "Signaler")
 
         self.versions.setVisible(bool(versions))

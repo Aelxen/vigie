@@ -15,6 +15,9 @@ DEPOT = "https://github.com/Aelxen/vigie"
 FICHIER_VERSION = (
     "https://api.github.com/repos/Aelxen/vigie/contents/vigie/__init__.py?ref=main"
 )
+PUBLICATIONS = DEPOT + "/releases/latest"
+DERNIERE_PUBLICATION = "https://api.github.com/repos/Aelxen/vigie/releases/latest"
+INSTALLEE = getattr(sys, "frozen", False)  # posée par un installateur, sans dépôt Git
 RACINE = Path(__file__).resolve().parent.parent
 LANCEUR = "Vigie.pyw"
 reportees = set()  # versions remises à plus tard, jusqu'à la fermeture de Vigie
@@ -22,6 +25,13 @@ reportees = set()  # versions remises à plus tard, jusqu'à la fermeture de Vig
 
 def _lire_version(texte):
     m = re.search(r'^VERSION = "(\d+(?:\.\d+)*)"', texte, re.MULTILINE)
+    if not m:
+        raise ErreurApi("Numéro de version introuvable")
+    return m[1]
+
+
+def _lire_publication(texte):
+    m = re.search(r'"tag_name":\s*"v(\d+(?:\.\d+)*)"', texte)
     if not m:
         raise ErreurApi("Numéro de version introuvable")
     return m[1]
@@ -37,13 +47,16 @@ def plus_recente(version, que=VERSION):
 
 def derniere_version():
     """Version publiée sur GitHub. Aucune information sur le compte n'est envoyée."""
-    requete = urllib.request.Request(FICHIER_VERSION, headers={
-        "User-Agent": f"Vigie/{VERSION}", "Accept": "application/vnd.github.raw",
+    # Un installateur n'est prêt que quelques minutes après le code.
+    requete = urllib.request.Request(DERNIERE_PUBLICATION if INSTALLEE else FICHIER_VERSION, headers={
+        "User-Agent": f"Vigie/{VERSION}",
+        "Accept": "application/vnd.github+json" if INSTALLEE else "application/vnd.github.raw",
     })
     try:
         with (journal.requete("GitHub", "recherche de la dernière version"),
               urllib.request.urlopen(requete, timeout=10) as r):
-            version = _lire_version(r.read(10_000).decode("utf-8", "replace"))
+            texte = r.read(200_000).decode("utf-8", "replace")
+        version = _lire_publication(texte) if INSTALLEE else _lire_version(texte)
     except OSError as e:
         logging.warning("Recherche de mise à jour : %s", e)
         raise ErreurApi("GitHub ne répond pas") from e
@@ -56,7 +69,7 @@ def derniere_version():
 
 def installable():
     """Seule une copie faite avec `git clone` peut se mettre à jour elle-même."""
-    return (RACINE / ".git").exists()
+    return not INSTALLEE and (RACINE / ".git").exists()
 
 
 def installer(version):
