@@ -114,6 +114,15 @@ class FileAttente:
         self.de_cote.pop(m.revid, None)
         self.modifications[m.revid] = m
 
+    def retablir(self, modifications):
+        """Annule un retrait en bloc ; ce qui a été dépassé entre-temps le reste."""
+        for m in modifications:
+            if m.supprimee or m.auteur in self.ignores or self.suite(m):
+                continue
+            self.remettre(m)
+            m.recouverte = m.recouverte or any(
+                x.page == m.page and x.revid > m.revid for x in self.modifications.values())
+
     def mettre_de_cote(self, m):
         self.retirer(m.revid)
         self.de_cote[m.revid] = m

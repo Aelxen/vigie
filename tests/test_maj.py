@@ -69,7 +69,7 @@ def publication(tmp_path, monkeypatch):
     dossier = tmp_path / "v2.0"
     dossier.mkdir()
     lignes = []
-    for nom in ("Vigie-2.0-windows.exe", "vigie_2.0_amd64.deb"):
+    for nom in ("Vigie-2.0-windows.exe", "vigie_2.0_amd64.deb", "vigie-2.0-1.x86_64.rpm"):
         (dossier / nom).write_bytes(nom.encode())
         lignes.append(f"{hashlib.sha256(nom.encode()).hexdigest()}  {nom}")
     (dossier / "SHA256SUMS.txt").write_text("\n".join(lignes))
@@ -82,10 +82,14 @@ def publication(tmp_path, monkeypatch):
     return dossier, ouverts
 
 
-@pytest.mark.parametrize("windows, nom", [
-    (True, "Vigie-2.0-windows.exe"), (False, "vigie_2.0_amd64.deb")])
-def test_version_installee(publication, monkeypatch, windows, nom):
+@pytest.mark.parametrize("windows, paquet, nom", [
+    (True, "", "Vigie-2.0-windows.exe"), (False, "deb", "vigie_2.0_amd64.deb"),
+    (False, "", "vigie_2.0_amd64.deb"), (False, "rpm", "vigie-2.0-1.x86_64.rpm")])
+def test_version_installee(publication, monkeypatch, tmp_path, windows, paquet, nom):
     dossier, ouverts = publication
+    monkeypatch.setattr(maj.sys, "executable", str(tmp_path / "Vigie"))
+    if paquet:
+        (tmp_path / "paquet").write_text(paquet)
     monkeypatch.setattr(maj, "WINDOWS", windows)
     maj.installer("2.0")
     maj.installer("2.0")  # le téléchargement précédent ne gêne pas

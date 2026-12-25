@@ -6,6 +6,7 @@ Tout ce que fait Vigie, en détail. Pour l'installer, voir le [README](../README
 - [Connexion](#connexion)
 - [Agir](#agir)
 - [Autres raccourcis](#autres-raccourcis)
+- [Vider la liste](#vider-la-liste)
 - [Onglets](#onglets)
 - [Menus et barre d'icônes](#menus-et-barre-dicônes)
 - [Icônes de la liste](#icônes-de-la-liste)
@@ -26,7 +27,7 @@ Tout ce que fait Vigie, en détail. Pour l'installer, voir le [README](../README
 | Ta copie | Ce qui se passe |
 | --- | --- |
 | Installée sous Windows | L'installateur est vérifié puis lancé, sans droit d'administrateur |
-| Installée sous Linux | Le paquet est vérifié, puis le système demande le mot de passe d'administrateur |
+| Installée sous Linux | Le paquet `.deb` ou `.rpm` est vérifié, puis le système demande le mot de passe d'administrateur |
 | Faite avec `git clone` | `git pull`, sans écraser tes changements locaux |
 | Venue du zip | Les fichiers sont remplacés : tes changements dans le code sont perdus |
 
@@ -158,6 +159,10 @@ Le menu Vigie, « Configuration… » (Ctrl+,) permet d'ajouter les tiens. Ils s
 | Ctrl+, | Configuration : tes messages et tes motifs |
 | F1 | Aide |
 
+## Vider la liste
+
+« Vider », en haut de la liste, retire d'un coup toutes les modifications qu'elle montre. « Annuler » les remet, sauf celles dépassées entre-temps. Les onglets restent ouverts, et ce que tes filtres cachaient reste en attente.
+
 ## Onglets
 
 Un onglet garde une modification ouverte pendant que tu continues dans la liste. Le bouton « + » au bout de la barre ouvre la modification suivante de la liste dans un nouvel onglet et l'affiche ; celle que tu lisais reste dans son onglet. Pour garder la modification affichée, appuie sur O. Pour une autre ligne, clique avec le bouton du milieu, ou passe par son clic droit. La modification quitte alors la liste.
@@ -259,12 +264,23 @@ Il faut Python 3.10 ou plus récent et un bureau X11 ou Wayland. Sous Debian, Ub
 
 ```sh
 sudo apt install git python3-venv python3-tk libxcb-cursor0
+```
+
+Sous Fedora :
+
+```sh
+sudo dnf install git python3-tkinter xcb-util-cursor
+```
+
+Puis, dans les deux cas :
+
+```sh
 git clone https://github.com/Aelxen/vigie.git
 cd vigie
 ./vigie.sh
 ```
 
-`python3-tk` sert à la fenêtre d'avancement ; sans lui, l'avancement s'écrit dans le terminal. `./vigie.sh --menu` ajoute Vigie au menu des applications. Si tu déplaces le dossier, relance cette commande.
+`python3-tk` ou `python3-tkinter` sert à la fenêtre d'avancement ; sans lui, l'avancement s'écrit dans le terminal. `./vigie.sh --menu` ajoute Vigie au menu des applications. Si tu déplaces le dossier, relance cette commande.
 
 ## Code
 

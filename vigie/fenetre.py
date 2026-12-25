@@ -339,6 +339,7 @@ class Fenetre(QMainWindow):
             ("precedente", "Précédente", self._precedente, "⌫", "precedente"),
             ("suivante", "Suivante", self._suivante, "Espace", "suivante"),
             ("relue", "Marquer comme relue", self._action("K"), "K", "relue"),
+            ("vider", "Vider la liste", self._vider_liste, "", None),
             ("nouvel_onglet", "Nouvel onglet", self._ouvrir_onglet, "Ctrl+T", "plus"),
             ("onglet", "Garder dans un onglet", lambda: self._garder_onglet(self.courante), "O",
              "onglet"),
@@ -408,7 +409,7 @@ class Fenetre(QMainWindow):
         filtres = a_remplir("Filtres", lambda m: self._remplir(m, self._choix_filtres()))
         sources = a_remplir("Source du flux", lambda m: self._remplir(m, self._choix_sources()))
         menu("&Vigie", "compte", "deconnecter", None, "actes", "configurer", "version", None, "quitter")
-        menu("&File", "suivante", "relue", "precedente", None, "nouvel_onglet", "onglet", "fermer_onglet", None, "pause", filtres,
+        menu("&File", "suivante", "relue", "precedente", None, "nouvel_onglet", "onglet", "fermer_onglet", None, "vider", "pause", filtres,
              "suivis",
              *(() if self.demo else (sources,)))
         menu("&Modification", "revoquer", "avertir", motifs, None, "apercu", None, "diff", "recharger")
@@ -513,7 +514,7 @@ class Fenetre(QMainWindow):
         bloquer = "Bloquer" if not agir or self._peut("block") else "Signaler"
         c.nommer("bloquer", bloquer, bloquer)
         c.permettre(
-            precedente=self.parcours, suivante=m or self.modele.lignes,
+            vider=self.modele.lignes, precedente=self.parcours, suivante=m or self.modele.lignes,
             relue=m, onglet=m and not self.onglet, fermer_onglet=self.onglet,
             revoquer=possible, avertir=possible, motiver=possible,
             supprimer=agir and serie and serie.base == 0,
@@ -541,6 +542,8 @@ class Fenetre(QMainWindow):
         self.compteur = etiquette("À examiner", "entete")
         self.bouton_filtres = Bouton("Filtres", "filtre", description="Choisir ce qui s'affiche")
         self.bouton_filtres.clicked.connect(self._ouvrir_filtres)
+        self.bouton_vider = Bouton("Vider", "vider", description="Retirer toutes ces modifications")
+        self.bouton_vider.clicked.connect(self._vider_liste)
         tri = QHBoxLayout()
         tri.setContentsMargins(14, 0, 14, 0)
         tri.addWidget(Segments([("Par risque", True), ("Par date", False)],
@@ -568,7 +571,7 @@ class Fenetre(QMainWindow):
         self.pile_liste.addWidget(self.liste_vide)
         self.pile_liste.addWidget(self.vue)
         v.addWidget(self.pile_liste, 1)
-        return panneau, [self.compteur, self.bouton_filtres]
+        return panneau, [self.compteur, self.bouton_filtres, self.bouton_vider]
 
     def _panneau_diff(self):
         panneau, v = cadre("panneau", (0, 0, 0, 0), 0)
@@ -1619,6 +1622,7 @@ class Fenetre(QMainWindow):
         s = "s" if n > 1 else ""
         self.compteur.setText(f"{n} nouvelle{s} page{s}" if self.reglages.creations_seules
                               else f"{n} à examiner")
+        self.bouton_vider.setEnabled(n > 0)
         limite = self.client.limiteur
         self.compteur.setToolTip(
             f"{limite.utilises()} requêtes sur {limite.budget} dans la dernière minute"
@@ -1754,6 +1758,27 @@ class Fenetre(QMainWindow):
         self.parcours = [x for x in self.parcours if x.revid != m.revid][-99:] + [m]
         self.file.retirer(m.revid)
         self._quitter_puis(rang)
+
+    def _vider_liste(self):
+        """Retire ce que la liste montre. Les onglets et ce que les filtres cachent restent."""
+        retirees = list(self.modele.lignes)
+        if not retirees:
+            return
+        for m in retirees:
+            self.file.retirer(m.revid)
+        if self.onglet:
+            self.en_flux = None
+            self._actualiser_liste()
+        else:
+            self._quitter_puis(0)
+
+        def retablir():
+            self.file.retablir(retirees)
+            self._actualiser_liste()
+
+        n = len(retirees)
+        self.annonce.montrer("1 modification retirée de la liste." if n == 1
+                             else f"{n} modifications retirées de la liste.", "Annuler", retablir)
 
     def _quitter_puis(self, rang):
         """Actualise la liste sans sélection, puis choisit la ligne `rang`."""

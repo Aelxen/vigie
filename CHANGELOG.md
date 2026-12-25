@@ -2,6 +2,12 @@
 
 Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2.0.0 pour un changement qui modifie les habitudes ou les réglages.
 
+## 1.6.0
+
+- **Vider la liste** : « Vider », en haut de la liste, retire d'un coup tout ce qu'elle montre. « Annuler » le remet. Les onglets restent ouverts. La commande est aussi dans le menu File.
+- **Fedora** : un paquet `.rpm` est publié avec chaque version. Il s'installe avec `dnf`, et Vigie le met à jour elle-même.
+- `vigie --diagnostic` dit si Wikipédia et GitHub sont joignables, sans ouvrir de fenêtre.
+
 ## 1.5.1
 
 - Version sans nouveauté, publiée pour essayer la mise à jour automatique depuis la 1.5.0.

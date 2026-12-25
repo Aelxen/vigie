@@ -74,10 +74,19 @@ def derniere_version():
     return version
 
 
+def _gestionnaire():
+    """Suffixe du paquet qui a installé Vigie sous Linux, et programme qui le remplace."""
+    try:
+        fedora = Path(sys.executable).with_name("paquet").read_text("utf-8").strip() == "rpm"
+    except OSError:  # paquet d'avant la 1.6.0
+        fedora = False
+    return (".rpm", "dnf") if fedora else (".deb", "apt-get")
+
+
 def installable():
     """Faux si Vigie ne peut que renvoyer vers la page des versions."""
     if INSTALLEE:  # sous Linux, pkexec demande le mot de passe d'administrateur
-        return WINDOWS or shutil.which("pkexec") is not None
+        return WINDOWS or all(shutil.which(p) for p in ("pkexec", _gestionnaire()[1]))
     return (RACINE / ".git").exists() or (
         (RACINE / LANCEUR).exists() and os.access(RACINE, os.W_OK))
 
@@ -139,7 +148,7 @@ def _installer_publication(version):
     base = TELECHARGEMENTS.format(version=version)
     sommes = travail / "SHA256SUMS.txt"
     _telecharger(base + sommes.name, sommes)
-    suffixe = ".exe" if WINDOWS else ".deb"
+    suffixe = ".exe" if WINDOWS else _gestionnaire()[0]
     attendue = nom = None
     for ligne in sommes.read_text("utf-8").splitlines():
         somme, _, fichier = ligne.partition(" ")
@@ -177,8 +186,9 @@ def ouvrir_installateur(fichier, processus):
 
 
 def _installer_paquet(fichier):
+    programme = _gestionnaire()[1]
     try:
-        r = subprocess.run(["pkexec", "apt-get", "install", "--yes", str(fichier)],
+        r = subprocess.run(["pkexec", programme, "install", "--assumeyes", str(fichier)],
                            capture_output=True, timeout=900, stdin=subprocess.DEVNULL,
                            env=_environnement())
     except (OSError, subprocess.TimeoutExpired) as e:
@@ -186,7 +196,7 @@ def _installer_paquet(fichier):
     if r.returncode in (126, 127):  # mot de passe refusé, ou demande fermée
         raise ErreurApi("Installation annulée : le mot de passe d'administrateur est nécessaire")
     if r.returncode:
-        logging.warning("apt-get : %s", r.stderr.decode("utf-8", "replace"))
+        logging.warning("%s : %s", programme, r.stderr.decode("utf-8", "replace"))
         raise ErreurApi("Le paquet n'a pas pu être installé. Détails dans vigie.log")
 
 

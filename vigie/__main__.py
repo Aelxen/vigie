@@ -2,13 +2,15 @@ import argparse
 import logging
 import os
 import sys
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication, QDialog
 
-from . import journal
-from .api import Client
+from . import VERSION, journal, maj
+from .api import API, Client
 from .demo import ClientDemo
 from .dialogues import Authentification
 from .fenetre import Fenetre, icone_application
@@ -34,10 +36,32 @@ def annoncer_ouverture():
         Path(temoin).unlink(missing_ok=True)
 
 
+def diagnostiquer():
+    """Zéro si les deux sites sont joignables ; un refus du serveur est déjà une réponse."""
+    print(f"Vigie {VERSION}")
+    echecs = 0
+    for nom, adresse in (("Wikipédia", API), ("GitHub", maj.DEPOT)):
+        requete = urllib.request.Request(adresse, headers={"User-Agent": f"Vigie/{VERSION}"})
+        try:
+            urllib.request.urlopen(requete, timeout=15).close()
+        except urllib.error.HTTPError as e:
+            print(f"{nom} : joignable (HTTP {e.code})")
+        except OSError as e:
+            echecs += 1
+            print(f"{nom} : injoignable ({e})")
+        else:
+            print(f"{nom} : joignable")
+    return int(echecs > 0)
+
+
 def main():
     options = argparse.ArgumentParser(prog="vigie", description="Surveillance de frwiki")
     options.add_argument("--demo", action="store_true", help="données inventées, sans connexion")
+    options.add_argument("--diagnostic", action="store_true",
+                         help="dit si Wikipédia et GitHub répondent, sans ouvrir de fenêtre")
     arguments = options.parse_args()
+    if arguments.diagnostic:
+        return diagnostiquer()
 
     dossier().mkdir(parents=True, exist_ok=True)
     logging.basicConfig(

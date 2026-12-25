@@ -61,3 +61,18 @@ def test_dialogue_refuse_un_fichier_et_masque(f, tmp_path):  # noqa: F811
 
 def test_nom_d_image_confine_au_dossier(f):  # noqa: F811
     assert chemin_image("../../secret.png") == str(dossier() / "secret.png")
+
+
+def test_vider_la_liste(f):  # noqa: F811
+    f._suivante()
+    f._garder_onglet(f.courante)
+    f._afficher_onglet(None)
+    n = len(f.modele.lignes)
+    caches = len(f.file.modifications) - n
+    assert n > 1
+    f.bouton_vider.click()
+    assert not f.modele.lignes and len(f.file.modifications) == caches
+    assert f.courante is None and len(f.onglets) == 1 and not f.bouton_vider.isEnabled()
+    assert f.annonce.texte.text().startswith(f"{n} modifications")
+    f.annonce.bouton.click()
+    assert len(f.modele.lignes) == n and f.bouton_vider.isEnabled()

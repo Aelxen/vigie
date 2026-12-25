@@ -1,8 +1,11 @@
 """Fabrique l'installateur du système où il tourne, dans dist/.
 
 Windows : Vigie-<version>-windows.exe, avec Inno Setup.
-Debian, Ubuntu, Mint : vigie_<version>_<architecture>.deb.
-Il faut `pip install -r requirements.txt pyinstaller`.
+Linux : vigie_<version>_<architecture>.deb pour Debian, Ubuntu et Mint,
+vigie-<version>-1.<architecture>.rpm pour Fedora.
+Il faut `pip install -r requirements.txt pyinstaller`, et rpmbuild sous Linux.
+
+`construire.py --essayer <programme>` vérifie seulement qu'une copie installée s'ouvre.
 """
 
 import os
@@ -50,6 +53,37 @@ Description: Surveillance des modifications de Wikipédia en français
  de revenir dessus puis d'avertir leur auteur.
 """
 
+# Les bibliothèques de Qt sont dans le paquet : rpm ne doit ni les annoncer ni les modifier.
+RECETTE = """\
+%global debug_package %{{nil}}
+%global __os_install_post %{{nil}}
+%global _build_id_links none
+%global _binary_payload w10.zstdio
+Name: vigie
+Version: {version}
+Release: 1
+Summary: Surveillance des modifications de Wikipédia en français
+License: GPL-3.0-or-later
+URL: https://github.com/Aelxen/vigie
+AutoReqProv: no
+Requires: glibc >= {libc}, ca-certificates
+Requires: libGL.so.1()(64bit), libEGL.so.1()(64bit), libfontconfig.so.1()(64bit)
+Requires: libdbus-1.so.3()(64bit), libxkbcommon-x11.so.0()(64bit), libxcb-cursor.so.0()(64bit)
+
+%description
+Vigie trie les modifications récentes par risque, montre leur diff, et permet
+de revenir dessus puis d'avertir leur auteur.
+
+%install
+cp -a "{racine}/." "%{{buildroot}}/"
+
+%files
+/opt/vigie
+/usr/bin/vigie
+/usr/share/applications/vigie.desktop
+/usr/share/pixmaps/vigie.png
+"""
+
 
 def lancer(*commande, **options):
     subprocess.run([str(c) for c in commande], check=True, **options)
@@ -78,15 +112,15 @@ def assembler():
     shutil.copy(RACINE / "LICENSE", APPLICATION / "LICENSE.txt")
 
 
-def essayer():
+def essayer(programme=APPLICATION / ("Vigie.exe" if WINDOWS else "Vigie")):
     """Ouvre la démonstration ; Vigie efface le témoin quand sa fenêtre s'affiche."""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as reglages:
         temoin = Path(reglages) / "temoin"
         temoin.touch()
         p = subprocess.Popen(
-            [str(APPLICATION / ("Vigie.exe" if WINDOWS else "Vigie")), "--demo"],
+            [str(programme), "--demo"],
             env={**os.environ, "VIGIE_TEMOIN": str(temoin), "APPDATA": reglages,
-                 "QT_QPA_PLATFORM": "offscreen"})
+                 "QT_QPA_PLATFORM": os.environ.get("QT_QPA_PLATFORM", "offscreen")})
         try:
             limite = time.monotonic() + 60
             while temoin.exists():
@@ -109,11 +143,12 @@ def installateur_windows():
     lancer(iscc, f"/DVersion={VERSION}", f"/DIcone={TRAVAIL / 'vigie.ico'}", ICI / "vigie.iss")
 
 
-def paquet_debian():
-    architecture = subprocess.check_output(["dpkg", "--print-architecture"], text=True).strip()
-    racine = TRAVAIL / "deb"
+def arborescence(paquet):
+    """Fichiers communs aux paquets Linux ; Vigie lit `paquet` pour se mettre à jour."""
+    racine = TRAVAIL / paquet
     shutil.rmtree(racine, ignore_errors=True)
     shutil.copytree(APPLICATION, racine / "opt" / "vigie", symlinks=True)
+    (racine / "opt/vigie/paquet").write_text(paquet, "utf-8")
     menu = racine / "usr/share/applications"
     menu.mkdir(parents=True)
     (menu / "vigie.desktop").write_text(FICHE, "utf-8")
@@ -122,6 +157,12 @@ def paquet_debian():
     shutil.copy(RACINE / "vigie" / "vigie.png", icones / "vigie.png")
     (racine / "usr/bin").mkdir(parents=True)
     (racine / "usr/bin/vigie").symlink_to("/opt/vigie/Vigie")
+    return racine
+
+
+def paquet_debian():
+    architecture = subprocess.check_output(["dpkg", "--print-architecture"], text=True).strip()
+    racine = arborescence("deb")
     taille = sum(f.stat().st_size for f in racine.rglob("*") if f.is_file()) // 1024
     (racine / "DEBIAN").mkdir()
     (racine / "DEBIAN/control").write_text(CONTROLE.format(
@@ -131,7 +172,24 @@ def paquet_debian():
            DIST / f"vigie_{VERSION}_{architecture}.deb")
 
 
+def paquet_fedora():
+    recette = TRAVAIL / "vigie.spec.rpm"
+    recette.write_text(RECETTE.format(
+        version=VERSION, racine=arborescence("rpm"),
+        libc=os.confstr("CS_GNU_LIBC_VERSION").split()[1]), "utf-8")
+    lancer("rpmbuild", "-bb", "--quiet", "--define", f"_topdir {TRAVAIL / 'rpmbuild'}",
+           "--define", f"_rpmdir {DIST}", "--define",
+           "_rpmfilename %{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}.rpm", recette)
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--essayer"]:
+        essayer(sys.argv[2])
+        sys.exit()
     assembler()
     essayer()
-    installateur_windows() if WINDOWS else paquet_debian()
+    if WINDOWS:
+        installateur_windows()
+    else:
+        paquet_debian()
+        paquet_fedora()

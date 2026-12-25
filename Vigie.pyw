@@ -55,7 +55,8 @@ VENV_ABSENT = [
 ]
 QT_INCOMPLET = [
     ("xcb-cursor", "Il manque la bibliothèque xcb-cursor. Sous Debian, Ubuntu ou Mint, lance "
-                   "« sudo apt install libxcb-cursor0 » dans un terminal."),
+                   "« sudo apt install libxcb-cursor0 » dans un terminal ; sous Fedora, "
+                   "« sudo dnf install xcb-util-cursor »."),
 ]
 
 

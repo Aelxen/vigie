@@ -35,6 +35,7 @@ Télécharge le fichier de ton système sur la [page des versions](https://githu
 | --- | --- |
 | **Windows** | Ouvre `Vigie-…-windows.exe` |
 | **Debian 12, Ubuntu 22.04, Mint 21** ou plus récents | `sudo apt install ./vigie_…_amd64.deb` |
+| **Fedora** | `sudo dnf install ./vigie-….x86_64.rpm` |
 
 L'installateur Windows n'est pas signé. Si « Windows a protégé votre ordinateur » s'affiche, clique sur « Informations complémentaires », puis « Exécuter quand même ».
 
