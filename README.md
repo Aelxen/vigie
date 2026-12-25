@@ -38,7 +38,7 @@ Télécharge le fichier de ton système sur la [page des versions](https://githu
 
 L'installateur Windows n'est pas signé. Si « Windows a protégé votre ordinateur » s'affiche, clique sur « Informations complémentaires », puis « Exécuter quand même ».
 
-Vigie signale les nouvelles versions à l'ouverture. Tu peux aussi la [lancer depuis son code](docs/guide.md#lancer-le-code-sous-windows).
+Vigie signale les nouvelles versions à l'ouverture, et les installe si tu acceptes. Tu peux aussi la [lancer depuis son code](docs/guide.md#lancer-le-code-sous-windows).
 
 ## Se connecter
 

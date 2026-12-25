@@ -40,3 +40,35 @@ Name: "{autodesktop}\Vigie"; Filename: "{app}\Vigie.exe"; AppUserModelID: "Vigie
 
 [Run]
 Filename: "{app}\Vigie.exe"; Description: "{cm:LaunchProgram,Vigie}"; Flags: nowait postinstall skipifsilent
+; Mise à jour demandée depuis Vigie : elle se rouvre seule.
+Filename: "{app}\Vigie.exe"; Flags: nowait skipifnotsilent
+
+[Code]
+const
+  SYNCHRONIZE = $00100000;
+
+function OpenProcess(Acces: DWORD; Heritage: BOOL; Processus: DWORD): THandle;
+  external 'OpenProcess@kernel32.dll stdcall';
+function WaitForSingleObject(Objet: THandle; Delai: DWORD): DWORD;
+  external 'WaitForSingleObject@kernel32.dll stdcall';
+function CloseHandle(Objet: THandle): BOOL;
+  external 'CloseHandle@kernel32.dll stdcall';
+
+// /ATTENDRE=<numéro> : Vigie se ferme avant d'être remplacée, une minute au plus.
+function InitializeSetup(): Boolean;
+var
+  Processus: Integer;
+  Objet: THandle;
+begin
+  Processus := StrToIntDef(ExpandConstant('{param:ATTENDRE|0}'), 0);
+  if Processus > 0 then
+  begin
+    Objet := OpenProcess(SYNCHRONIZE, False, Processus);
+    if Objet <> 0 then
+    begin
+      WaitForSingleObject(Objet, 60000);
+      CloseHandle(Objet);
+    end;
+  end;
+  Result := True;
+end;

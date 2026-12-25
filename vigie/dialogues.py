@@ -144,7 +144,11 @@ class CarteVersion(QFrame):
         self.refus.clicked.connect(self._reporter)
         self.accord = Bouton("", genre="secondaire")
         self.accord.clicked.connect(self._accepter)
+        self.manuel = Bouton("Télécharger à la main")
+        self.manuel.clicked.connect(self._ouvrir_page)
+        self.manuel.hide()  # seulement si l'installation échoue
         rang.addWidget(self.accord)
+        rang.addWidget(self.manuel)
         rang.addWidget(self.refus)
         rang.addStretch(1)
         self.choix.hide()
@@ -173,18 +177,23 @@ class CarteVersion(QFrame):
         maj.reportees.add(self.derniere)
         self._dire(f"La version {self.derniere} attendra le prochain lancement.")
 
+    def _ouvrir_page(self):
+        QDesktopServices.openUrl(QUrl(maj.PUBLICATIONS))
+
     def _accepter(self):
         if not maj.installable():
-            QDesktopServices.openUrl(QUrl(maj.PUBLICATIONS))
+            self._ouvrir_page()
             return
         version = self.derniere
         self.occuper(True)
-        self._dire(f"Installation de la version {version}…")
+        self._dire(f"Téléchargement et installation de la version {version}… "
+                   "Vigie se rouvrira ensuite.")
         self.executeur.lancer(lambda: maj.installer(version), lambda _: self.redemarrer(),
                               self._installation_ratee, priorite=4)
 
     def _installation_ratee(self, erreur):
         self.occuper(False)
+        self.manuel.show()
         self._dire(f"{erreur}.", "eleve", True)
 
 

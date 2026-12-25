@@ -224,7 +224,5 @@ def test_version_publiee(monkeypatch):
     assert maj._lire_publication('{"url": "x", "tag_name": "v1.2.0", "name": "y"}') == "1.2.0"
     with pytest.raises(api.ErreurApi):
         maj._lire_publication("{}")
-    monkeypatch.setattr(maj, "INSTALLEE", True)
-    assert not maj.installable()
 
 

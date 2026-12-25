@@ -21,7 +21,16 @@ Tout ce que fait Vigie, en détail. Pour l'installer, voir le [README](../README
 
 ## Mises à jour et démonstration
 
-À l'ouverture, Vigie dit si une version plus récente existe sur GitHub. La proposition reste visible dans la fenêtre principale jusqu'à ta réponse. Si tu l'acceptes, une copie faite avec `git clone` s'installe et redémarre seule, sans écraser tes changements locaux. Avec le zip, remplace le dossier à la main. Le numéro de version s'affiche en haut à gauche : clique dessus pour vérifier de nouveau.
+À l'ouverture, Vigie dit si une version plus récente existe sur GitHub. La proposition reste visible dans la fenêtre principale jusqu'à ta réponse. Si tu l'acceptes, Vigie télécharge la nouvelle version, l'installe et se rouvre. Le numéro de version s'affiche en haut à gauche : clique dessus pour vérifier de nouveau.
+
+| Ta copie | Ce qui se passe |
+| --- | --- |
+| Installée sous Windows | L'installateur est vérifié puis lancé, sans droit d'administrateur |
+| Installée sous Linux | Le paquet est vérifié, puis le système demande le mot de passe d'administrateur |
+| Faite avec `git clone` | `git pull`, sans écraser tes changements locaux |
+| Venue du zip | Les fichiers sont remplacés : tes changements dans le code sont perdus |
+
+Les versions installées avant la 1.5.0 ne savent pas le faire : télécharge la suivante à la main une dernière fois.
 
 `Essayer la demonstration.pyw` ouvre Vigie avec des pages et des comptes inventés, sans contacter Wikipédia. Sous Linux, lance `./vigie.sh --demo`.
 

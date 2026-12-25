@@ -49,6 +49,8 @@ jobs:
             choco install innosetup --yes --no-progress
           }
       - run: python installateur/construire.py
+      - name: Mise à jour d'une version installée
+        run: python installateur/essayer_maj.py
       - uses: actions/upload-artifact@v4
         with:
           name: windows

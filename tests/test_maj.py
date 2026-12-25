@@ -1,5 +1,7 @@
 """Mises à jour, avec de vrais dépôts git sur la machine locale."""
 
+import hashlib
+import shutil
 import subprocess
 
 import pytest
@@ -59,3 +61,80 @@ def test_ancienne_session_oubliee(monkeypatch):
     monkeypatch.setattr(coffre, "_agir", lambda nom, cle, *_: (
         garde.get(cle) if nom == "get_password" else garde.pop(cle), True))
     assert coffre.lire("Exemple") is None and not garde
+
+
+@pytest.fixture
+def publication(tmp_path, monkeypatch):
+    """Une version publiée, lue par file:// ; rend les installateurs ouverts."""
+    dossier = tmp_path / "v2.0"
+    dossier.mkdir()
+    lignes = []
+    for nom in ("Vigie-2.0-windows.exe", "vigie_2.0_amd64.deb"):
+        (dossier / nom).write_bytes(nom.encode())
+        lignes.append(f"{hashlib.sha256(nom.encode()).hexdigest()}  {nom}")
+    (dossier / "SHA256SUMS.txt").write_text("\n".join(lignes))
+    monkeypatch.setattr(maj, "TELECHARGEMENTS", tmp_path.as_uri() + "/v{version}/")
+    monkeypatch.setattr(maj, "INSTALLEE", True)
+    monkeypatch.setattr(maj.tempfile, "tempdir", str(tmp_path))
+    ouverts = []
+    monkeypatch.setattr(maj, "ouvrir_installateur", lambda f, _: ouverts.append(f.read_text()))
+    monkeypatch.setattr(maj, "_installer_paquet", lambda f: ouverts.append(f.read_text()))
+    return dossier, ouverts
+
+
+@pytest.mark.parametrize("windows, nom", [
+    (True, "Vigie-2.0-windows.exe"), (False, "vigie_2.0_amd64.deb")])
+def test_version_installee(publication, monkeypatch, windows, nom):
+    dossier, ouverts = publication
+    monkeypatch.setattr(maj, "WINDOWS", windows)
+    maj.installer("2.0")
+    maj.installer("2.0")  # le téléchargement précédent ne gêne pas
+    assert ouverts == [nom, nom]
+    (dossier / nom).write_bytes(b"autre")
+    with pytest.raises(ErreurApi, match="abîmé"):
+        maj.installer("2.0")
+    with pytest.raises(ErreurApi, match="abouti"):
+        maj.installer("3.0")
+    assert len(ouverts) == 2
+
+
+def test_installable_selon_la_copie(tmp_path, monkeypatch):
+    monkeypatch.setattr(maj, "RACINE", tmp_path)
+    assert not maj.installable()
+    (tmp_path / "Vigie.pyw").touch()
+    assert maj.installable()
+    monkeypatch.setattr(maj, "INSTALLEE", True)
+    monkeypatch.setattr(maj, "WINDOWS", False)
+    monkeypatch.setattr(maj.shutil, "which", lambda _: None)
+    assert not maj.installable()
+    monkeypatch.setattr(maj, "WINDOWS", True)
+    assert maj.installable()
+
+
+def test_mot_de_passe_refuse(tmp_path, monkeypatch):
+    monkeypatch.setattr(maj.subprocess, "run",
+                        lambda *a, **k: subprocess.CompletedProcess(a, 126, b"", b""))
+    with pytest.raises(ErreurApi, match="annulée"):
+        maj._installer_paquet(tmp_path / "x.deb")
+
+
+def test_copie_venue_du_zip(tmp_path, monkeypatch):
+    neuf = tmp_path / "source" / "vigie-main"
+    (neuf / "vigie").mkdir(parents=True)
+    (neuf / "vigie" / "__init__.py").write_text('VERSION = "2.0"\n')
+    (neuf / "vigie" / "ajout.py").write_text("neuf")
+    archive = shutil.make_archive(str(tmp_path / "main"), "zip", neuf.parent)
+    copie = tmp_path / "copie"
+    (copie / "vigie").mkdir(parents=True)
+    (copie / "vigie" / "__init__.py").write_text('VERSION = "1.0"\n')
+    (copie / "Vigie.pyw").touch()
+    (copie / "note.txt").write_text("à moi")
+    monkeypatch.setattr(maj, "RACINE", copie)
+    monkeypatch.setattr(maj, "ARCHIVE", (tmp_path / "main.zip").as_uri())
+    assert archive.endswith("main.zip") and maj.installable()
+    with pytest.raises(ErreurApi, match="3.0"):
+        maj.installer("3.0")
+    assert "1.0" in (copie / "vigie" / "__init__.py").read_text()
+    maj.installer("2.0")
+    assert "2.0" in (copie / "vigie" / "__init__.py").read_text()
+    assert (copie / "vigie" / "ajout.py").exists() and (copie / "note.txt").exists()
