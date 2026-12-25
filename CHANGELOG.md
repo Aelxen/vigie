@@ -2,6 +2,10 @@
 
 Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2.0.0 pour un changement qui modifie les habitudes ou les réglages.
 
+## 1.11.0
+
+- **Nouveautés dans Vigie** : après une mise à jour, une fenêtre montre une seule fois ce qui a changé depuis ta version précédente. Le journal complet est dans Aide > « Nouveautés… ».
+
 ## 1.10.0
 
 - **Panneau « Tes actions »** : tes révocations, avertissements, blocages et autres actions, échecs compris, restent visibles sous la liste. À l'ouverture, il montre déjà tes dernières annulations sur frwiki. Un clic ouvre le diff ou la page. Il remplace la fenêtre du journal (Ctrl+J).

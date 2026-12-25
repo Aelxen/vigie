@@ -107,9 +107,12 @@ def assembler():
            "--workpath", TRAVAIL, "--distpath", DIST,
            "--add-data", f"{RACINE / 'vigie' / 'vigie.png'}{os.pathsep}vigie",
            "--add-data", f"{RACINE / 'vigie' / 'poire.svg'}{os.pathsep}vigie",
+           "--add-data", f"{RACINE / 'CHANGELOG.md'}{os.pathsep}.",
            "--exclude-module", "tkinter", "--collect-submodules", "keyring.backends",
            *(["--icon", icone_windows()] if WINDOWS else []), ICI / "entree.py")
     shutil.copy(RACINE / "LICENSE", APPLICATION / "LICENSE.txt")
+    if not (APPLICATION / "_internal" / "CHANGELOG.md").is_file():
+        sys.exit("Le journal des versions n'est pas dans l'application")
 
 
 def essayer(programme=APPLICATION / ("Vigie.exe" if WINDOWS else "Vigie")):

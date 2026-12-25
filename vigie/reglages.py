@@ -34,6 +34,7 @@ class Reglages:
     apercu: bool = False  # montrer chaque message avant de l'envoyer
     notifications: bool = True  # prévenir des notifications et des messages reçus
     notification_vue: int = 0  # numéro de la dernière notification déjà annoncée
+    version_vue: str = ""  # dernière version dont les nouveautés ont été montrées
     essai: bool = True  # les actions sont décrites sans être publiées
 
     @classmethod

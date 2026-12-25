@@ -25,6 +25,8 @@ Tout ce que fait Vigie, en détail. Pour l'installer, voir le [README](../README
 
 À l'ouverture, Vigie dit si une version plus récente existe sur GitHub. La proposition reste visible dans la fenêtre principale jusqu'à ta réponse. Si tu l'acceptes, Vigie télécharge la nouvelle version, l'installe et se rouvre. Le numéro de version s'affiche en haut à gauche : clique dessus pour vérifier de nouveau.
 
+Après une mise à jour, Vigie montre une seule fois ce qui a changé depuis ta version précédente. Aide > « Nouveautés… » rouvre le journal complet.
+
 | Ta copie | Ce qui se passe |
 | --- | --- |
 | Installée sous Windows | L'installateur est vérifié puis lancé, sans droit d'administrateur |
@@ -344,6 +346,8 @@ cd vigie
 | `Vigie.pyw` | Démarrage : installation des composants et fenêtre d'avancement |
 | `vigie.sh` | Lancement sous Linux et ajout au menu |
 | `vigie/plantage.py` | Rapport de plantage, sans copie de la mémoire |
+| `vigie/nouveautes.py` | Journal des versions montré dans Vigie |
+| `vigie/actes.py` | Panneau « Tes actions » |
 | `vigie/maj.py` | Mises à jour depuis GitHub |
 | `vigie/coffre.py` | Secrets dans le coffre du système |
 | `vigie/source.py` | Questions posées à l'API |

@@ -116,6 +116,8 @@ def main():
     rapport = plantage.reprendre(dossier())
     if rapport:
         fenetre.signaler_plantage(rapport)
+    if not arguments.demo:
+        QTimer.singleShot(500, fenetre.annoncer_nouveautes)
     quitter(app.exec())
 
 

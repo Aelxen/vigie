@@ -1,5 +1,6 @@
 """Fenêtre principale."""
 
+import re
 import time
 import urllib.parse
 from datetime import datetime
@@ -44,6 +45,7 @@ from .moderation import (
     DemandeBrouillon, DemandeSuppression, Signalement, bloquer, createur, refus_brouillon,
     demander_protection, proteger, renvoyer_au_brouillon, signaler, supprimer,
 )
+from .nouveautes import DialogueNouveautes, depuis, versions
 from .outils import DialogueApercu, DialogueProbleme, DialogueSuivis
 from .suivis import Suivis
 from .taches import Executeur
@@ -381,6 +383,7 @@ class Fenetre(QMainWindow):
             ("bloquer", "Bloquer", self._action("B"), "B", "bloquer"),
             ("accueil", "Page d'attente…", self._personnaliser_accueil, "", None),
             ("aide", "Raccourcis et icônes", self._aide, "F1", None),
+            ("nouveautes", "Nouveautés…", self._montrer_nouveautes, "", None),
             ("probleme", "Signaler un problème…",
              lambda: self._signaler_probleme(plantage.composer()), "", None),
             ("code", "Code source sur GitHub",
@@ -443,7 +446,7 @@ class Fenetre(QMainWindow):
              "suivre_compte", "ignorer", "bloquer")
         menu("&Affichage", "cote_a_cote", "console", "libelles", "sombre", None,
              a_remplir("Panneaux", self._remplir_panneaux), "accueil")
-        menu("A&ide", "aide", "probleme", "code")
+        menu("A&ide", "aide", "nouveautes", "probleme", "code")
         return barre
 
     def _barre_outils(self):
@@ -2317,6 +2320,22 @@ class Fenetre(QMainWindow):
         self._compte_change()
         self.annonce.montrer("Tu es déconnecté. Tu peux encore consulter.",
                              "Se connecter", self._demander_compte)
+
+    def _montrer_nouveautes(self):
+        DialogueNouveautes(self, versions()).exec()
+
+    def annoncer_nouveautes(self):
+        """Montre une seule fois ce qu'une mise à jour apporte."""
+        vue = self.reglages.version_vue
+        if vue == VERSION:
+            return
+        self.reglages.version_vue = VERSION
+        self.reglages.enregistrer()
+        # `disposition` est vide à la toute première ouverture : rien n'y est nouveau.
+        connue = re.fullmatch(r"\d+(\.\d+)*", vue)
+        liste = depuis(vue if connue else "") if vue or self.reglages.disposition else []
+        if liste:
+            DialogueNouveautes(self, liste, mise_a_jour=True).exec()
 
     def signaler_plantage(self, rapport):
         self.annonce.montrer("Vigie s'est arrêtée brutalement la dernière fois.", "Voir",
