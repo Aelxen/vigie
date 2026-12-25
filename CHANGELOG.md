@@ -2,6 +2,10 @@
 
 Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2.0.0 pour un changement qui modifie les habitudes ou les réglages.
 
+## 1.4.0
+
+- **Page d'attente** : quand rien n'est ouvert, une poire machiavélique rappelle que « Les poires vaincront ». Le bouton « Personnaliser » permet de changer l'image et la phrase, ou de les masquer.
+
 ## 1.3.1
 
 - Le bouton « Ignorer » disparaît des barres du haut et du bas. La touche I et le menu Contributeur restent.

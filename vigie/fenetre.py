@@ -20,6 +20,7 @@ from .actions import (
     MOTIFS, Demande, Envoi, Motif, envoyer, executer, marquer_relues, message_accueil,
     message_motif, message_prevu, message_vandalisme,
 )
+from .accueil import Accueil, chemin_image, personnaliser
 from .api import LimiteAtteinte
 from .attente import FileAttente
 from .commandes import TEINTES, Commandes, icone_menu
@@ -355,6 +356,7 @@ class Fenetre(QMainWindow):
             ("discussion", "Ouvrir sa discussion", self._action("T"), "T", "discussion"),
             ("ignorer", "Ignorer jusqu'à la fermeture", self._action("I"), "I", "ignorer"),
             ("bloquer", "Bloquer", self._action("B"), "B", "bloquer"),
+            ("accueil", "Page d'attente…", self._personnaliser_accueil, "", None),
             ("aide", "Raccourcis et icônes", self._aide, "F1", None),
             ("code", "Code source sur GitHub",
              lambda: QDesktopServices.openUrl(QUrl(maj.DEPOT)), "", None),
@@ -414,7 +416,7 @@ class Fenetre(QMainWindow):
         menu("&Contributeur", "contributions", "discussion", None, "message", "accueillir", None,
              "suivre_compte", "ignorer", "bloquer")
         menu("&Affichage", "cote_a_cote", "console", "libelles", "sombre", None,
-             a_remplir("Panneaux", self._remplir_panneaux))
+             a_remplir("Panneaux", self._remplir_panneaux), "accueil")
         menu("A&ide", "aide", "code")
         return barre
 
@@ -616,7 +618,13 @@ class Fenetre(QMainWindow):
         self.texte.document().setDocumentMargin(0)
         self.texte.setWordWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
         self.texte.setAccessibleName("Différence entre les versions")
-        v.addWidget(self.texte, 1)
+        self.accueil = Accueil()
+        self.accueil.personnaliser.connect(self._personnaliser_accueil)
+        self._regler_accueil()
+        self.pile_texte = QStackedWidget(objectName="transparent")
+        self.pile_texte.addWidget(self.accueil)
+        self.pile_texte.addWidget(self.texte)
+        v.addWidget(self.pile_texte, 1)
         v.addWidget(self._filet())
 
         self.barre_actions, h = cadre("transparent", (14, 10, 14, 10), 2, horizontal=True)
@@ -662,6 +670,15 @@ class Fenetre(QMainWindow):
             b.compacter(True)
             reste += large - b.sizeHint().width()
         self._equilibrer_colonnes()
+
+    def _regler_accueil(self):
+        r = self.reglages
+        self.accueil.regler(chemin_image(r.accueil_image) if r.accueil else None,
+                            r.accueil_texte if r.accueil else "")
+
+    def _personnaliser_accueil(self):
+        if personnaliser(self, self.reglages):
+            self._regler_accueil()
 
     def _filet(self):
         filet, _ = cadre("filet", (0, 0, 0, 0))
@@ -1778,8 +1795,10 @@ class Fenetre(QMainWindow):
             self.titre.setText("Tout est examiné")
             self.sous_titre.setText("Les nouvelles modifications apparaîtront dans la liste.")
             self.texte.clear()
+            self.pile_texte.setCurrentWidget(self.accueil)
             self._montrer_details(False)
             return
+        self.pile_texte.setCurrentWidget(self.texte)
         self._montrer_details(True)
         self.titre.setText(m.page)
         self.volet.montrer_contributions(m, None)

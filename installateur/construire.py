@@ -72,6 +72,7 @@ def assembler():
            "--name", "Vigie", "--paths", RACINE, "--specpath", TRAVAIL,
            "--workpath", TRAVAIL, "--distpath", DIST,
            "--add-data", f"{RACINE / 'vigie' / 'vigie.png'}{os.pathsep}vigie",
+           "--add-data", f"{RACINE / 'vigie' / 'poire.svg'}{os.pathsep}vigie",
            "--exclude-module", "tkinter", "--collect-submodules", "keyring.backends",
            *(["--icon", icone_windows()] if WINDOWS else []), ICI / "entree.py")
     shutil.copy(RACINE / "LICENSE", APPLICATION / "LICENSE.txt")

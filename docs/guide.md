@@ -11,6 +11,7 @@ Tout ce que fait Vigie, en détail. Pour l'installer, voir le [README](../README
 - [Icônes de la liste](#icônes-de-la-liste)
 - [Source du flux](#source-du-flux)
 - [Panneaux](#panneaux)
+- [Page d'attente](#page-dattente)
 - [Console](#console)
 - [Score](#score)
 - [Fonctionnement](#fonctionnement)
@@ -201,6 +202,10 @@ Le diff reste au centre. Autour, sept panneaux se placent où tu veux : Liste, S
 
 Vigie retrouve ta disposition à l'ouverture suivante. Affichage > Panneaux > Disposition d'origine remet tout en place.
 
+## Page d'attente
+
+Quand aucune modification n'est ouverte, Vigie affiche une image et une phrase. « Personnaliser », sur cette page, ou Affichage > « Page d'attente… » permet de choisir ta propre image (PNG, JPEG, GIF, WebP, BMP ou SVG) et ta phrase, de les masquer, ou de remettre la poire. L'image est copiée à côté des réglages ; un GIF reste fixe.
+
 ## Console
 
 La console montre ce que Vigie fait en arrière-plan : requêtes et leur durée, modifications reçues, scores, actions, connexions et mises à jour. « Sans les requêtes » et « Alertes » réduisent l'affichage, « Copier » prend la sélection ou toute la console.
@@ -265,6 +270,7 @@ cd vigie
 | `vigie/coffre.py` | Secrets dans le coffre du système |
 | `vigie/source.py` | Questions posées à l'API |
 | `vigie/panneaux.py`, `vigie/volet.py` | Panneaux déplaçables et leur contenu |
+| `vigie/accueil.py`, `vigie/poire.svg` | Page d'attente et son image |
 | `vigie/journal.py`, `vigie/console.py` | Activité en arrière-plan et son affichage |
 | `vigie/direct.py` | Sources en temps réel |
 | `vigie/attente.py` | File des modifications à examiner |

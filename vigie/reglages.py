@@ -28,6 +28,9 @@ class Reglages:
     disposition: str = ""  # place des panneaux, telle que Qt l'écrit
     fenetre: str = ""  # taille et position de la fenêtre
     libelles: bool = True  # noms sous les icônes de la barre
+    accueil: bool = True  # image et phrase quand rien n'est ouvert
+    accueil_image: str = ""  # fichier gardé à côté des réglages, vide pour la poire
+    accueil_texte: str = "Les poires vaincront"
     apercu: bool = False  # montrer chaque message avant de l'envoyer
     essai: bool = True  # les actions sont décrites sans être publiées
 
