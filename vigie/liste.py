@@ -51,8 +51,13 @@ class ModeleListe(QAbstractListModel):
 
     def genres(self, m):
         suivi = (genres.SUIVI,) if self.file.suivis.suit(m) else ()
+        auteur = self.file.auteurs.get(m.auteur)
+        annulees = self.file.annulees.get(m.auteur)
+        # Robots et comptes de confiance s'annulent souvent eux-mêmes : la fiche suffit.
+        alerter = annulees and not (auteur and auteur.de_confiance)
+        recent = (genres.revoque(annulees),) if alerter else ()
         return (*suivi, genres.contribution(m), genres.espace(m),
-                genres.contributeur(m, self.file.auteurs.get(m.auteur)))
+                genres.contributeur(m, auteur), *recent)
 
     def rang(self, revid):
         return next((i for i, m in enumerate(self.lignes) if m.revid == revid), -1)

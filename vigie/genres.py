@@ -41,9 +41,11 @@ ADRESSE_IP = Genre("temporaire", "Adresse IP", "moyen")
 
 SUIVI = Genre("oeil", "Suivi par toi", "info")
 
+REVOQUE = Genre("revoque", "Contributeur annulé dans les dernières 24 h", "eleve")
+
 LEGENDE = [
     ("Surveillance", [SUIVI]),
-    ("Contributeur", [TEMPORAIRE, NOUVEAU, AUTOPATROUILLE, ROBOT, ENREGISTRE]),
+    ("Contributeur", [TEMPORAIRE, NOUVEAU, AUTOPATROUILLE, ROBOT, ENREGISTRE, REVOQUE]),
     ("Contribution", [MODIFICATION, CREATION]),
     ("Espace de noms", [ARTICLE, UTILISATEUR, Genre("accolades", "Espace modèle ou module"),
                         CATEGORIE, DISCUSSION, AUTRE]),
@@ -79,6 +81,12 @@ def statut(temporaire, anonyme, auteur):
     if recent or (auteur.editions is not None and auteur.editions < NOUVEAU_EDITIONS):
         return NOUVEAU
     return ENREGISTRE
+
+
+def revoque(nombre):
+    """`nombre` : modifications du compte annulées dans les dernières 24 heures."""
+    s = "s" if nombre > 1 else ""
+    return Genre(REVOQUE.icone, f"{nombre} modification{s} annulée{s} en 24 h", REVOQUE.ton)
 
 
 def couleur(genre, c):

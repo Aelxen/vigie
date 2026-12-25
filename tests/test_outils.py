@@ -14,7 +14,7 @@ from vigie.actions import Bilan, Envoi, Message, envoyer, message_accueil
 from vigie.attente import FileAttente
 from vigie.messages import Personnel
 from vigie.modele import Auteur, Avertissements
-from vigie.outils import DialogueActes, DialogueApercu, DialogueSuivis
+from vigie.outils import DialogueApercu, DialogueSuivis
 from vigie.suivis import Suivis, normaliser
 
 MESSAGE = Message("Titre", "Bonjour ~~~~", "Résumé")
@@ -168,10 +168,13 @@ def test_avertir_seulement_puis_journal(f):  # noqa: F811
     choisir("Ajout sans source")
     QTest.keyClick(f, Qt.Key.Key_L)
     attendre(lambda: f.actes)
-    assert f.courante is m and "Message «\u00a0Maladresse\u00a0» à «\u00a0Exemple-Durand\u00a0»" in f.actes[0].texte
+    assert f.courante is m and f.actes[0].etat == "essai" and "Message «\u00a0Maladresse\u00a0» à «\u00a0Exemple-Durand\u00a0»" in f.actes[0].texte
     ouverts = []
-    d = DialogueActes(f, f.actes, lambda **k: ouverts.append(k))
-    d._ouvrir()
+    f._ouvrir = lambda **k: ouverts.append(k)
+    f.atelier.panneaux["actes"].close()
+    QTest.keyClick(f, Qt.Key.Key_J, Qt.KeyboardModifier.ControlModifier)
+    assert not f.atelier.panneaux["actes"].isHidden()
+    f.panneau_actes.corps.itemAt(1).widget().click()
     assert ouverts == [{"title": "Discussion utilisateur:Exemple-Durand"}]
 
 

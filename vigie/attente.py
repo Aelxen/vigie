@@ -18,6 +18,7 @@ class FileAttente:
         self.modifications = {}  # revid -> Modification
         self.de_cote = {}  # revid -> Modification gardée dans un onglet, hors de la liste
         self.auteurs = {}  # nom -> Auteur
+        self.annulees = {}  # compte -> modifications annulées dans les dernières 24 heures
         self.ignores = set()
         self.suivis = Suivis()
         self._connus = {}  # revid -> date, pour ne pas reprendre une ligne déjà lue

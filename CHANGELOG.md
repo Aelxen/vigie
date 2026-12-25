@@ -2,6 +2,12 @@
 
 Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2.0.0 pour un changement qui modifie les habitudes ou les réglages.
 
+## 1.10.0
+
+- **Panneau « Tes actions »** : tes révocations, avertissements, blocages et autres actions, échecs compris, restent visibles sous la liste. À l'ouverture, il montre déjà tes dernières annulations sur frwiki. Un clic ouvre le diff ou la page. Il remplace la fenêtre du journal (Ctrl+J).
+- **Contributeur annulé récemment** : une icône rouge dans la liste et une étiquette dans le panneau « Compte » signalent un compte dont des modifications ont été annulées dans les dernières 24 heures.
+- **Notifications** : Vigie t'avertit d'une notification ou d'un message sur ta page de discussion. Menu Vigie > « Prévenir des notifications » pour l'arrêter. Avec un mot de passe de robot, coche « Afficher mes notifications » ; sinon, seuls les messages sur ta page de discussion sont signalés.
+
 ## 1.9.1
 
 - **Renvoi au brouillon** (Maj+B) : l'article va maintenant dans « Utilisateur:Créateur/Brouillon/Titre », et non plus dans « Utilisateur:Créateur/Titre ».

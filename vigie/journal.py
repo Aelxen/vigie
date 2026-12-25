@@ -87,6 +87,8 @@ def decrire(p):
     """Phrase courte pour une requête à l'API, tirée des seuls champs sans secret."""
     action, titre = p.get("action"), p.get("title") or p.get("titles")
     if action == "query":
+        if p.get("rctag"):
+            return "lecture des comptes annulés depuis 24 h"
         if p.get("list") == "recentchanges":
             return ("lecture des nouvelles pages" if p.get("rctype") == "new"
                     else "lecture des modifications récentes")
@@ -98,6 +100,10 @@ def decrire(p):
             return "lecture de " + _nombre(p.get("ususers", ""), "compte", "comptes")
         if p.get("meta") == "tokens":
             return "demande d'un jeton"
+        if p.get("meta") == "notifications":
+            return "lecture de tes notifications"
+        if p.get("uiprop") == "hasmsg":
+            return "message sur ta page de discussion ?"
         if p.get("meta") == "userinfo":
             return "lecture de tes droits"
         if p.get("prop", "").startswith("revisions"):

@@ -77,6 +77,7 @@ class ClientDemo:
     identifie = connecte = True
     expiree = par_navigateur = False
     utilisateur = OPERATEUR
+    delai_notification = timedelta(seconds=45)
 
     def __init__(self):
         self.limiteur = Limiteur(120)
@@ -116,6 +117,10 @@ class ClientDemo:
         if p["action"] == "compare":
             scene = self._scene(p["torev"])
             return {"compare": {"body": _table(scene[6], scene[7])}}
+        if p.get("rctag"):
+            return {"query": {"recentchanges": [{"user": SCENES[i][1]} for i in (0, 0, 3)]}}
+        if p.get("meta") == "notifications":
+            return {"query": {"notifications": {"list": self._notifications()}}}
         if p.get("list") == "recentchanges":
             maintenant = datetime.now(timezone.utc)
             ecoulees = int((maintenant - self._debut).total_seconds() // 25)
@@ -176,6 +181,14 @@ class ClientDemo:
                  "comment": commentaire, "size": e["oldlen"] + 12 * (balise == "mw-reverted"),
                  "tags": [balise]} for i, (nom, commentaire, balise) in enumerate(suite, 1)]
 
+    def _notifications(self):
+        """Une notification arrive un peu après l'ouverture."""
+        if datetime.now(timezone.utc) - self._debut < self.delai_notification:
+            return []
+        return [{"id": 7, "type": "edit-user-talk", "*": {
+            "header": "<bdi>Exemple-Relecteur</bdi> a laissé un message sur <b>votre page de "
+                      "discussion</b>.", "links": {"primary": {"url": ""}}}}]
+
     def _filtres(self, nom):
         if nom != SCENES[0][1]:
             return []
@@ -188,6 +201,13 @@ class ClientDemo:
                     ("Répétition de caractères", "Pointe de Kerlouan", "disallow", 11)))]
 
     def _contributions(self, nom):
+        if nom == OPERATEUR:
+            return [{"revid": 950 - i, "parentid": 940 - i, "title": page, "user": nom, "size": 1,
+                     "timestamp": _iso(self._debut - timedelta(hours=3 + 20 * i)),
+                     "comment": f"Révocation des modifications de {compte}",
+                     "tags": ["mw-rollback"]}
+                    for i, (page, compte) in enumerate((("Pointe de Kerlouan", "~2026-90006-11"),
+                                                        ("Gare de Montclar", "~2026-90007-22")))]
         lignes = [{**e, "parentid": e["old_revid"], "size": e["newlen"],
                    "sizediff": e["newlen"] - e["oldlen"]}
                   for e in reversed(self.lignes) if e["user"] == nom]

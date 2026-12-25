@@ -148,6 +148,7 @@ class Atelier(QMainWindow):
             self.removeDockWidget(x)
         self.addDockWidget(Zone.LeftDockWidgetArea, p["liste"])
         self.addDockWidget(Zone.BottomDockWidgetArea, p["console"])
+        self.addDockWidget(Zone.LeftDockWidgetArea, p["actes"])
         for nom in ("score", "retour", "compte"):
             self.addDockWidget(Zone.RightDockWidgetArea, p[nom])
         for nom in ("contributions", "versions"):
@@ -159,6 +160,7 @@ class Atelier(QMainWindow):
         self.resizeDocks([p["liste"], p["score"]], [320, 330], Qt.Orientation.Horizontal)
         self.resizeDocks([p["score"], p["retour"], p["compte"]], [200, 228, 284],
                          Qt.Orientation.Vertical)
+        self.resizeDocks([p["liste"], p["actes"]], [500, 212], Qt.Orientation.Vertical)
         self.resizeDocks([p["console"]], [170], Qt.Orientation.Vertical)
         self.change.emit()
 
@@ -167,5 +169,13 @@ class Atelier(QMainWindow):
 
     def restaurer(self, etat):
         """Faux si l'état est vide, abîmé ou d'une autre version."""
-        return bool(etat) and self.restoreState(
-            QByteArray.fromBase64(etat.encode("ascii", "ignore")), FORMAT)
+        donnees = QByteArray.fromBase64(etat.encode("ascii", "ignore"))
+        if not etat or not self.restoreState(donnees, FORMAT):
+            return False
+        for nom, p in self.panneaux.items():
+            # Panneau apparu depuis l'enregistrement : Qt ne saurait pas où le mettre.
+            if nom.encode("utf-16-be") not in bytes(donnees):
+                self.addDockWidget(Zone.LeftDockWidgetArea, p)
+                p.show()
+                self.resizeDocks([self.panneaux["liste"], p], [500, 212], Qt.Orientation.Vertical)
+        return True

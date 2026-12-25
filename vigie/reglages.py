@@ -32,6 +32,8 @@ class Reglages:
     accueil_image: str = ""  # fichier gardé à côté des réglages, vide pour la poire
     accueil_texte: str = "Les poires vaincront"
     apercu: bool = False  # montrer chaque message avant de l'envoyer
+    notifications: bool = True  # prévenir des notifications et des messages reçus
+    notification_vue: int = 0  # numéro de la dernière notification déjà annoncée
     essai: bool = True  # les actions sont décrites sans être publiées
 
     @classmethod

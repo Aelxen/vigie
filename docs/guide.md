@@ -111,9 +111,20 @@ Le panneau « Compte » montre les filtres que le compte a déclenchés en 90 jo
 
 Maj+U suit le compte affiché, Maj+A suit la page. Leurs modifications passent en haut de la liste, malgré les filtres, avec une icône en forme d'œil. Ctrl+L montre la liste des suivis. Ils sont gardés dans `suivis.json`, à côté des réglages. Vigie ne voit que les modifications publiées pendant qu'elle est ouverte.
 
-### Journal de tes actions
+### Tes actions
 
-Ctrl+J montre ce que tu as fait depuis l'ouverture, échecs compris, avec un accès direct à chaque page. Il s'efface à la fermeture.
+Le panneau « Tes actions » (Ctrl+J) montre ce que tu as fait depuis l'ouverture, échecs et essais compris, puis tes annulations plus anciennes lues sur frwiki. Un clic ouvre le diff ou la page. Les échecs et les essais s'effacent à la fermeture.
+
+### Contributeurs annulés récemment
+
+Une icône rouge dans la liste signale un compte dont au moins une modification a été annulée dans les dernières 24 heures. Le panneau « Compte » donne leur nombre, y compris pour les comptes de confiance, sans icône dans la liste. Vigie relit cette information toutes les deux minutes. Elle ne change pas le score : l'annulation peut être une erreur, ou venir du compte lui-même.
+
+### Notifications
+
+Vigie vérifie chaque minute tes notifications et ta page de discussion, et t'avertit en haut du diff. « Voir » ouvre la page concernée dans ton navigateur.
+
+- Avec un mot de passe de robot, coche le droit « Afficher mes notifications ». Sans lui, Vigie ne signale que les messages sur ta page de discussion.
+- Menu Vigie > « Prévenir des notifications » arrête ces avertissements.
 
 ### Nouvelles pages
 
@@ -189,7 +200,7 @@ Le menu Vigie, « Configuration… » (Ctrl+,) permet d'ajouter les tiens. Ils s
 | U, T | Ouvrir les contributions ou la discussion du compte |
 | Maj+U, Maj+A | Suivre le compte ou la page |
 | Ctrl+L | Comptes et pages suivis |
-| Ctrl+J | Journal de tes actions |
+| Ctrl+J | Panneau « Tes actions » |
 | Ctrl+, | Configuration : tes messages et tes motifs |
 | F1 | Aide |
 
@@ -240,7 +251,7 @@ Rien de ton compte n'est envoyé à XmlRcs ni à IRC.
 
 ## Panneaux
 
-Le diff reste au centre. Autour, sept panneaux se placent où tu veux : Liste, Score, Agir, Compte, Contributions, Versions et Console.
+Le diff reste au centre. Autour, huit panneaux se placent où tu veux : Liste, Score, Agir, Compte, Contributions, Versions, Console et Tes actions.
 
 - **Déplacer** : fais glisser le panneau par sa barre de titre. Un cadre bleu montre où il se posera.
 - **Empiler** : dépose-le sur un autre panneau, ils se partagent la place avec des onglets.

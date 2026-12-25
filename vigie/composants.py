@@ -610,13 +610,16 @@ class Case(QCheckBox):
 
 
 class Annonce(QFrame):
-    """Compte rendu d'une action, posé en bas de la fenêtre."""
+    """Message posé sur la fenêtre : en bas pour une action, en haut pour une notification."""
 
-    def __init__(self, parent):
+    def __init__(self, parent, icone=None, en_haut=False):
         super().__init__(parent, objectName="annonce")
+        self.en_haut = en_haut
         d = QHBoxLayout(self)
         d.setContentsMargins(18, 8, 8, 8)
         d.setSpacing(8)
+        if icone:
+            d.addWidget(Icone(icone, 20, "sur_bulle"))
         self.texte = etiquette("", None, True)
         d.addWidget(self.texte, 1)
         self.bouton = Bouton("", genre="inverse")
@@ -654,7 +657,8 @@ class Annonce(QFrame):
         self.setFixedWidth(largeur)
         hauteur = self.layout().heightForWidth(largeur)
         self.setFixedHeight(max(52, hauteur))
-        self.move((zone.width() - largeur) // 2, zone.height() - self.height() - 84)
+        self.move((zone.width() - largeur) // 2,
+                  12 if self.en_haut else zone.height() - self.height() - 84)
 
 
 class Icone(QWidget):

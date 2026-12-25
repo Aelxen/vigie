@@ -1,7 +1,4 @@
-"""Boîtes de dialogue annexes : aperçu d'un message, journal des actions, suivis."""
-
-from dataclasses import dataclass
-from datetime import datetime
+"""Boîtes de dialogue annexes : aperçu d'un message, signalement d'un problème, suivis."""
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -84,46 +81,6 @@ class DialogueProbleme(Dialogue):
     def _copier(self):
         QApplication.clipboard().setText(self.rapport)
         self.copie.changer(texte="Copié")
-
-
-@dataclass(frozen=True)
-class Acte:
-    """Une ligne du journal des actions ; `lien` : paramètres de la page à ouvrir."""
-
-    texte: str
-    lien: dict
-    echec: bool = False
-    heure: datetime = None
-
-
-class DialogueActes(Dialogue):
-    """Ce que l'opérateur a fait depuis l'ouverture de Vigie."""
-
-    def __init__(self, parent, actes, ouvrir):
-        super().__init__(parent, "Journal", "Tes actions depuis l'ouverture")
-        self.setFixedWidth(760)
-        self.actes, self.ouvrir = actes[::-1], ouvrir
-        self.liste = QListWidget(objectName="messages")
-        self.liste.setFixedHeight(360)
-        self.liste.setWordWrap(True)
-        self.liste.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.liste.setAccessibleName("Actions, de la plus récente à la plus ancienne")
-        for a in self.actes:
-            self.liste.addItem(f"{a.heure:%H:%M}   {'Échec. ' if a.echec else ''}{a.texte}")
-        self.liste.itemActivated.connect(lambda _: self._ouvrir())
-        self.corps.addWidget(self.liste)
-        self.corps.addWidget(etiquette(
-            "Choisis une ligne pour la voir sur frwiki. Ce journal s'efface à la fermeture de "
-            "Vigie." if actes else "Aucune action pour l'instant.", "discret", True))
-        self.boutons("Voir sur frwiki", "Fermer")
-        self.refus.clicked.disconnect()
-        self.refus.clicked.connect(self._ouvrir)
-        self.refus.setEnabled(bool(actes))
-        self.liste.setCurrentRow(0)
-
-    def _ouvrir(self):
-        if self.liste.currentRow() >= 0:
-            self.ouvrir(**self.actes[self.liste.currentRow()].lien)
 
 
 class DialogueSuivis(Dialogue):

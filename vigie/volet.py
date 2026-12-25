@@ -8,6 +8,7 @@ from .composants import (
     Avatar, Bouton, Flot, Frise, Icone, Jauge, Mesure, Puce, etiquette, vider,
 )
 from . import genres
+from .icones import dessiner
 from .actions import message_vandalisme
 from .droits import Action, choisir_action
 from .liste import NIVEAUX, ecart, il_y_a, nombre
@@ -32,10 +33,12 @@ ICONES_ACTION = {Action.REVOQUER: "retour", Action.ANNULER: "retour", Action.AUC
 class Ligne(QAbstractButton):
     """Deux rangs de texte, chacun avec une mention à droite. Un clic ouvre le détail."""
 
-    def __init__(self, titre, detail, chiffre="", etat="", ton="discret", ouvrable=True):
+    def __init__(self, titre, detail, chiffre="", etat="", ton="discret", ouvrable=True,
+                 icone=None):
         super().__init__()
         self.titre, self.detail = titre, detail
         self.chiffre, self.etat, self.ton = chiffre, etat, ton
+        self.icone = icone
         self.setFixedHeight(42)
         self.setEnabled(ouvrable)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -56,7 +59,10 @@ class Ligne(QAbstractButton):
             p.drawRoundedRect(self.rect(), 7, 7)
         droite = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
         gauche = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
-        haut = QRectF(6, 3, self.width() - 12, 19)
+        retrait = 26 if self.icone else 0
+        if self.icone:
+            dessiner(p, self.icone, QRectF(6, 5, 16, 16), c["discret"], 1.9)
+        haut = QRectF(6 + retrait, 3, self.width() - 12 - retrait, 19)
         bas = haut.translated(0, 18)
         p.setPen(QColor(c["discret"]))
         p.drawText(haut, droite, self.chiffre)
@@ -300,7 +306,8 @@ class Volet(QObject):
             self.lignes_filtres.addWidget(ligne)
         self.tous_les_filtres.setVisible(len(liste) > FILTRES_MONTRES)
 
-    def montrer(self, m, risque, auteurs, dossier, operateur, connecte, instabilite=None):
+    def montrer(self, m, risque, auteurs, dossier, operateur, connecte, instabilite=None,
+                annulees=0):
         """`auteurs` : nom -> Auteur, pour les comptes déjà lus."""
         auteur = auteurs.get(m.auteur)
         self.jauge.regler(risque.score, risque.niveau)
@@ -319,6 +326,9 @@ class Volet(QObject):
         self._puce_filtres = None
         genre = genres.contributeur(m, auteur)
         self.statuts.addWidget(Puce(genre.libelle, genre.ton, genre.icone))
+        if annulees:
+            recent = genres.revoque(annulees)
+            self.statuts.addWidget(Puce(recent.libelle, recent.ton, recent.icone))
         passe = []
         if auteur:
             if auteur.editions is not None:
