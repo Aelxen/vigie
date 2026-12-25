@@ -197,7 +197,7 @@ class Segments(QFrame):
 
 
 class BarreOnglets(QTabBar):
-    """« Flux », puis les modifications gardées. Invisible tant qu'il n'y en a aucune."""
+    """« Flux », puis les modifications gardées."""
 
     choisi = Signal(object)  # Modification, ou None pour le flux
     ferme = Signal(object)
@@ -221,7 +221,6 @@ class BarreOnglets(QTabBar):
         if [id(m) for m in self.contenus] != [id(m) for m in (None, *modifications)]:
             self._remplir(modifications)
         self.setCurrentIndex(rang)
-        self.setVisible(bool(modifications))
         self.blockSignals(False)
 
     def _remplir(self, modifications):
@@ -242,6 +241,10 @@ class BarreOnglets(QTabBar):
     def _annoncer(self, i):
         if 0 <= i < len(self.contenus):
             self.choisi.emit(self.contenus[i])
+
+    def minimumSizeHint(self):
+        """Pas plus large que les onglets, pour que « + » suive toujours le dernier."""
+        return super().minimumSizeHint().boundedTo(self.sizeHint())
 
     def decaler(self, pas):
         self.setCurrentIndex((self.currentIndex() + pas) % self.count())

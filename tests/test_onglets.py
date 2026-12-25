@@ -42,7 +42,7 @@ def prete(f):
 
 
 def test_garder_sort_de_la_liste_et_le_flux_continue(f):
-    assert not f.barre_onglets.isVisible()
+    assert f.barre_onglets.isVisible() and f.barre_onglets.count() == 1
     f._suivante()
     a, b = f.modele.lignes[:2]
     QTest.keyClick(f, Qt.Key.Key_O)
@@ -119,7 +119,7 @@ def test_fermer_passe_au_suivant_puis_precedente_retablit(f):
     QTest.keyClick(f, Qt.Key.Key_W, Qt.KeyboardModifier.ControlModifier)
     assert f.onglet is c
     QTest.keyClick(f, Qt.Key.Key_Space)
-    assert f.onglet is None and f.courante is a and not f.barre_onglets.isVisible()
+    assert f.onglet is None and f.courante is a and f.barre_onglets.count() == 1
     QTest.keyClick(f, Qt.Key.Key_Backspace)
     assert f.courante is c and c in f.modele.lignes
 
@@ -155,3 +155,35 @@ def test_nombre_limite(f, monkeypatch):
     f._garder_onglet(a)
     f._garder_onglet(b)
     assert f.onglets == [a] and b in f.modele.lignes
+
+
+def test_plus_ouvre_la_suivante(f):
+    f._suivante()
+    a, b, c = f.modele.lignes[:3]
+    f.bouton_plus.click()
+    assert f.onglets == [b] and f.courante is b and f.barre_onglets.currentIndex() == 1
+    QTest.keyClick(f, Qt.Key.Key_T, Qt.KeyboardModifier.ControlModifier)
+    assert f.onglets == [b, c] and f.courante is c
+    f.barre_onglets.setCurrentIndex(0)
+    assert f.courante is a and a in f.modele.lignes
+
+
+def test_plus_sans_rien_d_affiche_puis_liste_epuisee(f, monkeypatch):
+    f._montrer(None)
+    premiere, *reste = f.modele.lignes
+    f.bouton_plus.click()
+    assert f.courante is premiere
+    for _ in reste:
+        f.bouton_plus.click()
+    assert len(f.onglets) == 5 and not f.modele.lignes
+    f.bouton_plus.click()
+    assert len(f.onglets) == 5 and "Rien d'autre" in f.annonce.texte.text()
+
+
+def test_plus_au_nombre_limite(f, monkeypatch):
+    monkeypatch.setattr(module, "ONGLETS_MAX", 1)
+    f._suivante()
+    f.bouton_plus.click()
+    affichee = f.courante
+    f.bouton_plus.click()
+    assert len(f.onglets) == 1 and f.courante is affichee

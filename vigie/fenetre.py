@@ -50,6 +50,7 @@ RACCOURCIS = [
     ("Espace", "Marquer comme vue et passer à la suivante"),
     ("Retour arrière", "Revenir à la précédente"),
     ("↑ ↓", "Parcourir la liste sans marquer"),
+    ("Ctrl+T", "Ouvrir la suivante de la liste dans un nouvel onglet"),
     ("O", "Garder la modification dans un onglet"),
     ("Ctrl+Tab", "Passer à l'onglet suivant"),
     ("Ctrl+W", "Fermer l'onglet affiché"),
@@ -253,6 +254,7 @@ class Fenetre(QMainWindow):
             ("quitter", "Quitter Vigie", self.close, "", None),
             ("precedente", "Précédente", self._precedente, "⌫", "precedente"),
             ("suivante", "Suivante", self._suivante, "Espace", "suivante"),
+            ("nouvel_onglet", "Nouvel onglet", self._ouvrir_onglet, "Ctrl+T", "plus"),
             ("onglet", "Garder dans un onglet", lambda: self._garder_onglet(self.courante), "O",
              "onglet"),
             ("fermer_onglet", "Fermer l'onglet", self._fermer_affiche, "Ctrl+W", None),
@@ -317,7 +319,7 @@ class Fenetre(QMainWindow):
         filtres = a_remplir("Filtres", lambda m: self._remplir(m, self._choix_filtres()))
         sources = a_remplir("Source du flux", lambda m: self._remplir(m, self._choix_sources()))
         menu("&Vigie", "compte", "deconnecter", None, "version", None, "quitter")
-        menu("&File", "suivante", "precedente", None, "onglet", "fermer_onglet", None, "pause", filtres,
+        menu("&File", "suivante", "precedente", None, "nouvel_onglet", "onglet", "fermer_onglet", None, "pause", filtres,
              *(() if self.demo else (sources,)))
         menu("&Modification", "revoquer", "avertir", motifs, None, "diff", "recharger")
         menu("&Page", "article", "historique", None, "supprimer")
@@ -453,7 +455,15 @@ class Fenetre(QMainWindow):
         self.barre_onglets.ferme.connect(self._fermer_onglet)
         rang = QHBoxLayout()
         rang.setContentsMargins(14, 10, 14, 0)
+        rang.setSpacing(2)
         rang.addWidget(self.barre_onglets)
+        plus = self.bouton_plus = Bouton(
+            "", "plus", description="Ouvrir la suivante dans un nouvel onglet (Ctrl+T)")
+        plus.setFixedSize(30, 30)
+        plus.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        plus.clicked.connect(self._ouvrir_onglet)
+        rang.addWidget(plus)
+        rang.addStretch(1)
         v.addLayout(rang)
         tete = QVBoxLayout()
         tete.setContentsMargins(26, 20, 20, 14)
@@ -581,6 +591,7 @@ class Fenetre(QMainWindow):
         lier("F5", self._actualiser)
         lier("O", lambda: self._garder_onglet(self.courante), True)
         lier("Ctrl+W", self._fermer_affiche)
+        lier("Ctrl+T", self._ouvrir_onglet)
         lier("Ctrl+Tab", lambda: self.barre_onglets.decaler(1))
         lier("Ctrl+Shift+Tab", lambda: self.barre_onglets.decaler(-1))
         for t in "DAHUTIREMSB":
@@ -1257,6 +1268,21 @@ class Fenetre(QMainWindow):
         menu.addAction("Garder dans un onglet").triggered.connect(lambda: self._garder_onglet(m))
         menu.exec(self.vue.viewport().mapToGlobal(point))
         menu.deleteLater()
+
+    def _ouvrir_onglet(self):
+        """Ouvre et affiche la suivante de la liste ; l'onglet quitté garde son contenu."""
+        en_flux = self.en_flux if self.onglet else self.courante
+        rang = self.modele.rang(en_flux.revid) if en_flux else -1
+        lignes = self.modele.lignes
+        # Après celle du flux, sinon la plus haute de la liste.
+        suivantes = lignes[rang + 1:] + lignes[:max(0, rang)]
+        if not suivantes:
+            self.annonce.montrer("Rien d'autre à ouvrir dans la liste pour l'instant.")
+            return
+        m = suivantes[0]
+        self._garder_onglet(m)
+        if any(x is m for x in self.onglets):  # sauf si le nombre d'onglets est atteint
+            self._afficher_onglet(m)
 
     def _garder_onglet(self, m):
         """Sort `m` de la liste vers un onglet, sans changer ce qui est affiché."""
