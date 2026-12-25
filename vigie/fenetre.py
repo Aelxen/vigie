@@ -11,13 +11,14 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QAbstractScrollArea, QApplication, QDialog, QGridLayout, QHBoxLayout, QListView,
-    QMainWindow, QMenu, QSizePolicy, QSplitter, QStackedWidget, QTextBrowser, QVBoxLayout, QWidget,
+    QMainWindow, QMenu, QMenuBar, QSizePolicy, QSplitter, QStackedWidget, QTextBrowser, QVBoxLayout, QWidget,
 )
 
 from . import VERSION, genres, journal, maj, source
 from .actions import MOTIFS, Demande, executer
 from .api import LimiteAtteinte
 from .attente import FileAttente
+from .commandes import Commandes
 from .composants import Annonce, Bouton, Flot, Icone, Point, Puce, Segments, cadre, etiquette, vider
 from .console import Console
 from .dialogues import (
@@ -176,7 +177,9 @@ class Fenetre(QMainWindow):
         v = QVBoxLayout(corps)
         v.setContentsMargins(10, 6, 10, 10)
         v.setSpacing(6)
+        self._definir_commandes()
         v.addWidget(self._entete())
+        v.addWidget(self._barre_outils())
         partage = QSplitter()
         partage.setHandleWidth(8)
         partage.setChildrenCollapsible(False)
@@ -206,18 +209,127 @@ class Fenetre(QMainWindow):
         self.bouton_version = Bouton(VERSION, description=f"Vigie {VERSION} : voir les mises à jour")
         self.bouton_version.clicked.connect(self._montrer_version)
         h.addWidget(self.bouton_version)
-        h.addSpacing(8)
-        self.point = Point()
-        h.addWidget(self.point)
-        self.etat = etiquette("Connexion…", "discret")
-        # Un message long se coupe au lieu d'élargir la fenêtre.
-        self.etat.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        h.addWidget(self.etat, 1)
+        h.addWidget(self._barre_menus(), 1)
         self.segments_essai = Segments([("Essai", True), ("Réel", False)],
                                        self.reglages.essai, self._choisir_essai)
         self.segments_essai.setToolTip("En essai, Vigie décrit chaque action sans rien publier.")
         self.segments_essai.hide()
         h.addWidget(self.segments_essai)
+        self.bouton_theme = Bouton("", "lune", description="Changer de thème")
+        self.bouton_theme.clicked.connect(self._basculer_theme)
+        h.addWidget(self.bouton_theme)
+        aide = Bouton("", "aide", description="Raccourcis et icônes (F1)")
+        aide.clicked.connect(self._aide)
+        h.addWidget(aide)
+        self.bouton_compte = Bouton("Compte", "compte")
+        self.bouton_compte.clicked.connect(self._menu_compte)
+        h.addWidget(self.bouton_compte)
+        return entete
+
+    def _definir_commandes(self):
+        self.commandes = c = Commandes(self)
+        for cle, texte, action, touche, icone in (
+            ("compte", "Se connecter…", self._demander_compte, "", None),
+            ("deconnecter", "Se déconnecter", self._deconnecter, "", None),
+            ("version", "Rechercher une mise à jour…", self._montrer_version, "", None),
+            ("quitter", "Quitter Vigie", self.close, "", None),
+            ("precedente", "Précédente", self._precedente, "⌫", "precedente"),
+            ("suivante", "Suivante", self._suivante, "Espace", "suivante"),
+            ("revoquer", "Révoquer", self._action("R"), "R", "retour"),
+            ("avertir", "Révoquer et avertir", self._action("E"), "E", "avertir"),
+            ("motiver", "Avec un motif", self._motiver_sous_icone, "M", "message"),
+            ("recharger", "Recharger", self._recharger, "F5", "recharger"),
+            ("diff", "Ouvrir le diff", self._action("D"), "D", "comparer"),
+            ("article", "Ouvrir la page", self._action("A"), "A", "article"),
+            ("historique", "Ouvrir l'historique", self._action("H"), "H", "historique"),
+            ("supprimer", "Supprimer la page", self._action("S"), "S", "corbeille"),
+            ("contributions", "Ouvrir ses contributions", self._action("U"), "U", "liste"),
+            ("discussion", "Ouvrir sa discussion", self._action("T"), "T", "discussion"),
+            ("ignorer", "Ignorer jusqu'à la fermeture", self._action("I"), "I", "ignorer"),
+            ("bloquer", "Bloquer", self._action("B"), "B", "bloquer"),
+            ("aide", "Raccourcis et icônes", self._aide, "F1", None),
+            ("code", "Code source sur GitHub",
+             lambda: QDesktopServices.openUrl(QUrl(maj.DEPOT)), "", None),
+        ):
+            c.ajouter(cle, texte, action, touche, icone)
+        for cle, texte, action, touche in (
+            ("pause", "Flux en pause", lambda: self.bouton_pause.click(), "P"),
+            ("cote_a_cote", "Diff côte à côte", self._basculer_vue, "V"),
+            ("console", "Console", self._basculer_console, "C"),
+            ("sombre", "Thème sombre", self._basculer_theme, ""),
+        ):
+            c.ajouter(cle, texte, action, touche, a_cocher=True)
+
+    def _barre_menus(self):
+        barre = QMenuBar()
+        barre.setNativeMenuBar(False)
+        barre.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        c = self.commandes
+
+        def menu(titre, *cles):
+            m = self._menu()
+            m.setTitle(titre)
+            for cle in cles:
+                if callable(cle):
+                    cle(m)
+                elif cle:
+                    m.addAction(c[cle])
+                else:
+                    m.addSeparator()
+            m.aboutToShow.connect(self._cocher_menus)
+            barre.addMenu(m)
+
+        def a_remplir(titre, remplir):
+            """Sous-menu reconstruit à chaque ouverture, d'après les réglages du moment."""
+            def poser(parent):
+                m = self._menu()
+                m.setObjectName("choix")
+                m.setTitle(titre)
+                m.aboutToShow.connect(lambda: (m.clear(), remplir(m)))
+                parent.addMenu(m)
+                return m
+            return poser
+
+        def motifs(parent):
+            self.menu_motifs = a_remplir("Avec un motif\tM", self._remplir_motifs)(parent)
+
+        filtres = a_remplir("Filtres", lambda m: self._remplir(m, self._choix_filtres()))
+        sources = a_remplir("Source du flux", lambda m: self._remplir(m, self._choix_sources()))
+        menu("&Vigie", "compte", "deconnecter", None, "version", None, "quitter")
+        menu("&File", "suivante", "precedente", None, "pause", filtres,
+             *(() if self.demo else (sources,)))
+        menu("&Modification", "revoquer", "avertir", motifs, None, "diff", "recharger")
+        menu("&Page", "article", "historique", None, "supprimer")
+        menu("&Contributeur", "contributions", "discussion", None, "ignorer", "bloquer")
+        menu("&Affichage", "cote_a_cote", "console", "sombre")
+        menu("A&ide", "aide", "code")
+        return barre
+
+    def _barre_outils(self):
+        barre, h = cadre("panneau", (8, 4, 8, 4), 2, horizontal=True)
+        self.icones = {}
+        for groupe in (("precedente", "suivante"), ("revoquer", "avertir", "motiver"),
+                       ("discussion", "contributions", "ignorer", "bloquer"), ("supprimer",),
+                       ("diff", "article", "historique", "recharger")):
+            if self.icones:
+                h.addSpacing(6)
+                filet, _ = cadre("filet", (0, 0, 0, 0))
+                filet.setFixedSize(1, 20)
+                h.addWidget(filet)
+                h.addSpacing(6)
+            for cle in groupe:
+                self.icones[cle] = self.commandes.bouton(cle)
+                h.addWidget(self.icones[cle])
+        h.addSpacing(14)
+        self.etat = etiquette("Connexion…", "discret")
+        self.etat.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        # Un message long se coupe au lieu d'élargir la fenêtre.
+        self.etat.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        h.addWidget(self.etat, 1)
+        h.addSpacing(6)
+        self.point = Point()
+        h.addWidget(self.point)
+        h.addSpacing(6)
         self.bouton_source = Bouton("", "source", description="Choisir la source du flux")
         self.bouton_source.clicked.connect(self._ouvrir_sources)
         self.bouton_source.setVisible(not self.demo)
@@ -231,16 +343,42 @@ class Fenetre(QMainWindow):
         self.bouton_console.setChecked(self.reglages.console)
         self.bouton_console.clicked.connect(self._basculer_console)
         h.addWidget(self.bouton_console)
-        self.bouton_theme = Bouton("", "lune", description="Changer de thème")
-        self.bouton_theme.clicked.connect(self._basculer_theme)
-        h.addWidget(self.bouton_theme)
-        aide = Bouton("", "aide", description="Raccourcis et icônes (F1)")
-        aide.clicked.connect(self._aide)
-        h.addWidget(aide)
-        self.bouton_compte = Bouton("Compte", "compte")
-        self.bouton_compte.clicked.connect(self._menu_compte)
-        h.addWidget(self.bouton_compte)
-        return entete
+        return barre
+
+    def _cocher_menus(self):
+        """Accorde coches et noms du menu qui s'ouvre avec l'état de Vigie."""
+        c = self.commandes
+        for cle, actif in (("pause", self.pause), ("console", self.reglages.console),
+                           ("cote_a_cote", self.reglages.cote_a_cote),
+                           ("sombre", self.c["sombre"])):
+            c[cle].setChecked(actif)
+            c[cle].setIcon(self._coche() if actif else QIcon())
+        c.nommer("compte", "Changer de compte…" if self.client.connecte else "Se connecter…")
+        c.permettre(compte=not self.demo, deconnecter=self.client.connecte and not self.demo)
+
+    def _actualiser_commandes(self):
+        """Grise ce qui est impossible pour la modification affichée et les droits du compte."""
+        m, dossier, operateur = self.courante, self.dossier_affiche, self.operateur
+        serie = dossier.serie if m and dossier else None
+        agir = bool(m and operateur and self.client.connecte)
+        retour = choisir_action(operateur.droits, serie).action if agir and serie else Action.AUCUNE
+        possible = retour is not Action.AUCUNE
+        compte = m and m.auteur != AUTEUR_MASQUE
+        c = self.commandes
+        verbe = "Annuler" if retour is Action.ANNULER else "Révoquer"
+        c.nommer("revoquer", verbe)
+        c.nommer("avertir", f"{verbe} et avertir")
+        c.nommer("supprimer", "Supprimer la page" if not agir or self._peut("delete")
+                 else "Demander la suppression")
+        c.nommer("bloquer", "Bloquer" if not agir or self._peut("block") else "Signaler")
+        c.permettre(
+            precedente=self.parcours, suivante=m or self.modele.lignes,
+            revoquer=possible, avertir=possible, motiver=possible,
+            supprimer=agir and serie and serie.base == 0,
+            bloquer=agir and compte and m.auteur != operateur.nom,
+            contributions=compte, discussion=compte,
+            **dict.fromkeys(("ignorer", "diff", "article", "historique", "recharger"), m))
+        self.menu_motifs.menuAction().setEnabled(possible)
 
     def _panneau_liste(self):
         panneau, v = cadre("panneau", (0, 14, 0, 8), 10)
@@ -431,13 +569,23 @@ class Fenetre(QMainWindow):
         return menu
 
     def _proposer(self, bouton, groupes):
-        """Menu à cocher sous `bouton` ; groupes de (titre, options, choix actuel, action)."""
+        """Menu à cocher sous `bouton`."""
         menu = self._menu()
-        coche = QPixmap(16, 16)
-        coche.fill(Qt.GlobalColor.transparent)
-        p = QPainter(coche)
-        dessiner(p, "coche", coche.rect(), self.c["texte"], 2.4)
+        menu.setObjectName("choix")
+        self._remplir(menu, groupes)
+        menu.exec(bouton.mapToGlobal(QPoint(0, bouton.height() + 4)))
+        menu.deleteLater()
+
+    def _coche(self):
+        image = QPixmap(16, 16)
+        image.fill(Qt.GlobalColor.transparent)
+        p = QPainter(image)
+        dessiner(p, "coche", image.rect(), self.c["texte"], 2.4)
         p.end()
+        return QIcon(image)
+
+    def _remplir(self, menu, groupes):
+        """`groupes` : (titre, options, choix actuel, action)."""
         for titre, options, actuel, action in groupes:
             menu.addAction(titre).setEnabled(False)
             groupe = QActionGroup(menu)
@@ -446,24 +594,26 @@ class Fenetre(QMainWindow):
                 a.setCheckable(True)
                 a.setChecked(valeur == actuel)
                 if valeur == actuel:
-                    a.setIcon(QIcon(coche))
+                    a.setIcon(self._coche())
                 groupe.addAction(a)
                 a.triggered.connect(lambda _=False, f=action, v=valeur: f(v))
-        menu.exec(bouton.mapToGlobal(QPoint(0, bouton.height() + 4)))
-        menu.deleteLater()
 
-    def _ouvrir_filtres(self):
-        self._proposer(self.bouton_filtres, [
+    def _choix_filtres(self):
+        return [
             (titre, options, getattr(self.reglages, champ),
              lambda valeur, c=champ: self._regler(c, valeur))
             for titre, champ, options in FILTRES
-        ])
+        ]
+
+    def _choix_sources(self):
+        options = [(complet, cle) for cle, (_, complet, _) in SOURCES.items()]
+        return [("Source du flux", options, self.reglages.source, self._choisir_source)]
+
+    def _ouvrir_filtres(self):
+        self._proposer(self.bouton_filtres, self._choix_filtres())
 
     def _ouvrir_sources(self):
-        options = [(complet, cle) for cle, (_, complet, _) in SOURCES.items()]
-        self._proposer(self.bouton_source, [
-            ("Source du flux", options, self.reglages.source, self._choisir_source),
-        ])
+        self._proposer(self.bouton_source, self._choix_sources())
 
     def _regler(self, champ, valeur):
         setattr(self.reglages, champ, valeur)
@@ -733,6 +883,7 @@ class Fenetre(QMainWindow):
         self.bouton_compte.changer(
             texte=nom if self.client.connecte else "Se connecter")
         self.segments_essai.hide()
+        self._actualiser_commandes()
         if not nom:
             return
         if not self.client.connecte:
@@ -840,7 +991,10 @@ class Fenetre(QMainWindow):
         self.annonce.montrer(f"«\u00a0{m.page}\u00a0» : {erreur}.", "Historique",
                              lambda: self._ouvrir(title=m.page, action="history"), durable=True)
 
-    def _choisir_motif(self):
+    def _motiver_sous_icone(self):
+        self._choisir_motif(self.icones["motiver"])
+
+    def _choisir_motif(self, bouton=None):
         if not self.client.connecte:
             self._demander_compte()
             return
@@ -848,15 +1002,20 @@ class Fenetre(QMainWindow):
         if not m or not self.dossier_affiche:
             return
         menu = self._menu()
+        menu.setObjectName("choix")
+        self._remplir_motifs(menu)
+        bouton = bouton or self.volet.motiver
+        menu.exec(bouton.mapToGlobal(QPoint(0, bouton.height() + 4)))
+        menu.deleteLater()
+
+    def _remplir_motifs(self, menu):
+        m = self.courante
         menu.addAction("Retour et message de bonne foi").setEnabled(False)
         for i, motif in enumerate(MOTIFS, 1):
             a = menu.addAction(f"&{i}   {motif.libelle}")
             a.triggered.connect(lambda _=False, x=motif: self._agir_si(m, x))
         a = menu.addAction(f"&{len(MOTIFS) + 1}   Autre motif…")
         a.triggered.connect(lambda: self._rediger_motif(m))
-        bouton = self.volet.motiver
-        menu.exec(bouton.mapToGlobal(QPoint(0, bouton.height() + 4)))
-        menu.deleteLater()
 
     def _agir_si(self, m, motif):
         if self.courante is m:
@@ -976,6 +1135,7 @@ class Fenetre(QMainWindow):
             self.sous_titre.setText("Espace ouvre la première de la liste.")
         self._rafraichir_ages()
         self._signaler_changement()
+        self._actualiser_commandes()
 
     def _rafraichir_ages(self):
         n = len(self.modele.lignes)
@@ -1095,6 +1255,7 @@ class Fenetre(QMainWindow):
         self.segments_vue.setVisible(visible)
         self.barre_actions.setVisible(visible)
         self.pile_volet.setCurrentIndex(1 if visible else 0)
+        self._actualiser_commandes()
 
     def _recevoir_dossier(self, m, dossier):
         self._garder(m, dossier)
@@ -1205,6 +1366,7 @@ class Fenetre(QMainWindow):
                 table.setFormat(f)
 
     def _afficher_fiche(self):
+        self._actualiser_commandes()
         m = self.courante
         if m:
             self.volet.montrer(m, self.file.risque(m), self.file.auteurs,

@@ -97,6 +97,8 @@ class Bouton(QAbstractButton):
         survol = actif and self.underMouse()
         r = QRectF(self.rect()).adjusted(1, 1, -1, -1)
         fond, encre = None, c["texte"] if actif else c["discret"]
+        if not actif and not self.text():  # une icône seule doit paraître éteinte
+            p.setOpacity(0.45)
         if self.genre == "plein":
             fond, encre = c["primaire"], c["sur_primaire"]
         elif self.genre == "inverse":  # sur le fond contrasté d'une annonce

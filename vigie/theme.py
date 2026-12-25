@@ -85,11 +85,15 @@ def feuille(c):
     QTextBrowser {{ font-size: 10.5pt; }}
     QPlainTextEdit#console {{ background: transparent; border: none;
         font-family: "Cascadia Mono", "Consolas", "DejaVu Sans Mono", monospace; font-size: 9pt; }}
+    QMenuBar {{ background: transparent; border: none; }}
+    QMenuBar::item {{ background: transparent; padding: 7px 10px; border-radius: 7px; }}
+    QMenuBar::item:selected, QMenuBar::item:pressed {{ background: {c['haut']}; }}
     QMenu {{ background: {c['panneau']}; border: 1px solid {c['trait']}; border-radius: 10px;
         padding: 6px; }}
     QMenu::item {{ padding: 7px 26px 7px 8px; border-radius: 6px; }}
     QMenu::item:selected {{ background: {c['haut']}; }}
-    QMenu::item:disabled {{ color: {c['discret']}; padding: 8px 12px 3px 8px; font-size: 9pt; }}
+    QMenu::item:disabled {{ color: {c['discret']}; }}
+    QMenu#choix::item:disabled {{ padding: 8px 12px 3px 8px; font-size: 9pt; }}
     QMenu::separator {{ height: 1px; background: {c['trait']}; margin: 6px 8px; }}
     QMenu::indicator {{ width: 0; }}
     QMenu::icon {{ padding-left: 8px; }}

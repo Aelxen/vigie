@@ -72,7 +72,11 @@ Sans le droit de blocage, B prépare une demande sur [Wikipédia:Vandalisme en c
 | U, T | Ouvrir les contributions ou la discussion du compte |
 | F1 | Aide |
 
-## Icônes
+## Menus et barre d'icônes
+
+Les menus et la barre d'icônes, en haut de la fenêtre, donnent accès aux mêmes actions que les touches. Le survol d'une icône affiche son nom et sa touche. Une action impossible pour la modification affichée, ou faute de droits, est grisée.
+
+## Icônes de la liste
 
 Chaque ligne de la liste porte trois icônes. Le survol de la ligne et l'aide (F1) donnent leur nom.
 
@@ -90,7 +94,7 @@ Les pages de discussion des utilisateurs, modèles, modules et catégories garde
 
 ## Source du flux
 
-Le bouton en haut à droite, à côté de la pause, choisit d'où viennent les modifications.
+Le bouton à côté de la pause, ou le menu File, choisit d'où viennent les modifications.
 
 | Source | Particularité |
 | --- | --- |
@@ -149,6 +153,7 @@ Réglages et journal d'erreurs : `%APPDATA%\Vigie`.
 | `vigie/journal.py`, `vigie/console.py` | Activité en arrière-plan et son affichage |
 | `vigie/direct.py` | Sources en temps réel |
 | `vigie/attente.py` | File des modifications à examiner |
+| `vigie/commandes.py` | Commandes communes aux menus et à la barre d'icônes |
 | `vigie/genres.py` | Types de contribution, d'espace et de contributeur |
 | `vigie/risque.py` | Calcul du score |
 | `vigie/droits.py` | Choix entre révocation et annulation |
