@@ -145,3 +145,21 @@ def test_noms_sous_les_icones(f):
     f._ajuster_libelles()
     dernier = f.bouton_console.geometry()
     assert dernier.right() <= f.barre_outils.width()
+
+
+def test_noms_selon_le_compte_sans_modification(f):
+    f.file.modifications.clear()
+    f._quitter_puis(0)
+    assert f.courante is None
+    noms = {"bloquer": "Bloquer (B)", "supprimer": "Supprimer la page (S)", "revoquer": "Révoquer (R)"}
+    assert {c: f.commandes[c].toolTip() for c in noms} == noms
+    f.operateur.droits = {"edit"}
+    f._actualiser_commandes()
+    assert f.commandes["bloquer"].toolTip() == "Signaler (B)"
+    assert f.commandes["supprimer"].toolTip() == "Demander la suppression (S)"
+    assert f.icones["supprimer"].libelle == "Demander"
+    assert f.commandes["revoquer"].toolTip() == "Annuler (R)"
+    assert not any(f.commandes[c].isEnabled() for c in noms)
+    f.operateur = None  # compte pas encore connu
+    f._actualiser_commandes()
+    assert f.commandes["bloquer"].toolTip() == "Bloquer (B)"

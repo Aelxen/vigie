@@ -2,6 +2,10 @@
 
 Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2.0.0 pour un changement qui modifie les habitudes ou les réglages.
 
+## 1.6.1
+
+- Les noms des boutons suivent les droits du compte dès la connexion. Sans le droit de bloquer, supprimer ou révoquer, « Signaler », « Demander la suppression » et « Annuler » s'affichent même quand aucune modification n'est ouverte.
+
 ## 1.6.0
 
 - **Vider la liste** : « Vider », en haut de la liste, retire d'un coup tout ce qu'elle montre. « Annuler » le remet. Les onglets restent ouverts. La commande est aussi dans le menu File.

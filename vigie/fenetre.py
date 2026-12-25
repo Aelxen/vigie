@@ -499,19 +499,24 @@ class Fenetre(QMainWindow):
         """Grise ce qui est impossible pour la modification affichée et les droits du compte."""
         m, dossier, operateur = self.courante, self.dossier_affiche, self.operateur
         serie = dossier.serie if m and dossier and not m.supprimee else None
-        agir = bool(m and operateur and self.client.connecte)
+        identifie = bool(operateur and self.client.connecte)
+        agir = bool(m and identifie)
         retour = choisir_action(operateur.droits, serie).action if agir and serie else Action.AUCUNE
         possible = retour is not Action.AUCUNE
         compte = m and m.auteur != AUTEUR_MASQUE
         c = self.commandes
-        verbe = "Annuler" if retour is Action.ANNULER else "Révoquer"
+        # Les noms suivent les droits du compte, même quand rien n'est affiché.
+        annuler = (retour is Action.ANNULER if possible
+                   else identifie and not self._peut("rollback"))
+        verbe = "Annuler" if annuler else "Révoquer"
         c.nommer("revoquer", verbe, verbe)
         c.nommer("relue", "Marquer comme relue" if self._peut("patrol") else "Marquer comme lue",
                  "Relue" if self._peut("patrol") else "Lue")
         c.nommer("avertir", f"{verbe} et avertir")
-        c.nommer("supprimer", "Supprimer la page" if not agir or self._peut("delete")
-                 else "Demander la suppression")
-        bloquer = "Bloquer" if not agir or self._peut("block") else "Signaler"
+        supprimer = not identifie or self._peut("delete")
+        c.nommer("supprimer", "Supprimer la page" if supprimer else "Demander la suppression",
+                 "Supprimer" if supprimer else "Demander")
+        bloquer = "Bloquer" if not identifie or self._peut("block") else "Signaler"
         c.nommer("bloquer", bloquer, bloquer)
         c.permettre(
             vider=self.modele.lignes, precedente=self.parcours, suivante=m or self.modele.lignes,
