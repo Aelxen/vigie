@@ -2,12 +2,18 @@
 
 from datetime import datetime, timedelta
 
+import pytest
+from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QDialog
 from test_coeur import Faux, mod
 from test_onglets import attendre, f  # noqa: F401
 from test_outils import compte
 
+from vigie import fenetre as module
 from vigie import source
 from vigie.actes import Acte, PanneauActes
+from vigie.actions import Bilan, Retablissement
 from vigie.api import ErreurApi
 from vigie.volet import Ligne
 
@@ -55,6 +61,73 @@ def test_retours_lus():
 def test_retours_precedents_dans_la_fenetre(f):  # noqa: F811
     attendre(lambda: f.retours_anciens)
     assert [x.titre for x in lignes(f.panneau_actes)] == ["Pointe de Kerlouan", "Gare de Montclar"]
+
+
+def repondre(monkeypatch, accord=True, cocher=True):
+    vues = []
+
+    def exec_(boite):
+        vues.append(boite)
+        boite.retrait.setChecked(cocher)
+        return QDialog.DialogCode.Accepted if accord else QDialog.DialogCode.Rejected
+
+    monkeypatch.setattr(module.DialogueRetablissement, "exec", exec_)
+    return vues
+
+
+def boutons(f):  # noqa: F811
+    return [x.titre for x in lignes(f.panneau_actes) if x.bouton]
+
+
+def test_revenir_sur_une_revocation(f, monkeypatch):  # noqa: F811
+    attendre(lambda: f.retours_anciens)
+    # La seconde page a été modifiée depuis.
+    assert boutons(f) == ["Pointe de Kerlouan"] and f.commandes["annuler_dernier"].isEnabled()
+    demandes = []
+    monkeypatch.setattr(module, "retablir",
+                        lambda c, r, nom, essai: demandes.append((r, essai)) or Bilan("Fait.", 960))
+    monkeypatch.setattr(f, "demo", False)
+    f.reglages.essai = False
+    repondre(monkeypatch, accord=False)
+    lignes(f.panneau_actes)[0].bouton.click()
+    assert boutons(f) and not demandes
+    f._noter_acte("Page", "retour", "Révoquée.", {"diff": 955},
+                  retour=Retablissement("Page", 955, "Vandale", 956))
+    assert boutons(f) == ["Page", "Pointe de Kerlouan"]
+    repondre(monkeypatch)
+    QTest.keyClick(f, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    assert boutons(f) == ["Pointe de Kerlouan"]  # un seul départ
+    attendre(lambda: len(f.actes) == 2)
+    assert demandes == [(Retablissement("Page", 955, "Vandale", 956), False)]
+    assert [x.etat for x in lignes(f.panneau_actes)][:2] == ["", "rétablie"]
+    repondre(monkeypatch, cocher=False)
+    f._annuler_dernier()
+    attendre(lambda: len(f.actes) == 3)
+    assert demandes[1][0].message is None and not boutons(f)
+    assert not f.commandes["annuler_dernier"].isEnabled()
+
+
+@pytest.mark.parametrize("code, reste", [("perime", []), ("", ["Pointe de Kerlouan"])])
+def test_revenir_en_echec(f, monkeypatch, code, reste):  # noqa: F811
+    attendre(lambda: f.retours_anciens)
+
+    def refuser(*_):
+        raise ErreurApi("Refusé", code)
+
+    monkeypatch.setattr(module, "retablir", refuser)
+    repondre(monkeypatch)
+    f._annuler_dernier()
+    attendre(lambda: f.actes)
+    assert boutons(f) == reste and f.actes[0].echec
+
+
+def test_revocation_publiee_peut_etre_annulee(f):  # noqa: F811
+    m = compte(f, "~2026-90001-12")
+    f._actions_encours += 2
+    f._action_faite(m, Bilan("Faite.", 77, message=78))
+    assert f.actes[-1].retour == Retablissement(m.page, 77, m.auteur, 78)
+    f._action_faite(m, Bilan("Supprimée.", 79), "corbeille")
+    assert f.actes[-1].retour is None
 
 
 def test_disposition_d_avant_le_panneau(f):  # noqa: F811

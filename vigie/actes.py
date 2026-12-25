@@ -1,10 +1,11 @@
 """Panneau « Tes actions » : celles de la session, puis tes retours plus anciens."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 
 from PySide6.QtCore import Signal
 
+from .actions import Retablissement
 from .composants import Bouton, etiquette
 from .panneaux import Fiche
 from .volet import Ligne
@@ -24,10 +25,12 @@ class Acte:
     echec: bool = False
     incident: bool = False
     heure: datetime = None
+    retour: Retablissement = None  # de quoi revenir sur cette action
+    revenu: bool = False  # l'opérateur est revenu dessus
 
     @property
     def etat(self):
-        return ("échec" if self.echec else "incomplète" if self.incident
+        return ("rétablie" if self.revenu else "échec" if self.echec else "incomplète" if self.incident
                 else "essai" if self.texte.startswith(ESSAI) else "")
 
     @property
@@ -39,11 +42,24 @@ class Acte:
     def depuis_retour(cls, m):
         """Annulation ou révocation lue dans les contributions de l'opérateur."""
         return cls(m.page, m.commentaire or "Sans résumé de modification", {"diff": m.revid},
-                   heure=m.date.astimezone().replace(tzinfo=None))
+                   heure=m.date.astimezone().replace(tzinfo=None),
+                   retour=Retablissement(m.page, m.revid) if m.au_sommet else None)
+
+
+def marquer(actes, r, /, **etat):
+    """Mêmes actes, avec le nouvel état de celui que `r` décrit."""
+    return [replace(a, **etat) if a.lien.get("diff") == r.revid else a for a in actes]
+
+
+def fusionner(session, anciens):
+    """Actes du plus récent au plus ancien, sans doublon entre la session et frwiki."""
+    connus = {a.lien.get("diff") for a in session} - {None}
+    return session[::-1] + [a for a in anciens if a.lien["diff"] not in connus]
 
 
 class PanneauActes(Fiche):
     choisi = Signal(object)  # Acte à voir sur frwiki
+    annulation = Signal(object)  # Acte sur lequel revenir
     tout_voir = Signal()
 
     def __init__(self):
@@ -61,8 +77,7 @@ class PanneauActes(Fiche):
             w = self.corps.takeAt(1).widget()
             w.hide()
             w.deleteLater()
-        connus = {a.lien.get("diff") for a in session} - {None}
-        actes = session[::-1] + [a for a in anciens if a.lien["diff"] not in connus]
+        actes = fusionner(session, anciens)
         self.montrer(bool(actes))
         if not actes:
             return
@@ -77,5 +92,10 @@ class PanneauActes(Fiche):
                           ton=tons.get(a.etat, "discret"), icone=a.icone)
             ligne.setToolTip(f"{a.cible}\n{a.texte}")
             ligne.clicked.connect(lambda _=False, a=a: self.choisi.emit(a))
+            if a.retour:
+                b = Bouton("Annuler", genre="secondaire")
+                b.setToolTip("Remettre en place la modification que tu as annulée")
+                b.clicked.connect(lambda _=False, a=a: self.annulation.emit(a))
+                ligne.poser_bouton(b)
             self.corps.addWidget(ligne)
         self.corps.addWidget(self.suite)

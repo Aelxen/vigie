@@ -92,6 +92,7 @@ class Bilan:
     a_bloquer: bool = False
     incident: bool = False  # le retour est fait, pas le message
     page: str = ""  # nouveau titre, si l'action a renommé la page
+    message: int | None = None  # version de la page de discussion qui porte le message
 
 
 def resume_retour(action, auteur, serie, motif):
@@ -176,7 +177,7 @@ def envoyer(client, envoi, essai):
 def executer(client, demande, droits, essai):
     """Fait le retour, puis dépose le message éventuel. `essai` : ne publie rien."""
     m, vue = demande.modification, demande.serie
-    versions = source.historique(client, m)
+    versions = source.historique(client, m.page)
     serie = source.Serie.depuis_historique(versions, m.revid)
     if serie is None or (serie.base, serie.derniere, serie.au_sommet) != (
         vue.base, vue.derniere, vue.au_sommet
@@ -216,8 +217,63 @@ def executer(client, demande, droits, essai):
         if source.avertissements(client, m.auteur) != demande.avertissements:
             return Bilan(f"{fait}. Message non envoyé : «\u00a0{m.auteur}\u00a0» vient d'en recevoir un autre.",
                          revid, incident=True)
-        client.ecrire("edit", title=f"Discussion utilisateur:{m.auteur}",
-                      appendtext="\n\n" + message.wikicode, summary=message.resume)
+        envoye = client.ecrire("edit", title=f"Discussion utilisateur:{m.auteur}",
+                               appendtext="\n\n" + message.wikicode, summary=message.resume)
     except ErreurApi as e:
         return Bilan(f"{fait}. Le message n'est pas parti : {e}.", revid, incident=True)
-    return Bilan(f"{fait}, message «\u00a0{message.titre}\u00a0» envoyé.", revid)
+    return Bilan(f"{fait}, message «\u00a0{message.titre}\u00a0» envoyé.", revid,
+                 message=envoye["edit"].get("newrevid"))
+
+
+@dataclass(frozen=True)
+class Retablissement:
+    """Retour de l'opérateur sur lequel il peut revenir."""
+
+    page: str
+    revid: int  # version créée par son retour
+    compte: str = ""  # compte prévenu par Vigie
+    message: int | None = None  # version de la page de discussion qui porte ce message
+
+
+def _derniere_version(client, page, revid, operateur):
+    """Version `revid` si elle est toujours la dernière de la page, sinon None."""
+    versions = source.historique(client, page)
+    v = versions[0] if versions else {}
+    return v if v.get("revid") == revid and v.get("user") == operateur else None
+
+
+def retablir(client, r, operateur, essai):
+    """Remet en place ce que l'opérateur a annulé, puis retire le message éventuel."""
+    version = _derniere_version(client, r.page, r.revid, operateur)
+    if not version or not version.get("parentid"):
+        raise ErreurApi("La page a changé depuis ton retour, rien n'a été publié", "perime")
+    fait = f"Modification remise en place sur «\u00a0{r.page}\u00a0»"
+    if essai:
+        suite = f", puis message à «\u00a0{r.compte}\u00a0» retiré" if r.message else ""
+        return Bilan(f"Essai, rien n'est publié. {fait}{suite}.")
+    reponse = client.ecrire(
+        "edit", title=r.page, undo=r.revid, undoafter=version["parentid"], nocreate="1",
+        summary=f"Annulation de ma [[Special:Diff/{r.revid}|révocation]], faite par erreur")["edit"]
+    if "nochange" in reponse:
+        raise ErreurApi("Cette modification est déjà en place", "perime")
+    revid = reponse.get("newrevid")
+    if not r.message:
+        return Bilan(fait + ".", revid)
+    try:
+        _retirer_message(client, r, operateur)
+    except ErreurApi as e:
+        return Bilan(f"{fait}. Ton message à «\u00a0{r.compte}\u00a0» n'a pas été retiré : {e}.",
+                     revid, incident=True)
+    return Bilan(f"{fait}, message à «\u00a0{r.compte}\u00a0» retiré.", revid)
+
+
+def _retirer_message(client, r, operateur):
+    page = f"Discussion utilisateur:{r.compte}"
+    version = _derniere_version(client, page, r.message, operateur)
+    if not version:
+        raise ErreurApi("la discussion a changé depuis")
+    # Le message a pu créer la page : il n'y a alors aucune version à laquelle revenir.
+    retrait = ({"undo": r.message, "undoafter": version["parentid"]} if version.get("parentid")
+               else {"text": "", "baserevid": r.message})
+    client.ecrire("edit", title=page, nocreate="1", **retrait,
+                  summary="Retrait de mon message, envoyé par erreur")

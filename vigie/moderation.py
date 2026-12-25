@@ -154,7 +154,7 @@ class DemandeIncomplete(ErreurApi):
 def supprimer(client, demande, droits, essai):
     """Supprime la page, ou demande sa suppression sans le droit `delete`."""
     m, critere = demande.modification, demande.critere
-    versions = source.historique(client, m)
+    versions = source.historique(client, m.page)
     if not versions:
         raise ErreurApi("La page n'existe plus")
     serie = Serie.depuis_historique(versions, m.revid)
@@ -306,7 +306,7 @@ def renvoyer_au_brouillon(client, demande, droits, essai):
     Aucun message : OrlodrimBot prévient déjà les créateurs de ces renommages.
     """
     m = demande.modification
-    versions = source.historique(client, m)
+    versions = source.historique(client, m.page)
     if not versions:
         raise ErreurApi("La page n'existe plus")
     if versions[0]["revid"] != demande.sommet or createur(versions) != demande.createur:

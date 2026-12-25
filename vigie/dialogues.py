@@ -530,6 +530,27 @@ class DialogueSuppression(Dialogue):
             super().accept()
 
 
+class DialogueRetablissement(Dialogue):
+    """Confirme le retour sur une révocation faite par erreur."""
+
+    def __init__(self, parent, acte, essai):
+        r = acte.retour
+        super().__init__(parent, "Annuler ta révocation", f"Annuler ta révocation ({acte.quand}) ?")
+        self.corps.addWidget(etiquette(
+            f"La modification que tu as annulée sur «\u00a0{r.page}\u00a0» est remise en place, "
+            "si personne n'a modifié la page depuis.", None, True))
+        self.retrait = Case(f"Retirer aussi mon message à «\u00a0{r.compte}\u00a0»")
+        self.retrait.setChecked(True)
+        self.retrait.setVisible(bool(r.message))
+        self.corps.addWidget(self.retrait)
+        if not r.message:
+            self.corps.addWidget(etiquette(
+                "Si tu as laissé un message au compte, il reste sur sa page de discussion.",
+                "discret", True))
+        self.pied(essai)
+        self.boutons("Ne rien faire", "Remettre en place")
+
+
 class DialogueBrouillon(Dialogue):
     """Motif du renvoi d'un article dans l'espace de son créateur."""
 

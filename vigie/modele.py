@@ -82,6 +82,7 @@ class Modification:
     relue: bool = False  # marquée comme relue pendant cette session
     supprimee: bool = False  # la page n'existe plus
     recouverte: bool = False  # un autre compte a modifié la page depuis
+    au_sommet: bool = False  # version actuelle de la page, connu pour les contributions seulement
 
     @classmethod
     def depuis_api(cls, e):
@@ -111,7 +112,9 @@ class Modification:
         ligne = {**c, "rcid": 0, "old_revid": c.get("parentid", 0), "temp": temporaire,
                  "newlen": c.get("size", 0), "oldlen": c.get("size", 0) - c.get("sizediff", 0),
                  "type": "edit" if c.get("parentid") else "new"}
-        return cls.depuis_api(ligne)
+        m = cls.depuis_api(ligne)
+        m.au_sommet = bool(c.get("top"))
+        return m
 
     def versions_lues(self, versions, serie):
         """Numéros des versions que le diff cumulé de `serie` réunit."""

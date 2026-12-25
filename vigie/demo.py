@@ -205,7 +205,7 @@ class ClientDemo:
             return [{"revid": 950 - i, "parentid": 940 - i, "title": page, "user": nom, "size": 1,
                      "timestamp": _iso(self._debut - timedelta(hours=3 + 20 * i)),
                      "comment": f"Révocation des modifications de {compte}",
-                     "tags": ["mw-rollback"]}
+                     "tags": ["mw-rollback"], "top": i == 0}
                     for i, (page, compte) in enumerate((("Pointe de Kerlouan", "~2026-90006-11"),
                                                         ("Gare de Montclar", "~2026-90007-22")))]
         lignes = [{**e, "parentid": e["old_revid"], "size": e["newlen"],

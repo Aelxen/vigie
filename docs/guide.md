@@ -117,6 +117,8 @@ Maj+U suit le compte affiché, Maj+A suit la page. Leurs modifications passent e
 
 Le panneau « Tes actions » (Ctrl+J) montre ce que tu as fait depuis l'ouverture, échecs et essais compris, puis tes annulations plus anciennes lues sur frwiki. Un clic ouvre le diff ou la page. Les échecs et les essais s'effacent à la fermeture.
 
+« Annuler » y remet en place une modification révoquée par erreur. Ctrl+Z vise la dernière. Vigie demande confirmation, et propose de retirer aussi le message envoyé avec la révocation. Rien n'est publié si la page a changé depuis, et le message reste si quelqu'un a écrit à la suite. Pour tes retours d'avant l'ouverture, le bouton n'apparaît que s'ils sont toujours la dernière version de la page ; un message éventuel est alors à retirer à la main.
+
 ### Contributeurs annulés récemment
 
 Une icône rouge dans la liste signale un compte dont au moins une modification a été annulée dans les dernières 24 heures. Le panneau « Compte » donne leur nombre, y compris pour les comptes de confiance, sans icône dans la liste. Vigie relit cette information toutes les deux minutes. Elle ne change pas le score : l'annulation peut être une erreur, ou venir du compte lui-même.
@@ -203,6 +205,7 @@ Le menu Vigie, « Configuration… » (Ctrl+,) permet d'ajouter les tiens. Ils s
 | Maj+U, Maj+A | Suivre le compte ou la page |
 | Ctrl+L | Comptes et pages suivis |
 | Ctrl+J | Panneau « Tes actions » |
+| Ctrl+Z | Annuler ta dernière révocation, faite par erreur |
 | Ctrl+, | Configuration : tes messages et tes motifs |
 | F1 | Aide |
 

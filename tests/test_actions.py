@@ -10,7 +10,8 @@ import pytest
 
 from vigie import api, source
 from vigie.actions import (
-    MOTIFS, Demande, executer, marquer_relues, message_vandalisme, motif_libre,
+    MOTIFS, Demande, Retablissement, executer, marquer_relues, message_vandalisme, motif_libre,
+    retablir,
 )
 from vigie.modele import MOIS, Avertissements, Modification, Serie
 
@@ -30,6 +31,7 @@ class Wiki:
         self.versions = [self.version(12, 11, "Vandale"), self.version(11, 10, "Vandale"),
                          self.version(10, 9, "Sage")]
         self.code_demande, self.panne = None, None
+        self.versions_discussion = []
         self.contenus, self.existantes, self.protections = {}, set(), []
         self.jeton_valide = "bon+\\"
 
@@ -70,6 +72,8 @@ class Wiki:
         if p.get("meta") == "userinfo":
             return {"query": {"userinfo": {"id": 1, "name": "Exemple", "rights": ["edit"]}}}, None
         if p.get("titles", "").startswith("Discussion"):
+            if p.get("rvprop") != "content":
+                return {"query": {"pages": [{"revisions": self.versions_discussion}]}}, None
             return {"query": {"pages": [{"revisions": [
                 {"slots": {"main": {"content": self.discussion}}}]}]}}, None
         if p.get("prop") == "info":
@@ -295,3 +299,50 @@ def test_marquer_toute_la_serie_comme_relue(wiki, client):
     wiki.panne = "patrol"
     with pytest.raises(api.ErreurApi):
         marquer_relues(client, "Phare", revids, essai=False)
+
+
+# --- revenir sur une révocation -------------------------------------------------
+
+def apres_retour(wiki):
+    wiki.versions.insert(0, wiki.version(13, 12, "Exemple"))
+
+
+def test_retablir(client, wiki):
+    apres_retour(wiki)
+    bilan = retablir(client, Retablissement("Page", 13), "Exemple", False)
+    [e] = wiki.ecritures
+    assert (e["title"], e["undo"], e["undoafter"], e["nocreate"]) == ("Page", "13", "12", "1")
+    assert "Special:Diff/13" in e["summary"] and bilan.revid == 14 and not bilan.incident
+
+
+@pytest.mark.parametrize("suivante", ["Autre", "Exemple"])
+def test_retablir_refuse_si_la_page_a_change(client, wiki, suivante):
+    apres_retour(wiki)
+    wiki.versions.insert(0, wiki.version(14, 13, suivante))
+    with pytest.raises(api.ErreurApi, match="a changé") as e:
+        retablir(client, Retablissement("Page", 13), "Exemple", False)
+    assert e.value.code == "perime" and not wiki.ecritures
+
+
+def test_retablir_en_essai(client, wiki):
+    apres_retour(wiki)
+    bilan = retablir(client, Retablissement("Page", 13, "Vandale", 21), "Exemple", True)
+    assert not wiki.ecritures and bilan.texte.startswith("Essai") and "retiré" in bilan.texte
+
+
+@pytest.mark.parametrize("parent, attendu", [
+    (20, {"undo": "21", "undoafter": "20"}), (0, {"text": "", "baserevid": "21"})])
+def test_retablir_retire_aussi_le_message(client, wiki, parent, attendu):
+    apres_retour(wiki)
+    wiki.versions_discussion = [wiki.version(21, parent, "Exemple")]
+    bilan = retablir(client, Retablissement("Page", 13, "Vandale", 21), "Exemple", False)
+    _, e = wiki.ecritures
+    assert e["title"] == "Discussion utilisateur:Vandale" and attendu.items() <= e.items()
+    assert "appendtext" not in e and bilan.revid == 14 and not bilan.incident
+
+
+def test_message_garde_si_la_discussion_a_continue(client, wiki):
+    apres_retour(wiki)
+    wiki.versions_discussion = [wiki.version(22, 21, "Vandale"), wiki.version(21, 0, "Exemple")]
+    bilan = retablir(client, Retablissement("Page", 13, "Vandale", 21), "Exemple", False)
+    assert len(wiki.ecritures) == 1 and bilan.incident and "n'a pas été retiré" in bilan.texte

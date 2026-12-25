@@ -39,6 +39,7 @@ class Ligne(QAbstractButton):
         self.titre, self.detail = titre, detail
         self.chiffre, self.etat, self.ton = chiffre, etat, ton
         self.icone = icone
+        self.bouton = None
         self.setFixedHeight(42)
         self.setEnabled(ouvrable)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -46,6 +47,13 @@ class Ligne(QAbstractButton):
         if ouvrable:
             self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setAccessibleName(f"{titre}, {etat}")
+
+    def poser_bouton(self, bouton):
+        """Bouton à droite de la ligne, qui garde son propre clic."""
+        self.bouton = bouton
+        h = QHBoxLayout(self)
+        h.setContentsMargins(0, 0, 4, 0)
+        h.addWidget(bouton, 0, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
 
     def sizeHint(self):
         return QSize(200, 42)
@@ -62,7 +70,8 @@ class Ligne(QAbstractButton):
         retrait = 26 if self.icone else 0
         if self.icone:
             dessiner(p, self.icone, QRectF(6, 5, 16, 16), c["discret"], 1.9)
-        haut = QRectF(6 + retrait, 3, self.width() - 12 - retrait, 19)
+        reserve = self.bouton.width() + 6 if self.bouton else 0
+        haut = QRectF(6 + retrait, 3, self.width() - 12 - retrait - reserve, 19)
         bas = haut.translated(0, 18)
         p.setPen(QColor(c["discret"]))
         p.drawText(haut, droite, self.chiffre)

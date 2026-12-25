@@ -112,15 +112,15 @@ def relire(client, revids):
     return versions, sorted(set(revids) - {v["revid"] for v in versions})
 
 
-def historique(client, m, fond=False):
+def historique(client, titre, fond=False):
     """Versions récentes de la page, de la plus récente à la plus ancienne."""
-    return _page(client, m, fond).get("revisions", [])
+    return _page(client, titre, fond).get("revisions", [])
 
 
-def _page(client, m, fond):
+def _page(client, titre, fond):
     """Versions récentes et protections, en une seule requête."""
     return client.lire(
-        fond=fond, action="query", prop="revisions|info", titles=m.page, rvlimit="30",
+        fond=fond, action="query", prop="revisions|info", titles=titre, rvlimit="30",
         rvprop="ids|user|timestamp|size|comment|tags", inprop="protection",
     )["query"]["pages"][0]
 
@@ -179,7 +179,7 @@ def retours(client, nom):
     """Dernières annulations et révocations faites par ce compte, de la plus récente."""
     reponse = client.lire(
         fond=True, action="query", list="usercontribs", ucuser=nom, uclimit="100",
-        ucprop="ids|title|timestamp|comment|size|tags",
+        ucprop="ids|title|timestamp|comment|size|tags|flags",
     )
     lues = (Modification.depuis_contribution(c, False)
             for c in reponse["query"]["usercontribs"] if c.get("revid"))
@@ -279,7 +279,7 @@ def diff(client, avant, apres, fond=False):
 
 def dossier(client, m, fond=False):
     """Historique, série, diff cumulé et avertissements déjà reçus."""
-    page = _page(client, m, fond)
+    page = _page(client, m.page, fond)
     versions = page.get("revisions", [])
     serie = Serie.depuis_historique(versions, m.revid)
     if serie:

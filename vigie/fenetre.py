@@ -3,6 +3,7 @@
 import re
 import time
 import urllib.parse
+from dataclasses import replace
 from datetime import datetime
 from html import escape
 
@@ -18,10 +19,10 @@ from PySide6.QtWidgets import (
 
 from . import VERSION, coffre, genres, journal, maj, messages, plantage, source
 from .actions import (
-    MOTIFS, Demande, Envoi, Motif, envoyer, executer, marquer_relues, message_accueil,
-    message_motif, message_prevu, message_vandalisme,
+    MOTIFS, Demande, Envoi, Motif, Retablissement, envoyer, executer, marquer_relues, message_accueil,
+    message_motif, message_prevu, message_vandalisme, retablir,
 )
-from .actes import Acte, PanneauActes
+from .actes import Acte, PanneauActes, fusionner, marquer
 from .accueil import Accueil, chemin_image, personnaliser
 from .api import ErreurApi, LimiteAtteinte
 from .attente import FileAttente
@@ -31,7 +32,7 @@ from .console import Console
 from .configuration import configurer
 from .dialogues import (
     ROBOTS, Authentification, DialogueBlocage, DialogueBrouillon, DialogueDemandeProtection,
-    DialogueMotif, DialogueProtection, DialogueSignalement, DialogueSuppression, DialogueVersion,
+    DialogueMotif, DialogueProtection, DialogueRetablissement, DialogueSignalement, DialogueSuppression, DialogueVersion,
     Fugace, confirmer,
 )
 from .diff import en_html
@@ -104,6 +105,7 @@ RACCOURCIS = [
     ("Maj+U, Maj+A", "Suivre le compte ou la page"),
     ("Ctrl+L", "Comptes et pages suivis"),
     ("Ctrl+J", "Voir tes actions"),
+    ("Ctrl+Z", "Annuler ta dernière révocation, faite par erreur"),
     ("Ctrl+,", "Ajouter tes messages et tes motifs"),
     ("F1", "Afficher cette aide"),
 ]
@@ -268,6 +270,7 @@ class Fenetre(QMainWindow):
                   self.console.entete[1:])
         self.panneau_actes = PanneauActes()
         self.panneau_actes.choisi.connect(lambda acte: self._ouvrir(**acte.lien))
+        self.panneau_actes.annulation.connect(self._retablir)
         self.panneau_actes.tout_voir.connect(self._ouvrir_mes_contributions)
         a.ajouter("actes", "Tes actions", self.panneau_actes)
         a.change.connect(self._panneaux_changes)
@@ -356,6 +359,8 @@ class Fenetre(QMainWindow):
             ("version", "Rechercher une mise à jour…", self._montrer_version, "", None),
             ("configurer", "Configuration…", self._configurer, "Ctrl+,", "configurer"),
             ("actes", "Tes actions", self._montrer_actes, "Ctrl+J", "liste"),
+            ("annuler_dernier", "Annuler ma dernière révocation…", self._annuler_dernier, "Ctrl+Z",
+             "precedente"),
             ("suivis", "Comptes et pages suivis…", self._montrer_suivis, "Ctrl+L", "oeil"),
             ("message", "Avertir sans révoquer", self._action("L"), "L", "discussion"),
             ("accueillir", "Accueillir", self._action("N"), "N", "accueil"),
@@ -443,7 +448,7 @@ class Fenetre(QMainWindow):
         menu("&File", "suivante", "relue", "precedente", None, "nouvel_onglet", "onglet", "fermer_onglet", None, "vider", "pause", filtres,
              "suivis",
              *(() if self.demo else (sources,)))
-        menu("&Modification", "revoquer", "avertir", motifs, None, "apercu", None, "diff", "recharger")
+        menu("&Modification", "revoquer", "avertir", motifs, "annuler_dernier", None, "apercu", None, "diff", "recharger")
         menu("&Page", "article", "historique", None, "suivre_page", "brouillon", "proteger", "supprimer")
         menu("&Contributeur", "contributions", "discussion", None, "message", "accueillir", None,
              "suivre_compte", "ignorer", "bloquer")
@@ -771,6 +776,7 @@ class Fenetre(QMainWindow):
         lier("Ctrl+Tab", lambda: self.barre_onglets.decaler(1))
         lier("Ctrl+Shift+Tab", lambda: self.barre_onglets.decaler(-1))
         lier("Ctrl+J", self._montrer_actes)
+        lier("Ctrl+Z", self._annuler_dernier)
         lier("Ctrl+L", self._montrer_suivis)
         lier("Shift+U", lambda: self._suivre("comptes"), True)
         lier("Shift+A", lambda: self._suivre("pages"), True)
@@ -1260,22 +1266,80 @@ class Fenetre(QMainWindow):
         self._actions_encours += 1
         self.executeur.lancer(fonction, suite, echec, priorite=5)
 
-    def _noter_acte(self, cible, icone, texte, lien, echec=False, incident=False):
-        self.actes.append(Acte(cible, texte, lien, icone, echec, incident, datetime.now()))
+    def _noter_acte(self, cible, icone, texte, lien, echec=False, incident=False, retour=None):
+        self.actes.append(Acte(cible, texte, lien, icone, echec, incident, datetime.now(), retour))
         self._remplir_actes()
 
     def _remplir_actes(self):
         self.panneau_actes.remplir(self.actes, self.retours_anciens)
+        self.commandes.permettre(annuler_dernier=self._dernier_retour())
 
-    def _noter_bilan(self, cible, icone, bilan, lien):
+    def _dernier_retour(self):
+        return next((a for a in fusionner(self.actes, self.retours_anciens) if a.retour), None)
+
+    def _annuler_dernier(self):
+        acte = self._dernier_retour()
+        if acte:
+            self._retablir(acte)
+        else:
+            self.annonce.montrer("Aucune de tes révocations récentes ne peut être annulée.")
+
+    def _retablir(self, acte):
+        """Revient sur une révocation de l'opérateur, et sur le message qui l'accompagnait."""
+        if not self._autorise("edit"):
+            return
+        essai = self.demo or self.reglages.essai
+        boite = DialogueRetablissement(self, acte, essai)
+        if boite.exec() != QDialog.DialogCode.Accepted:
+            return
+        r = acte.retour
+        if not any(a.retour == r for a in [*self.actes, *self.retours_anciens]):
+            return  # la liste a pu changer pendant la question
+        demande = r if boite.retrait.isChecked() else replace(r, message=None)
+        operateur = self.operateur.nom
+        lien = {"title": r.page, "action": "history"}
+        self._marquer_acte(r, retour=None)  # un seul départ
+
+        def fait(bilan):
+            self._actions_encours -= 1
+            if essai:
+                self._marquer_acte(r, retour=r)
+            else:
+                self._marquer_acte(r, revenu=True)
+                self._oublier_compte(r.compte)
+            self._noter_bilan(r.page, "retour", bilan, lien)
+            voir = ("Voir", lambda: self._ouvrir(diff=bilan.revid)) if bilan.revid else ()
+            self.annonce.montrer(bilan.texte, *voir, durable=bilan.incident)
+
+        def rate(erreur):
+            self._actions_encours -= 1
+            if getattr(erreur, "code", "") != "perime":
+                self._marquer_acte(r, retour=r)
+            journal.noter("Action", f"« {r.page} » : {erreur}", "eleve")
+            self._noter_acte(r.page, "retour", f"{erreur}.", lien, True)
+            self.annonce.montrer(f"«\u00a0{r.page}\u00a0» : {erreur}.", "Historique",
+                                 lambda: self._ouvrir(**lien), durable=True)
+
+        self._publier(lambda: retablir(self.client, demande, operateur, essai), fait, rate)
+
+    def _marquer_acte(self, r, **etat):
+        self.actes = marquer(self.actes, r, **etat)
+        self.retours_anciens = marquer(self.retours_anciens, r, **etat)
+        self._remplir_actes()
+
+    def _noter_bilan(self, cible, icone, bilan, lien, retour=None):
         """`lien` : page à ouvrir depuis le panneau si rien n'a été publié."""
         self._noter_acte(cible, icone, bilan.texte,
-                         {"diff": bilan.revid} if bilan.revid else lien, incident=bilan.incident)
+                         {"diff": bilan.revid} if bilan.revid else lien, incident=bilan.incident,
+                         retour=retour)
         journal.noter("Action", bilan.texte, "moyen" if bilan.incident else "direct")
 
     def _action_faite(self, m, bilan, icone="retour"):
         self._actions_encours -= 1
-        self._noter_bilan(m.page, icone, bilan, {"title": bilan.page or m.page, "action": "history"})
+        retour = (Retablissement(m.page, bilan.revid, m.auteur if bilan.message else "", bilan.message)
+                  if icone == "retour" and bilan.revid else None)
+        self._noter_bilan(m.page, icone, bilan, {"title": bilan.page or m.page, "action": "history"},
+                          retour)
         self.contributions.pop(m.auteur, None)
         if bilan.a_bloquer:
             bouton = "Bloquer" if self._peut("block") else "Signaler"
@@ -1454,13 +1518,7 @@ class Fenetre(QMainWindow):
                 self.annonce.montrer(bilan.texte)
                 return
             self.annonce.montrer(bilan.texte, "Voir", lambda: self._ouvrir(diff=bilan.revid))
-            # Les avertissements déjà lus de ce compte ne sont plus à jour.
-            for revid, (_, dossier) in list(self.dossiers.items()):
-                connue = self.file.trouver(revid)
-                if connue is None or connue.auteur == m.auteur:
-                    del self.dossiers[revid]
-            if self.courante and self.courante.auteur == m.auteur:
-                self._montrer(self.courante)
+            self._oublier_compte(m.auteur)
 
         def rate(erreur):
             self._actions_encours -= 1
@@ -1471,6 +1529,17 @@ class Fenetre(QMainWindow):
                                  lambda: self._ouvrir(title=discussion), durable=True)
 
         self._publier(lambda: envoyer(self.client, envoi, essai), fait, rate)
+
+    def _oublier_compte(self, nom):
+        """Relit ce compte : ses avertissements ont changé."""
+        if not nom:
+            return
+        for revid in list(self.dossiers):
+            connue = self.file.trouver(revid)
+            if connue is None or connue.auteur == nom:
+                del self.dossiers[revid]
+        if self.courante and self.courante.auteur == nom:
+            self._montrer(self.courante)
 
     # --- journal et suivis ----------------------------------------------------
 
@@ -1663,7 +1732,7 @@ class Fenetre(QMainWindow):
             return False
         if "sysop" in self.operateur.groupes and not self._peut(droit):
             nom = {"delete": "supprimer", "block": "bloquer", "move": "renommer une page",
-                   "protect": "protéger une page"}[droit]
+                   "protect": "protéger une page", "edit": "modifier une page"}[droit]
             if self.client.par_navigateur:
                 self.annonce.montrer(
                     f"La connexion par le navigateur ne permet pas de {nom}. Connecte-toi avec "

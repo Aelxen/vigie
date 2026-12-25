@@ -2,6 +2,11 @@
 
 Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2.0.0 pour un changement qui modifie les habitudes ou les réglages.
 
+## 1.13.0
+
+- **Annuler une révocation faite par erreur** : dans « Tes actions », le bouton « Annuler » remet en place la modification que tu as révoquée ou annulée. Ctrl+Z fait de même pour la dernière. Vigie demande confirmation, et ne publie rien si quelqu'un a modifié la page depuis.
+- **Message envoyé par erreur** : si la révocation était accompagnée d'un message, Vigie propose de le retirer aussi, tant que personne n'a écrit à la suite.
+
 ## 1.12.0
 
 - **Colonne de droite allégée** : toutes les actions sont réunies dans le panneau « Agir », deux par rang, et seules les actions possibles s'affichent. Le panneau « Compte » ne garde que les informations sur le contributeur. Le nom d'un panneau empilé n'est plus écrit deux fois. Les touches ne changent pas.
