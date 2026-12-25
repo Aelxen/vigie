@@ -8,7 +8,7 @@ import sys
 import urllib.request
 from pathlib import Path
 
-from . import VERSION
+from . import VERSION, journal
 from .api import ErreurApi
 
 DEPOT = "https://github.com/Aelxen/vigie"
@@ -41,11 +41,17 @@ def derniere_version():
         "User-Agent": f"Vigie/{VERSION}", "Accept": "application/vnd.github.raw",
     })
     try:
-        with urllib.request.urlopen(requete, timeout=10) as r:
-            return _lire_version(r.read(10_000).decode("utf-8", "replace"))
+        with (journal.requete("GitHub", "recherche de la dernière version"),
+              urllib.request.urlopen(requete, timeout=10) as r):
+            version = _lire_version(r.read(10_000).decode("utf-8", "replace"))
     except OSError as e:
         logging.warning("Recherche de mise à jour : %s", e)
         raise ErreurApi("GitHub ne répond pas") from e
+    if plus_recente(version):
+        journal.noter("GitHub", f"la version {version} est disponible", "direct")
+    else:
+        journal.noter("GitHub", f"Vigie est à jour ({VERSION})")
+    return version
 
 
 def installable():
@@ -55,6 +61,7 @@ def installable():
 
 def installer(version):
     """Amène la copie à `version`, sans toucher aux changements locaux."""
+    journal.noter("GitHub", f"installation de la version {version}")
     try:
         r = subprocess.run(
             ["git", "-C", str(RACINE), "pull", "--ff-only", "--quiet"],

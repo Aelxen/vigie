@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 
 from PySide6.QtCore import QObject, Signal
 
+from . import journal
 from .api import user_agent
 from .modele import Modification
 
@@ -129,9 +130,11 @@ class Direct(QObject):
         while not self._fin.is_set():
             debut = time.monotonic()
             try:
+                journal.noter(type(self).__name__, "connexion au serveur")
                 self._ecouter()
             except (OSError, Coupure) as e:
-                logging.warning("%s : %s", type(self).__name__, e)
+                raison = "délai dépassé" if isinstance(e, TimeoutError) else e
+                logging.warning("%s : %s", type(self).__name__, raison)
             except Exception:
                 logging.exception("%s : erreur inattendue", type(self).__name__)
             if self._fin.is_set():
@@ -140,7 +143,13 @@ class Direct(QObject):
             # EventStreams ferme de lui-même au bout de 15 minutes : pas une panne.
             if echecs:
                 self.connecte.emit(False)
-            self._fin.wait(ATTENTES[min(echecs, len(ATTENTES) - 1)])
+            attente = ATTENTES[min(echecs, len(ATTENTES) - 1)]
+            journal.noter(type(self).__name__, f"nouvel essai dans {attente} s", "moyen")
+            self._fin.wait(attente)
+
+    def _annoncer_connexion(self):
+        journal.noter(type(self).__name__, "connexion établie", "direct")
+        self.connecte.emit(True)
 
     def _ecouter(self):
         raise NotImplementedError
@@ -161,7 +170,7 @@ class EventStreams(Direct):
             "User-Agent": user_agent(self.contact), "Accept": "text/event-stream",
         })
         with urllib.request.urlopen(requete, timeout=DELAI) as reponse:
-            self.connecte.emit(True)
+            self._annoncer_connexion()
             for ligne in reponse:
                 if self._fin.is_set():
                     return
@@ -229,7 +238,7 @@ class XmlRcs(_Prise):
         elif element.tag in ("fatal", "error"):
             raise Coupure(element.text or element.tag)
         elif element.tag == "ok":
-            self.connecte.emit(True)
+            self._annoncer_connexion()
         elif element.tag == "edit":
             self._traiter(lire_xmlrcs, element)
 
@@ -252,7 +261,7 @@ class Irc(_Prise):
         elif commande == "001":
             self._envoyer("JOIN #fr.wikipedia")
         elif commande == "366":  # fin de la liste des présents : le salon est rejoint
-            self.connecte.emit(True)
+            self._annoncer_connexion()
         elif commande == "ERROR" or commande in ("403", "433", "465"):
             raise Coupure(arguments)
         elif commande == "PRIVMSG":

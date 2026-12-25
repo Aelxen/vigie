@@ -1,0 +1,125 @@
+"""Activité en arrière-plan, gardée en mémoire pour la console.
+
+Les requêtes y sont décrites en clair, sans jamais recopier leurs paramètres : un mot
+de passe, un code ou un jeton ne peut donc pas s'y retrouver.
+"""
+
+import logging
+import threading
+import time
+from collections import deque
+from contextlib import contextmanager
+from dataclasses import dataclass, replace
+from datetime import datetime
+
+TAILLE_MAX = 1000
+
+
+@dataclass
+class Entree:
+    numero: int
+    heure: datetime
+    origine: str
+    texte: str
+    ton: str = "texte"  # couleur du thème : texte, discret, direct, moyen ou eleve
+    requete: bool = False
+    duree: int | None = None  # millisecondes
+    fois: int = 1
+
+    def ligne(self):
+        return (f"{self.heure:%H:%M:%S}  {self.origine} : {self.texte}"
+                + (f" ({self.duree} ms)" if self.duree is not None else "")
+                + (f" ×{self.fois}" if self.fois > 1 else ""))
+
+
+_entrees = deque(maxlen=TAILLE_MAX)
+_verrou = threading.Lock()
+_dernier = 0
+
+
+def noter(origine, texte, ton="texte", requete=False, duree=None):
+    """Ajoute une ligne, depuis n'importe quel fil. Une répétition incrémente la dernière."""
+    global _dernier
+    texte = " ".join(str(texte).split())
+    with _verrou:
+        maintenant = datetime.now()
+        d = _entrees[-1] if _entrees else None
+        if d and (d.origine, d.texte, d.ton) == (origine, texte, ton):
+            d.heure, d.duree, d.fois = maintenant, duree, d.fois + 1
+            return
+        _dernier += 1
+        _entrees.append(Entree(_dernier, maintenant, origine, texte, ton, requete, duree))
+
+
+def depuis(numero=0):
+    """Copie des entrées à partir de `numero` compris."""
+    with _verrou:
+        return [replace(e) for e in _entrees if e.numero >= numero]
+
+
+def effacer():
+    with _verrou:
+        _entrees.clear()
+
+
+@contextmanager
+def requete(origine, texte):
+    """Note l'issue et la durée d'une requête."""
+    debut = time.monotonic()
+
+    def finir(texte, ton):
+        noter(origine, texte, ton, True, round(1000 * (time.monotonic() - debut)))
+
+    try:
+        yield
+    except Exception as e:
+        # Une limite de débit passe toute seule, contrairement aux autres échecs.
+        finir(f"{texte} : {e or type(e).__name__}", "moyen" if hasattr(e, "attente") else "eleve")
+        raise
+    finir(texte, "discret")
+
+
+def _nombre(liste, singulier, pluriel):
+    n = liste.count("|") + 1
+    return f"{n} {pluriel if n > 1 else singulier}"
+
+
+def decrire(p):
+    """Phrase courte pour une requête à l'API, tirée des seuls champs sans secret."""
+    action, titre = p.get("action"), p.get("title") or p.get("titles")
+    if action == "query":
+        if p.get("list") == "recentchanges":
+            return "lecture des modifications récentes"
+        if p.get("list") == "users":
+            return "lecture de " + _nombre(p.get("ususers", ""), "compte", "comptes")
+        if p.get("meta") == "tokens":
+            return "demande d'un jeton"
+        if p.get("meta") == "userinfo":
+            return "lecture de tes droits"
+        if p.get("prop") == "revisions":
+            quoi = "contenu" if p.get("rvprop") == "content" else "historique"
+            if titre:
+                return f"{quoi} de « {titre} »"
+            if quoi == "contenu":
+                return f"contenu de la version {p.get('revids')}"
+            return "balises et scores de " + _nombre(str(p.get("revids")), "version", "versions")
+    if action == "compare":
+        return f"diff entre {p.get('fromrev')} et {p.get('torev')}"
+    if action in ("login", "clientlogin"):
+        return "connexion au compte"
+    cible = titre or p.get("user") or ""
+    nom = {"edit": "publication sur", "rollback": "révocation sur", "delete": "suppression de",
+           "block": "blocage de"}.get(action)
+    return f"{nom} « {cible} »" if nom else f"requête « {action} »"
+
+
+class _Relais(logging.Handler):
+    """Montre aussi dans la console ce qui part dans vigie.log."""
+
+    def emit(self, message):
+        noter("Journal", message.getMessage(),
+              "eleve" if message.levelno >= logging.ERROR else "moyen")
+
+
+def brancher():
+    logging.getLogger().addHandler(_Relais(logging.WARNING))

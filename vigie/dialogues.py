@@ -6,7 +6,7 @@ from PySide6.QtWidgets import (
     QCheckBox, QDialog, QFrame, QHBoxLayout, QLineEdit, QVBoxLayout, QWidget,
 )
 
-from . import VERSION, coffre, maj
+from . import VERSION, coffre, journal, maj
 from .actions import motif_libre
 from .composants import Bouton, Choix, Icone, cadre, etiquette
 from .modele import AUTEUR_MASQUE
@@ -318,6 +318,7 @@ class Authentification(Dialogue):
 
     def _echouer(self, erreur):
         self._occuper(False)
+        journal.noter("Compte", erreur, "eleve")
         self._dire(f"{erreur}.", "eleve")
         self.mot_de_passe.selectAll()
         self.mot_de_passe.setFocus()

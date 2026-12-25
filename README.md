@@ -67,6 +67,7 @@ Sans le droit de blocage, B prépare une demande sur [Wikipédia:Vandalisme en c
 | V | Diff côte à côte ou sur une colonne |
 | F5 | Recharger la modification affichée |
 | P | Mettre le flux en pause ou le reprendre |
+| C | Afficher ou masquer la console |
 | D, A, H | Ouvrir le diff, l'article ou l'historique dans le navigateur |
 | U, T | Ouvrir les contributions ou la discussion du compte |
 | F1 | Aide |
@@ -99,6 +100,12 @@ Le bouton en haut à droite, à côté de la pause, choisit d'où viennent les m
 Aucune source en temps réel ne donne les balises ni les scores : Vigie les demande à l'API quelques secondes après. Elle relit aussi l'API chaque minute pour rattraper un oubli. Si la source tombe ou se tait, l'API prend le relais et Vigie retente la connexion.
 
 Rien de ton compte n'est envoyé à XmlRcs ni à IRC.
+
+## Console
+
+En bas de la fenêtre, la console montre ce que Vigie fait en arrière-plan : requêtes et leur durée, modifications reçues, scores, actions, connexions et mises à jour. « Sans les requêtes » et « Alertes » réduisent l'affichage, « Copier » prend la sélection ou toute la console.
+
+Elle garde les 1 000 dernières lignes jusqu'à la fermeture, sans les écrire sur le disque. Les mots de passe, codes et jetons n'y figurent jamais.
 
 ## Score
 
@@ -135,6 +142,7 @@ Réglages et journal d'erreurs : `%APPDATA%\Vigie`.
 | `vigie/maj.py` | Mises à jour depuis GitHub |
 | `vigie/coffre.py` | Secrets dans le Gestionnaire d'identification de Windows |
 | `vigie/source.py` | Questions posées à l'API |
+| `vigie/journal.py`, `vigie/console.py` | Activité en arrière-plan et son affichage |
 | `vigie/direct.py` | Sources en temps réel |
 | `vigie/attente.py` | File des modifications à examiner |
 | `vigie/genres.py` | Types de contribution, d'espace et de contributeur |

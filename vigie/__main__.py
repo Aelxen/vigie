@@ -7,6 +7,7 @@ from pathlib import Path
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication, QDialog
 
+from . import journal
 from .api import Client
 from .demo import ClientDemo
 from .dialogues import Authentification
@@ -43,6 +44,7 @@ def main():
         filename=dossier() / "vigie.log", filemode="w", level=logging.WARNING, encoding="utf-8",
         format="%(asctime)s %(levelname)s %(message)s",
     )
+    journal.brancher()
     sys.excepthook = lambda *e: logging.error("Erreur non gérée", exc_info=e)
 
     if sys.platform == "win32":  # sinon la barre des tâches montre l'icône de Python

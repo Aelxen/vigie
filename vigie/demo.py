@@ -6,6 +6,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from html import escape
 
+from . import journal
 from .api import ErreurApi, Limiteur
 from .modele import MOIS
 
@@ -110,6 +111,7 @@ class ClientDemo:
 
     def lire(self, fond=False, **p):
         self.limiteur.reserver(fond)
+        journal.noter("Démonstration", journal.decrire(p), "discret", True)
         if p["action"] == "compare":
             scene = self._scene(p["torev"])
             return {"compare": {"body": _table(scene[6], scene[7])}}

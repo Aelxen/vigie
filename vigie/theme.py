@@ -83,6 +83,8 @@ def feuille(c):
     QListView, QTextBrowser, QScrollArea, QWidget#transparent {{ background: transparent;
         border: none; outline: none; }}
     QTextBrowser {{ font-size: 10.5pt; }}
+    QPlainTextEdit#console {{ background: transparent; border: none;
+        font-family: "Cascadia Mono", "Consolas", "DejaVu Sans Mono", monospace; font-size: 9pt; }}
     QMenu {{ background: {c['panneau']}; border: 1px solid {c['trait']}; border-radius: 10px;
         padding: 6px; }}
     QMenu::item {{ padding: 7px 26px 7px 8px; border-radius: 6px; }}

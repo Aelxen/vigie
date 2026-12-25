@@ -24,6 +24,7 @@ class Reglages:
     creations_seules: bool = False
     confiance: bool = False
     cote_a_cote: bool = True
+    console: bool = True  # activité en arrière-plan, en bas de la fenêtre
     essai: bool = True  # les actions sont décrites sans être publiées
 
     @classmethod

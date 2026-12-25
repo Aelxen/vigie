@@ -14,11 +14,12 @@ from PySide6.QtWidgets import (
     QMainWindow, QMenu, QSizePolicy, QSplitter, QStackedWidget, QTextBrowser, QVBoxLayout, QWidget,
 )
 
-from . import VERSION, genres, maj, source
+from . import VERSION, genres, journal, maj, source
 from .actions import MOTIFS, Demande, executer
 from .api import LimiteAtteinte
 from .attente import FileAttente
 from .composants import Annonce, Bouton, Flot, Icone, Point, Puce, Segments, cadre, etiquette, vider
+from .console import Console
 from .dialogues import (
     ROBOTS, Authentification, DialogueBlocage, DialogueMotif, DialogueSignalement,
     DialogueSuppression, DialogueVersion, confirmer,
@@ -56,6 +57,7 @@ RACCOURCIS = [
     ("V", "Diff côte à côte ou sur une colonne"),
     ("F5", "Recharger la modification affichée"),
     ("P", "Mettre le flux en pause ou le reprendre"),
+    ("C", "Afficher ou masquer la console"),
     ("D", "Ouvrir le diff dans le navigateur"),
     ("A", "Ouvrir l'article"),
     ("H", "Ouvrir l'historique"),
@@ -172,7 +174,17 @@ class Fenetre(QMainWindow):
         partage.setStretchFactor(1, 1)
         partage.setSizes([320, 730, 330])
         partage.splitterMoved.connect(self._ajuster_barre)
-        v.addWidget(partage, 1)
+        self.console = Console(self._basculer_console)
+        self.console.panneau.setVisible(self.reglages.console)
+        etages = QSplitter(Qt.Orientation.Vertical)
+        etages.setHandleWidth(8)
+        etages.setChildrenCollapsible(False)
+        etages.addWidget(partage)
+        etages.addWidget(self.console.panneau)
+        etages.setStretchFactor(0, 1)
+        etages.setSizes([620, 170])
+        etages.splitterMoved.connect(self._placer_annonce)
+        v.addWidget(etages, 1)
         self.setCentralWidget(corps)
         self.annonce = Annonce(corps)
 
@@ -203,6 +215,11 @@ class Fenetre(QMainWindow):
         self.bouton_pause.setCheckable(True)
         self.bouton_pause.clicked.connect(self._basculer_pause)
         h.addWidget(self.bouton_pause)
+        self.bouton_console = Bouton("", "console", description="Afficher ou masquer la console (C)")
+        self.bouton_console.setCheckable(True)
+        self.bouton_console.setChecked(self.reglages.console)
+        self.bouton_console.clicked.connect(self._basculer_console)
+        h.addWidget(self.bouton_console)
         self.bouton_theme = Bouton("", "lune", description="Changer de thème")
         self.bouton_theme.clicked.connect(self._basculer_theme)
         h.addWidget(self.bouton_theme)
@@ -333,6 +350,11 @@ class Fenetre(QMainWindow):
     def resizeEvent(self, evenement):
         super().resizeEvent(evenement)
         QTimer.singleShot(0, self._ajuster_barre)
+        QTimer.singleShot(0, self._placer_annonce)
+
+    def _placer_annonce(self, *_):
+        console = self.console.panneau
+        self.annonce.reserve = console.height() + 8 if console.isVisible() else 0
         self.annonce.placer()
 
     def _filet(self):
@@ -367,6 +389,7 @@ class Fenetre(QMainWindow):
         lier(Qt.Key.Key_Backspace, self._precedente)
         lier("V", self._basculer_vue)
         lier("P", lambda: self.bouton_pause.click())
+        lier("C", self._basculer_console)
         lier("F1", self._aide)
         lier("F5", self._recharger, True)
         for t in "DAHUTIREMSB":
@@ -382,6 +405,7 @@ class Fenetre(QMainWindow):
         self.vue.viewport().update()
         self._afficher_diff()
         self._afficher_fiche()
+        self.console.redessiner()
 
     def _basculer_theme(self):
         self.reglages.theme = "clair" if self.c["sombre"] else "sombre"
@@ -445,6 +469,15 @@ class Fenetre(QMainWindow):
         self._choisir_vue(not self.reglages.cote_a_cote)
         self.segments_vue.choisir(self.reglages.cote_a_cote)
 
+    def _basculer_console(self):
+        self.reglages.console = not self.reglages.console
+        self.reglages.enregistrer()
+        self.bouton_console.setChecked(self.reglages.console)
+        self.console.panneau.setVisible(self.reglages.console)
+        if self.reglages.console:
+            self.console.redessiner()
+        QTimer.singleShot(0, self._placer_annonce)  # après la nouvelle mise en page
+
     def _basculer_pause(self):
         self.pause = self.bouton_pause.isChecked()
         self.bouton_pause.changer(icone="lecture" if self.pause else "pause")
@@ -454,6 +487,8 @@ class Fenetre(QMainWindow):
             self._lire_flux()
 
     def _annoncer(self, texte, couleur):
+        if texte != self.etat.text():
+            journal.noter("Flux", texte, "texte" if couleur == "discret" else couleur)
         self.etat.setText(texte)
         self.etat.setToolTip(texte)
         self.point.regler(couleur)
@@ -497,6 +532,8 @@ class Fenetre(QMainWindow):
         if not self.direct_actif:
             self._changer_direct(True)
         self._recues += 1
+        journal.noter(SOURCES[self.reglages.source][0],
+                      f"« {m.page} » par {m.auteur}, {ecart(m.ecart)}")
         if self.file.ajouter([m]):
             self.a_completer[m.revid] = time.monotonic()
             self._actualiser_liste()
@@ -556,7 +593,10 @@ class Fenetre(QMainWindow):
             self.file.passer(entrees)
         if entrees:
             self.depuis = max([m.date for m in entrees] + ([self.depuis] if self.depuis else []))
-        self.a_noter += [m.revid for m in self.file.ajouter(entrees)]
+        nouvelles = self.file.ajouter(entrees)
+        for m in nouvelles:
+            journal.noter("Flux", f"« {m.page} » par {m.auteur}, {ecart(m.ecart)}")
+        self.a_noter += [m.revid for m in nouvelles]
         self._annoncer_flux()
         self._actualiser_liste()
         self._travail_de_fond()
@@ -645,6 +685,8 @@ class Fenetre(QMainWindow):
     def _recevoir_score(self, revid, probabilite):
         self._scores_encours -= 1
         self.file.noter_score(revid, probabilite)
+        if m := self.file.modifications.get(revid):
+            journal.noter("Score", f"« {m.page} » : {self.file.risque(m).score} sur 100")
         self._actualiser_liste()
         if self.courante and self.courante.revid == revid:
             self._afficher_fiche()
@@ -756,8 +798,12 @@ class Fenetre(QMainWindow):
         self._actions_encours += 1
         self.executeur.lancer(fonction, suite, echec, priorite=5)
 
+    def _noter_bilan(self, bilan):
+        journal.noter("Action", bilan.texte, "moyen" if bilan.incident else "direct")
+
     def _action_faite(self, m, bilan):
         self._actions_encours -= 1
+        self._noter_bilan(bilan)
         if bilan.a_bloquer:
             bouton = "Bloquer" if self._peut("block") else "Signaler"
             self.annonce.montrer(
@@ -772,6 +818,7 @@ class Fenetre(QMainWindow):
     def _action_en_echec(self, m, erreur):
         """Rien n'est sûr d'être publié : la modification revient dans la liste."""
         self._actions_encours -= 1
+        journal.noter("Action", f"« {m.page} » : {erreur}", "eleve")
         self.dossiers.pop(m.revid, None)
         self.parcours = [x for x in self.parcours if x is not m]
         self.file.remettre(m)
@@ -872,11 +919,13 @@ class Fenetre(QMainWindow):
 
     def _blocage_fait(self, m, bilan):
         self._actions_encours -= 1
+        self._noter_bilan(bilan)
         self.file.auteurs.pop(m.auteur, None)  # relu, pour afficher son nouvel état
         self.annonce.montrer(bilan.texte, durable=bilan.incident)
 
     def _blocage_en_echec(self, m, erreur):
         self._actions_encours -= 1
+        journal.noter("Action", f"{m.auteur} : {erreur}", "eleve")
         self.annonce.montrer(f"{m.auteur} : {erreur}.", "Journal", lambda: self._ouvrir(
             title="Spécial:Journal/block", page=f"Utilisateur:{m.auteur}"), durable=True)
 

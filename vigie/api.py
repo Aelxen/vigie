@@ -15,7 +15,7 @@ import urllib.request
 from collections import deque
 from dataclasses import dataclass
 
-from . import VERSION
+from . import VERSION, journal
 
 API = "https://fr.wikipedia.org/w/api.php"
 LIFTWING = (
@@ -185,6 +185,7 @@ class Client:
         self.identifie = self.connecte = True
         self._agent = user_agent(compte)
         self.limiteur = Limiteur(BUDGET_CONNECTE)
+        journal.noter("Compte", f"session ouverte pour {compte}", "direct")
 
     def _authentifier(self, identifiant, mot_de_passe):
         self._ouvrir_session()
@@ -270,11 +271,12 @@ class Client:
             requete = urllib.request.Request(API, data=corps.encode())
         else:
             requete = urllib.request.Request(API + "?" + corps)
-        reponse = self._envoyer(requete, fond, self.limiteur)
-        if "errors" in reponse:
-            erreur = reponse["errors"][0]
-            code = erreur.get("code", "")
-            raise ErreurApi((erreur.get("text") or code or "Erreur inconnue").rstrip("."), code)
+        with journal.requete("Wikipédia", journal.decrire(parametres)):
+            reponse = self._envoyer(requete, fond, self.limiteur)
+            if "errors" in reponse:
+                erreur = reponse["errors"][0]
+                code = erreur.get("code", "")
+                raise ErreurApi((erreur.get("text") or code or "Erreur inconnue").rstrip("."), code)
         return reponse
 
     def score_revocation(self, revid):
@@ -283,7 +285,8 @@ class Client:
         requete = urllib.request.Request(
             LIFTWING, data=corps, headers={"Content-Type": "application/json"}
         )
-        reponse = self._envoyer(requete, True, self._limiteur_scores)
+        with journal.requete("Lift Wing", f"score de la version {revid}"):
+            reponse = self._envoyer(requete, True, self._limiteur_scores)
         try:
             return float(reponse["output"]["probabilities"]["true"])
         except (KeyError, TypeError, ValueError) as e:
