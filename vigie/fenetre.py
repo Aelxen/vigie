@@ -17,8 +17,8 @@ from PySide6.QtWidgets import (
 
 from . import VERSION, coffre, genres, journal, maj, messages, source
 from .actions import (
-    MOTIFS, Demande, Envoi, Motif, envoyer, executer, message_accueil, message_motif,
-    message_prevu, message_vandalisme,
+    MOTIFS, Demande, Envoi, Motif, envoyer, executer, marquer_relues, message_accueil,
+    message_motif, message_prevu, message_vandalisme,
 )
 from .api import LimiteAtteinte
 from .attente import FileAttente
@@ -50,6 +50,14 @@ from .volet import VERSIONS_MONTREES, Volet
 WIKI = "https://fr.wikipedia.org"
 FICHES = [("score", "Score"), ("retour", "Agir"), ("compte", "Compte"),
           ("contributions", "Contributions"), ("versions", "Versions")]
+LIBELLES = {  # sous les icônes de la barre
+    "precedente": "Précédente", "suivante": "Suivante", "relue": "Relue", "onglet": "Onglet",
+    "revoquer": "Révoquer", "avertir": "Avertir", "motiver": "Motif",
+    "discussion": "Discussion", "contributions": "Contributions", "ignorer": "Ignorer",
+    "bloquer": "Bloquer", "brouillon": "Brouillon", "supprimer": "Supprimer",
+    "diff": "Diff", "article": "Article", "historique": "Historique", "recharger": "Actualiser",
+}
+PLACE_ETAT = 90  # largeur gardée pour « En direct »
 DELAI_LECTURE = 0.6  # une touche tapée trop tôt visait la modification précédente
 ONGLETS_MAX = 12
 FRAICHEUR = 60  # durée de validité d'un dossier préchargé, en secondes
@@ -61,6 +69,7 @@ FILTRES = [
 ]
 RACCOURCIS = [
     ("Espace", "Marquer comme vue et passer à la suivante"),
+    ("K", "Marquer comme relue, sur frwiki si ton compte le permet"),
     ("Retour arrière", "Revenir à la précédente"),
     ("↑ ↓", "Parcourir la liste sans marquer"),
     ("Ctrl+T", "Ouvrir la suivante de la liste dans un nouvel onglet"),
@@ -157,6 +166,7 @@ class Fenetre(QMainWindow):
         self._scores_encours = 0
         self._prechargements = set()
         self._diff_visible_depuis = 0.0
+        self._relecture_expliquee = False
         self._actions_encours = 0
 
         self.setWindowTitle("Vigie" + (" : démonstration" if demo else ""))
@@ -227,6 +237,7 @@ class Fenetre(QMainWindow):
         liste, entete_liste = self._panneau_liste()
         self.panneau_diff = self._panneau_diff()
         self.panneau_diff.installEventFilter(self)
+        self.barre_outils.installEventFilter(self)
         self.volet = Volet({t: self._action(t) for t in (*"UTREMSBLN", "Maj+B", "connexion")})
         self.volet.contribution.connect(self._ouvrir_dans_onglet)
         self.console = Console()
@@ -279,6 +290,8 @@ class Fenetre(QMainWindow):
             panneau.raise_()  # devant ceux avec lesquels il est empilé
 
     def eventFilter(self, objet, evenement):
+        if objet is self.barre_outils and evenement.type() == QEvent.Type.Resize:
+            self._ajuster_libelles()
         if objet is self.panneau_diff and evenement.type() == QEvent.Type.Resize:
             QTimer.singleShot(0, self._ajuster_barre)
             QTimer.singleShot(0, self.annonce.placer)
@@ -324,6 +337,7 @@ class Fenetre(QMainWindow):
             ("quitter", "Quitter Vigie", self.close, "", None),
             ("precedente", "Précédente", self._precedente, "⌫", "precedente"),
             ("suivante", "Suivante", self._suivante, "Espace", "suivante"),
+            ("relue", "Marquer comme relue", self._action("K"), "K", "relue"),
             ("nouvel_onglet", "Nouvel onglet", self._ouvrir_onglet, "Ctrl+T", "plus"),
             ("onglet", "Garder dans un onglet", lambda: self._garder_onglet(self.courante), "O",
              "onglet"),
@@ -345,13 +359,14 @@ class Fenetre(QMainWindow):
             ("code", "Code source sur GitHub",
              lambda: QDesktopServices.openUrl(QUrl(maj.DEPOT)), "", None),
         ):
-            c.ajouter(cle, texte, action, touche, icone)
+            c.ajouter(cle, texte, action, touche, icone, libelle=LIBELLES.get(cle, ""))
         for cle, texte, action, touche in (
             ("pause", "Flux en pause", lambda: self.bouton_pause.click(), "P"),
             ("cote_a_cote", "Diff côte à côte", self._basculer_vue, "V"),
             ("apercu", "Aperçu avant chaque message", self._basculer_apercu, ""),
             ("console", "Console", self._basculer_console, "C"),
             ("sombre", "Thème sombre", self._basculer_theme, ""),
+            ("libelles", "Noms sous les icônes", self._basculer_libelles, ""),
         ):
             c.ajouter(cle, texte, action, touche, a_cocher=True)
 
@@ -391,22 +406,22 @@ class Fenetre(QMainWindow):
         filtres = a_remplir("Filtres", lambda m: self._remplir(m, self._choix_filtres()))
         sources = a_remplir("Source du flux", lambda m: self._remplir(m, self._choix_sources()))
         menu("&Vigie", "compte", "deconnecter", None, "actes", "configurer", "version", None, "quitter")
-        menu("&File", "suivante", "precedente", None, "nouvel_onglet", "onglet", "fermer_onglet", None, "pause", filtres,
+        menu("&File", "suivante", "relue", "precedente", None, "nouvel_onglet", "onglet", "fermer_onglet", None, "pause", filtres,
              "suivis",
              *(() if self.demo else (sources,)))
         menu("&Modification", "revoquer", "avertir", motifs, None, "apercu", None, "diff", "recharger")
         menu("&Page", "article", "historique", None, "suivre_page", "brouillon", "supprimer")
         menu("&Contributeur", "contributions", "discussion", None, "message", "accueillir", None,
              "suivre_compte", "ignorer", "bloquer")
-        menu("&Affichage", "cote_a_cote", "console", "sombre", None,
+        menu("&Affichage", "cote_a_cote", "console", "libelles", "sombre", None,
              a_remplir("Panneaux", self._remplir_panneaux))
         menu("A&ide", "aide", "code")
         return barre
 
     def _barre_outils(self):
         barre, h = cadre("panneau", (8, 4, 8, 4), 2, horizontal=True)
-        self.icones = {}
-        for groupe in (("precedente", "suivante", "onglet"), ("revoquer", "avertir", "motiver"),
+        self.icones, self.groupes_icones = {}, []
+        for groupe in (("precedente", "suivante", "relue", "onglet"), ("revoquer", "avertir", "motiver"),
                        ("discussion", "contributions", "ignorer", "bloquer"), ("brouillon", "supprimer"),
                        ("diff", "article", "historique", "recharger")):
             if self.icones:
@@ -418,6 +433,7 @@ class Fenetre(QMainWindow):
             for cle in groupe:
                 self.icones[cle] = self.commandes.bouton(cle)
                 h.addWidget(self.icones[cle])
+            self.groupes_icones.append([self.icones[cle] for cle in groupe])
         h.addSpacing(14)
         self.etat = etiquette("Connexion…", "discret")
         self.etat.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
@@ -440,14 +456,37 @@ class Fenetre(QMainWindow):
         self.bouton_console.setCheckable(True)
         self.bouton_console.clicked.connect(self._basculer_console)
         h.addWidget(self.bouton_console)
+        self.bouton_pause.nommer("Pause")
+        self.bouton_console.nommer("Console")
+        self.barre_outils = barre
         return barre
+
+    def _basculer_libelles(self):
+        self.reglages.libelles = not self.reglages.libelles
+        self.reglages.enregistrer()
+        self._ajuster_libelles()
+
+    def _ajuster_libelles(self):
+        """Écrit les noms sous les icônes ; faute de place, les groupes de droite s'en passent."""
+        reglages = [b for b in (self.bouton_source, self.bouton_pause, self.bouton_console)
+                    if not b.isHidden()]
+        groupes = [reglages, *self.groupes_icones]
+        boutons = [b for g in groupes for b in g]
+        separations = 13 * (len(self.groupes_icones) - 1) + 2 * len(self.barre_outils.children())
+        reste = self.barre_outils.width() - 36 * len(boutons) - separations - PLACE_ETAT
+        ouvert = self.reglages.libelles
+        for groupe in groupes:
+            reste -= sum(b.largeur_empilee() - 36 for b in groupe)
+            ouvert = ouvert and reste >= 0
+            for b in groupe:
+                b.empiler(ouvert)
 
     def _cocher_menus(self):
         """Accorde coches et noms du menu qui s'ouvre avec l'état de Vigie."""
         c = self.commandes
         for cle, actif in (("pause", self.pause), ("apercu", self.reglages.apercu), ("console", not self.atelier.panneaux["console"].isHidden()),
                            ("cote_a_cote", self.reglages.cote_a_cote),
-                           ("sombre", self.c["sombre"])):
+                           ("sombre", self.c["sombre"]), ("libelles", self.reglages.libelles)):
             c[cle].setChecked(actif)
             c[cle].setIcon(self._coche() if actif else QIcon())
         c.nommer("compte", "Changer de compte…" if self.client.connecte else "Se connecter…")
@@ -463,14 +502,17 @@ class Fenetre(QMainWindow):
         compte = m and m.auteur != AUTEUR_MASQUE
         c = self.commandes
         verbe = "Annuler" if retour is Action.ANNULER else "Révoquer"
-        c.nommer("revoquer", verbe)
+        c.nommer("revoquer", verbe, verbe)
+        c.nommer("relue", "Marquer comme relue" if self._peut("patrol") else "Marquer comme lue",
+                 "Relue" if self._peut("patrol") else "Lue")
         c.nommer("avertir", f"{verbe} et avertir")
         c.nommer("supprimer", "Supprimer la page" if not agir or self._peut("delete")
                  else "Demander la suppression")
-        c.nommer("bloquer", "Bloquer" if not agir or self._peut("block") else "Signaler")
+        bloquer = "Bloquer" if not agir or self._peut("block") else "Signaler"
+        c.nommer("bloquer", bloquer, bloquer)
         c.permettre(
             precedente=self.parcours, suivante=m or self.modele.lignes,
-            onglet=m and not self.onglet, fermer_onglet=self.onglet,
+            relue=m, onglet=m and not self.onglet, fermer_onglet=self.onglet,
             revoquer=possible, avertir=possible, motiver=possible,
             supprimer=agir and serie and serie.base == 0,
             brouillon=agir and dossier and not m.supprimee and self._peut("move")
@@ -487,6 +529,7 @@ class Fenetre(QMainWindow):
                  else "Suivre cette page")
         self.menu_motifs.menuAction().setEnabled(possible)
         c.nommer("suivante", "Fermer et passer à la suite" if self.onglet else "Suivante")
+        self.bouton_relue.changer(c["relue"].property("libelle"))
         self.bouton_suivante.changer("Fermer" if self.onglet else "Suivante",
                                      "fermer" if self.onglet else "suivante")
 
@@ -580,7 +623,7 @@ class Fenetre(QMainWindow):
         self.boutons_repliables = []
 
         icones = {"precedente": "precedente", "suivante": "suivante", "ignorer": "ignorer",
-                  "comparer": "diff", "article": "article", "historique": "historique"}
+                  "comparer": "diff", "relue": "relue", "article": "article", "historique": "historique"}
 
         def ajouter(texte, icone, touche, genre="nu", action=None):
             b = Bouton(texte, icone, touche, genre, teinte=TEINTES[icones[icone]])
@@ -598,15 +641,27 @@ class Fenetre(QMainWindow):
         ajouter("Historique", "historique", "H").setToolTip("Ouvrir l'historique dans le navigateur")
         h.addStretch(1)
         ajouter("Ignorer", "ignorer", "I").setToolTip("Ignorer ce compte jusqu'à la fermeture")
+        self.bouton_relue = ajouter("Relue", "relue", "K")
+        self.bouton_relue.setToolTip("Marquer comme relue et passer à la suite")
         h.addSpacing(6)
         self.bouton_suivante = ajouter("Suivante", "suivante", "Espace", "plein", self._suivante)
         v.addWidget(self.barre_actions)
         return panneau
 
     def _ajuster_barre(self, *_):
-        compact = self.barre_actions.parentWidget().width() < 640
-        for b in self.boutons_repliables:
-            b.compacter(compact)
+        """Faute de place, les boutons déjà présents dans la barre du haut se replient d'abord."""
+        disponible = self.barre_actions.parentWidget().width() - 36
+        boutons = [self.bouton_suivante, *self.boutons_repliables]
+        for b in boutons:
+            b.compacter(False)
+        reste = disponible - sum(b.sizeHint().width() + 3 for b in boutons)
+        precedente, *centre, ignorer, relue = self.boutons_repliables
+        for b in (*centre, ignorer, precedente, relue, self.bouton_suivante):
+            if reste >= 0:
+                break
+            large = b.sizeHint().width()
+            b.compacter(True)
+            reste += large - b.sizeHint().width()
         self._equilibrer_colonnes()
 
     def _filet(self):
@@ -629,6 +684,7 @@ class Fenetre(QMainWindow):
             "L": self._choisir_message,
             "N": self._accueillir,
             "S": self._supprimer,
+            "K": self._marquer_relue,
             "Maj+B": self._renvoyer_au_brouillon,
             "B": lambda: self._bloquer(m()),
             "connexion": self._demander_compte,
@@ -658,7 +714,7 @@ class Fenetre(QMainWindow):
         lier("Shift+U", lambda: self._suivre("comptes"), True)
         lier("Shift+A", lambda: self._suivre("pages"), True)
         lier("Shift+B", self._action("Maj+B"), True)
-        for t in "DAHUTIREMLNSB":
+        for t in "DAHUTIREMLNSBK":
             lier(t, self._action(t), True)
 
     # --- thème et réglages ----------------------------------------------------
@@ -758,6 +814,8 @@ class Fenetre(QMainWindow):
     def _basculer_pause(self):
         self.pause = self.bouton_pause.isChecked()
         self.bouton_pause.changer(icone="lecture" if self.pause else "pause")
+        self.bouton_pause.nommer("Reprendre" if self.pause else "Pause")
+        self._ajuster_libelles()
         self.a_completer.clear()
         self._annoncer("Flux en pause" if self.pause else "Reprise du flux…", "discret")
         if not self.pause:
@@ -1077,7 +1135,7 @@ class Fenetre(QMainWindow):
         if soi_meme:
             question = "C'est ta propre modification. L'annuler ?"
         elif auteur and auteur.de_confiance:
-            question = f"{m.auteur} est un compte de confiance. Continuer ?"
+            question = f"«\u00a0{m.auteur}\u00a0» est un compte de confiance. Continuer ?"
         else:
             question = ""
         if question and not confirmer(self, question):
@@ -1094,6 +1152,36 @@ class Fenetre(QMainWindow):
         self._publier(lambda: executer(self.client, demande, droits, essai),
                       lambda bilan: self._action_faite(m, bilan),
                       lambda erreur: self._action_en_echec(m, erreur))
+
+    def _marquer_relue(self):
+        """Relue sur frwiki avec le droit `patrol`, sinon seulement dans Vigie."""
+        m, dossier = self.courante, self.dossier_affiche
+        if not m:
+            return
+        if not self.client.connecte or not self._peut("patrol") or m.supprimee:
+            m.relue = True
+            self._suivante()
+            texte = "Marquée comme lue dans Vigie."
+            if self.client.connecte and not m.supprimee and not self._relecture_expliquee:
+                self._relecture_expliquee = True  # une fois suffit
+                texte += (" Pour l'indiquer aussi sur frwiki, il faut le droit de relire : les "
+                          "autopatrouillés et les administrateurs l'ont, un mot de passe de robot "
+                          "doit l'accorder.")
+            self.annonce.montrer(texte)
+            return
+        if not dossier or time.monotonic() - self._diff_visible_depuis < DELAI_LECTURE:
+            return
+        revids = m.versions_lues(dossier.versions, dossier.serie) if dossier.serie else [m.revid]
+        essai = self.demo or self.reglages.essai
+        m.relue = True
+        self._suivante()
+        self._publier(lambda: marquer_relues(self.client, m.page, revids, essai),
+                      lambda bilan: self._action_faite(m, bilan),
+                      lambda erreur: self._relecture_en_echec(m, erreur))
+
+    def _relecture_en_echec(self, m, erreur):
+        m.relue = False
+        self._action_en_echec(m, erreur)
 
     def _publier(self, fonction, suite, echec):
         self._actions_encours += 1
@@ -1268,11 +1356,11 @@ class Fenetre(QMainWindow):
 
     def _envoyer(self, m, message, recus=None, accueil=False):
         if m.auteur in self._envois:
-            self.annonce.montrer(f"Un message à {m.auteur} est déjà en train de partir.")
+            self.annonce.montrer(f"Un message à «\u00a0{m.auteur}\u00a0» est déjà en train de partir.")
             return
         auteur = self.file.auteurs.get(m.auteur)
         if auteur and auteur.de_confiance and not confirmer(
-                self, f"{m.auteur} est un compte de confiance. Continuer ?"):
+                self, f"«\u00a0{m.auteur}\u00a0» est un compte de confiance. Continuer ?"):
             return
         if not self._message_accepte(m, message):
             return
@@ -1301,8 +1389,8 @@ class Fenetre(QMainWindow):
             self._actions_encours -= 1
             self._envois.discard(m.auteur)
             journal.noter("Action", f"{m.auteur} : {erreur}", "eleve")
-            self._noter_acte(f"{m.auteur} : {erreur}.", True, title=discussion)
-            self.annonce.montrer(f"{m.auteur} : {erreur}.", "Discussion",
+            self._noter_acte(f"«\u00a0{m.auteur}\u00a0» : {erreur}.", True, title=discussion)
+            self.annonce.montrer(f"«\u00a0{m.auteur}\u00a0» : {erreur}.", "Discussion",
                                  lambda: self._ouvrir(title=discussion), durable=True)
 
         self._publier(lambda: envoyer(self.client, envoi, essai), fait, rate)
@@ -1339,7 +1427,7 @@ class Fenetre(QMainWindow):
     def _signaler_suivis(self, nouvelles):
         for m in nouvelles:
             if self.file.suivis.suit(m):
-                texte = f"«\u00a0{m.page}\u00a0» vient d'être modifiée par {m.auteur}"
+                texte = f"«\u00a0{m.page}\u00a0» vient d'être modifiée par «\u00a0{m.auteur}\u00a0»"
                 journal.noter("Suivi", texte, "direct")
                 if not self.annonce.isVisible():  # un compte rendu d'action passe avant
                     self.annonce.montrer(f"{texte}.", "Ouvrir",
@@ -1443,7 +1531,7 @@ class Fenetre(QMainWindow):
             return
         auteur = self.file.auteurs.get(m.auteur)
         if auteur and auteur.de_confiance and not confirmer(
-                self, f"{m.auteur} est un compte de confiance. Continuer ?"):
+                self, f"«\u00a0{m.auteur}\u00a0» est un compte de confiance. Continuer ?"):
             return
         essai = self.demo or self.reglages.essai
         directe = self._peut("block")
@@ -1470,9 +1558,9 @@ class Fenetre(QMainWindow):
     def _blocage_en_echec(self, m, erreur):
         self._actions_encours -= 1
         journal.noter("Action", f"{m.auteur} : {erreur}", "eleve")
-        self._noter_acte(f"{m.auteur} : {erreur}.", True, title="Spécial:Journal/block",
+        self._noter_acte(f"«\u00a0{m.auteur}\u00a0» : {erreur}.", True, title="Spécial:Journal/block",
                          page=f"Utilisateur:{m.auteur}")
-        self.annonce.montrer(f"{m.auteur} : {erreur}.", "Journal", lambda: self._ouvrir(
+        self.annonce.montrer(f"«\u00a0{m.auteur}\u00a0» : {erreur}.", "Journal", lambda: self._ouvrir(
             title="Spécial:Journal/block", page=f"Utilisateur:{m.auteur}"), durable=True)
 
     # --- liste ----------------------------------------------------------------
@@ -1715,6 +1803,8 @@ class Fenetre(QMainWindow):
         vider(self.puces)
         for genre in (genres.contribution(m), genres.espace(m)):
             self.puces.addWidget(Puce(genre.libelle, genre.ton, genre.icone))
+        if m.relue:
+            self.puces.addWidget(Puce("Relue", "faible", "coche"))
         self.puces.addWidget(Puce(f"il y a {il_y_a(m.date)}"))
         self.puces.addWidget(Puce(f"{ecart(m.ecart)} octets"))
         if m.mineure:

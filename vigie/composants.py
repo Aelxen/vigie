@@ -46,6 +46,7 @@ class Bouton(QAbstractButton):
         self.teinte = teinte  # couleur du thème pour l'icône, sinon celle du texte
         self.repliable = False  # texte et touche, ou icône seule si la place manque
         self.compact = False
+        self.libelle, self.empile = "", False  # nom court, sous l'icône si `empile`
         self.setText(texte)
         self.setAccessibleName(description or texte)
         if description:
@@ -63,6 +64,26 @@ class Bouton(QAbstractButton):
             self.icone = icone
         self.updateGeometry()
         self.update()
+
+    def nommer(self, libelle):
+        if libelle != self.libelle:
+            self.libelle = libelle
+            self.updateGeometry()
+            self.update()
+
+    def empiler(self, empile):
+        if empile != self.empile:
+            self.empile = empile
+            self.updateGeometry()
+            self.update()
+
+    def _police_libelle(self):
+        self.ensurePolished()
+        return _police(self.font(), -2, QFont.Weight.Medium)
+
+    def largeur_empilee(self):
+        f = QFontMetricsF(self._police_libelle())
+        return max(40, int(f.horizontalAdvance(self.libelle or self.text())) + 11)
 
     def compacter(self, compact):
         if compact != self.compact:
@@ -84,6 +105,8 @@ class Bouton(QAbstractButton):
         return (18 if self.icone and not self.repliable else 0), lt, lk
 
     def sizeHint(self):
+        if self.empile:
+            return QSize(self.largeur_empilee(), 50)
         parts = [x for x in self._largeurs() if x]
         if len(parts) == 1 and self.icone:
             return QSize(36, 36)
@@ -98,7 +121,7 @@ class Bouton(QAbstractButton):
         survol = actif and self.underMouse()
         r = QRectF(self.rect()).adjusted(1, 1, -1, -1)
         fond, encre = None, c["texte"] if actif else c["discret"]
-        if not actif and not self.text():  # une icône seule doit paraître éteinte
+        if not actif and (self.empile or not self.text()):  # une icône seule doit paraître éteinte
             p.setOpacity(0.45)
         if self.genre == "plein":
             fond, encre = c["primaire"], c["sur_primaire"]
@@ -119,6 +142,14 @@ class Bouton(QAbstractButton):
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawRoundedRect(r, 9, 9)
 
+        if self.empile:
+            couleur = c[self.teinte] if self.teinte and actif else encre
+            dessiner(p, self.icone, QRectF((self.width() - 20) / 2, 7, 20, 20), couleur, 2)
+            p.setFont(self._police_libelle())
+            p.setPen(QColor(encre))
+            p.drawText(QRectF(0, 29, self.width(), 16), Qt.AlignmentFlag.AlignCenter,
+                       self.libelle or self.text())
+            return
         li, lt, lk = self._largeurs()
         parts = [x for x in (li, lt, lk) if x]
         x = (self.width() - sum(parts) - 8 * (len(parts) - 1)) / 2

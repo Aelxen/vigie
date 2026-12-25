@@ -27,6 +27,7 @@ class Reglages:
     console: bool = True  # activité en arrière-plan, en bas de la fenêtre
     disposition: str = ""  # place des panneaux, telle que Qt l'écrit
     fenetre: str = ""  # taille et position de la fenêtre
+    libelles: bool = True  # noms sous les icônes de la barre
     apercu: bool = False  # montrer chaque message avant de l'envoyer
     essai: bool = True  # les actions sont décrites sans être publiées
 

@@ -59,6 +59,7 @@ Les droits à cocher pour un mot de passe de robot sont [dans le guide](docs/gui
 | Touche | Effet |
 | --- | --- |
 | Espace | Passer à la suivante |
+| K | Marquer comme relue |
 | R | Révoquer ou annuler |
 | E | Révoquer et avertir |
 | M | Révoquer avec un motif |

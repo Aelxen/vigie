@@ -127,6 +127,27 @@ def message_accueil(m, personnel=None):
     return Message(modele, f"{{{{{modele}|{{{{subst:REVISIONUSER}}}}|sign=~~~~}}}}", RESUME_ACCUEIL)
 
 
+def marquer_relues(client, page, revids, essai):
+    """Marque des versions comme relues sur frwiki, pour tous les patrouilleurs."""
+    n = len(revids)
+    quoi = (f"{n} modifications de «\u00a0{page}\u00a0» marquées comme relues" if n > 1
+            else f"«\u00a0{page}\u00a0» marquée comme relue")
+    if essai:
+        return Bilan(f"Essai, rien n'est publié. {quoi}.")
+    faites = 0
+    for revid in revids:
+        try:
+            client.ecrire("patrol", revid=revid)
+        except ErreurApi as e:
+            if not faites:
+                raise
+            return Bilan(f"{faites} modification{'s' if faites > 1 else ''} sur {n} de "
+                         f"«\u00a0{page}\u00a0» marquée{'s' if faites > 1 else ''} comme "
+                         f"relue{'s' if faites > 1 else ''} : {e}.", incident=True)
+        faites += 1
+    return Bilan(quoi + ".")
+
+
 @dataclass(frozen=True)
 class Envoi:
     """Message déposé seul, sans retour sur la page."""
@@ -146,10 +167,10 @@ def envoyer(client, envoi, essai):
         raise ErreurApi("Ce compte vient de recevoir un autre message, rien n'a été envoyé")
     nom = f"Message «\u00a0{envoi.message.titre}\u00a0»"
     if essai:
-        return Bilan(f"Essai, rien n'est publié. {nom} à {envoi.compte}.")
+        return Bilan(f"Essai, rien n'est publié. {nom} à «\u00a0{envoi.compte}\u00a0».")
     reponse = client.ecrire("edit", title=discussion, summary=envoi.message.resume,
                             appendtext=("\n\n" if contenu else "") + envoi.message.wikicode)
-    return Bilan(f"{nom} envoyé à {envoi.compte}.", reponse["edit"].get("newrevid"))
+    return Bilan(f"{nom} envoyé à «\u00a0{envoi.compte}\u00a0».", reponse["edit"].get("newrevid"))
 
 
 def executer(client, demande, droits, essai):
@@ -173,7 +194,7 @@ def executer(client, demande, droits, essai):
     if essai:
         texte = f"Essai, rien n'est publié. {nom_action} sur «\u00a0{m.page}\u00a0»"
         if message:
-            texte += f", puis message «\u00a0{message.titre}\u00a0» à {m.auteur}"
+            texte += f", puis message «\u00a0{message.titre}\u00a0» à «\u00a0{m.auteur}\u00a0»"
         return Bilan(texte + ".", a_bloquer=a_bloquer)
 
     if decision.action is Action.REVOQUER:
@@ -193,7 +214,7 @@ def executer(client, demande, droits, essai):
     try:
         # Quelqu'un d'autre a pu écrire à ce compte pendant l'examen du diff.
         if source.avertissements(client, m.auteur) != demande.avertissements:
-            return Bilan(f"{fait}. Message non envoyé : {m.auteur} vient d'en recevoir un autre.",
+            return Bilan(f"{fait}. Message non envoyé : «\u00a0{m.auteur}\u00a0» vient d'en recevoir un autre.",
                          revid, incident=True)
         client.ecrire("edit", title=f"Discussion utilisateur:{m.auteur}",
                       appendtext="\n\n" + message.wikicode, summary=message.resume)

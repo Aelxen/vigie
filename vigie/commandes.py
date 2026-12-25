@@ -11,7 +11,7 @@ TEINTES = {
     "precedente": "info", "suivante": "info",
     "configurer": "violet", "actes": "info", "suivis": "info", "message": "violet",
     "accueillir": "direct", "suivre_compte": "info", "suivre_page": "info",
-    "onglet": "info", "nouvel_onglet": "info",
+    "relue": "direct", "onglet": "info", "nouvel_onglet": "info",
     "revoquer": "orange", "avertir": "eleve", "motiver": "violet",
     "discussion": "turquoise", "contributions": "turquoise", "ignorer": "moyen",
     "bloquer": "eleve", "supprimer": "eleve", "brouillon": "orange",
@@ -39,11 +39,13 @@ class Commandes(QObject):
         super().__init__(parent)
         self._actes = {}
 
-    def ajouter(self, cle, texte, action, touche="", icone=None, a_cocher=False):
+    def ajouter(self, cle, texte, action, touche="", icone=None, a_cocher=False,
+                libelle=""):
         a = QAction(self)
         a.setCheckable(a_cocher)
         a.setProperty("touche", touche)
         a.setProperty("icone", icone)
+        a.setProperty("libelle", libelle)
         a.triggered.connect(lambda *_: action())
         self._actes[cle] = a
         self.nommer(cle, texte)
@@ -51,8 +53,11 @@ class Commandes(QObject):
     def __getitem__(self, cle):
         return self._actes[cle]
 
-    def nommer(self, cle, texte):
+    def nommer(self, cle, texte, libelle=None):
+        """`libelle` : nom court, écrit sous l'icône de la barre."""
         a = self._actes[cle]
+        if libelle:
+            a.setProperty("libelle", libelle)
         touche = a.property("touche")
         # La tabulation place la touche dans la colonne de droite du menu.
         a.setText(f"{texte}\t{touche}" if touche else texte)
@@ -78,6 +83,7 @@ class Commandes(QObject):
             b.setEnabled(a.isEnabled())
             b.setToolTip(a.toolTip())
             b.setAccessibleName(a.toolTip())
+            b.nommer(a.property("libelle"))
 
         a.changed.connect(suivre)
         b.clicked.connect(lambda *_: a.trigger())

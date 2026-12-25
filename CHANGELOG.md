@@ -2,6 +2,13 @@
 
 Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2.0.0 pour un changement qui modifie les habitudes ou les réglages.
 
+## 1.3.0
+
+- **Marquer comme relue** (K), en haut et en bas de la fenêtre. Avec le droit de relire, la modification est aussi marquée sur frwiki pour les autres patrouilleurs. Sinon, elle est lue dans Vigie seulement.
+- **Noms sous les icônes** de la barre du haut. Affichage > « Noms sous les icônes » permet de les masquer.
+- Dans la barre du bas, les boutons se replient un par un quand la place manque, au lieu de tous perdre leur nom.
+- Les noms de compte sont entre guillemets dans les questions et les bilans, pour ne pas être pris pour une commande.
+
 ## 1.2.0
 
 - **Renvoyer au brouillon** (Maj+B) : un article devient une sous-page de son créateur, sauf si c'est un compte temporaire. Sans le droit d'effacer la redirection, Vigie peut demander sa suppression.

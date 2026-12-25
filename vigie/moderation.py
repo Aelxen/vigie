@@ -169,7 +169,7 @@ def supprimer(client, demande, droits, essai):
         nom = "Suppression" if peut else "Demande de suppression"
         texte = f"Essai, rien n'est publié. {nom} de «\u00a0{m.page}\u00a0»"
         if message:
-            texte += f", puis message «\u00a0{message.titre}\u00a0» à {m.auteur}"
+            texte += f", puis message «\u00a0{message.titre}\u00a0» à «\u00a0{m.auteur}\u00a0»"
         return Bilan(texte + ".")
 
     if peut:
@@ -215,13 +215,13 @@ def _prevenir(client, nom, message, fait, vus):
         return Bilan(fait + ".")
     try:
         if source.avertissements(client, nom) != vus:
-            return Bilan(f"{fait}. Message non envoyé : {nom} vient d'en recevoir un autre.",
+            return Bilan(f"{fait}. Message non envoyé : «\u00a0{nom}\u00a0» vient d'en recevoir un autre.",
                          incident=True)
         client.ecrire("edit", title=f"Discussion utilisateur:{nom}",
                       appendtext="\n\n" + message.wikicode, summary=message.resume)
     except ErreurApi as e:
         return Bilan(f"{fait}. Le message n'est pas parti : {e}.", incident=True)
-    return Bilan(f"{fait}, message envoyé à {nom}.")
+    return Bilan(f"{fait}, message envoyé à «\u00a0{nom}\u00a0».")
 
 
 # --- renvoi au brouillon ------------------------------------------------------
@@ -355,14 +355,14 @@ def bloquer(client, demande, essai):
     duree = "indéfiniment" if valeur == INDEFINI else f"pour {libelle}"
     if essai:
         suite = ", puis message sur sa page de discussion" if demande.prevenir else ""
-        return Bilan(f"Essai, rien n'est publié. Blocage de {demande.nom} {duree}{suite}.")
+        return Bilan(f"Essai, rien n'est publié. Blocage de «\u00a0{demande.nom}\u00a0» {duree}{suite}.")
     options = {"nocreate": "1", "autoblock": "1"}  # réglages habituels de frwiki
     if demande.discussion:
         options["allowusertalk"] = "1"
     if not demande.courriel:
         options["noemail"] = "1"
     client.ecrire("block", user=demande.nom, expiry=valeur, reason=demande.motif, **options)
-    fait = f"{demande.nom} est bloqué {duree}"
+    fait = f"«\u00a0{demande.nom}\u00a0» est bloqué {duree}"
     if not demande.prevenir:
         return Bilan(fait + ".")
     try:
@@ -385,9 +385,9 @@ def signaler(client, signalement, essai):
     m = signalement.modification
     titre = f"Demande de blocage de {m.auteur}"
     if titre in source.contenu(client, PAGE_VANDALISME):
-        raise ErreurApi(f"{m.auteur} figure déjà sur {PAGE_VANDALISME}")
+        raise ErreurApi(f"«\u00a0{m.auteur}\u00a0» figure déjà sur {PAGE_VANDALISME}")
     if essai:
-        return Bilan(f"Essai, rien n'est publié. Signalement de {m.auteur} sur {PAGE_VANDALISME}.")
+        return Bilan(f"Essai, rien n'est publié. Signalement de «\u00a0{m.auteur}\u00a0» sur {PAGE_VANDALISME}.")
     nom = f"1={m.auteur}" if "=" in m.auteur else m.auteur
     client.ecrire(
         "edit", title=PAGE_VANDALISME, section="new", sectiontitle=titre,
@@ -396,4 +396,4 @@ def signaler(client, signalement, essai):
              f"* Type de dégâts : {signalement.motif}\n"
              f"* Exemple : [[Spécial:Diff/{m.revid}|modification]] de [[:{m.page}]]\n\n"
              "<!-- Merci de ne pas modifier la ligne ci-dessous -->\nMessage déposé par --~~~~")
-    return Bilan(f"{m.auteur} est signalé sur {PAGE_VANDALISME}.")
+    return Bilan(f"«\u00a0{m.auteur}\u00a0» est signalé sur {PAGE_VANDALISME}.")

@@ -25,7 +25,7 @@ LIFTWING = (
 MODULES_LECTURE = {"query", "compare", "parse"}
 # Seuls modules d'écriture, avec leur jeton.
 JETONS = {"edit": "csrf", "rollback": "rollback", "delete": "csrf", "block": "csrf",
-          "move": "csrf"}
+          "move": "csrf", "patrol": "patrol"}
 SESSION_PERDUE = {"assertuserfailed", "assertnameduserfailed"}
 
 # Limites de Wikimedia par minute : 10 sans contact dans le User-Agent, 200 avec,

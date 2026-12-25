@@ -16,7 +16,7 @@ class DialogueApercu(Dialogue):
     """Message tel que frwiki l'affichera. `envoyer` : demande aussi s'il faut l'envoyer."""
 
     def __init__(self, parent, client, executeur, message, compte, envoyer=False):
-        super().__init__(parent, "Aperçu", f"Message à {compte}")
+        super().__init__(parent, "Aperçu", f"Message à «\u00a0{compte}\u00a0»")
         self.setFixedWidth(680)
         self.envoyer = envoyer
         if message.resume:

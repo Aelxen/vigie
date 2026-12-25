@@ -62,6 +62,14 @@ Vigie démarre en mode **Essai** : elle décrit chaque action sans rien publier.
 - N dépose {{Bienvenue nouveau}}, ou {{Bienvenue IP méritante}} pour un compte temporaire. Rien ne part si le compte a déjà une page de discussion.
 - L n'envoie rien si le compte a reçu un autre message depuis l'affichage.
 
+### Modifications relues
+
+K marque la modification affichée comme relue, puis passe à la suite. Espace passe à la suite sans rien marquer.
+
+- Avec le droit de relire (autopatrouillés et administrateurs), frwiki l'inscrit au journal des relectures, et les autres patrouilleurs le voient. Si le diff réunit plusieurs modifications du compte, elles sont toutes marquées.
+- Sans ce droit ou sans connexion, le bouton s'appelle « Lue » et rien n'est publié : seule Vigie s'en souvient, jusqu'à sa fermeture.
+- Un mot de passe de robot doit accorder ce droit : coche « Vérifier (patrouiller) des modifications ».
+
 ### Contributions du compte
 
 Le panneau « Contributions » montre les dernières modifications du compte affiché, et celles déjà annulées. Un clic en ouvre une dans un onglet, où toutes les actions sont possibles.
@@ -121,6 +129,7 @@ Le menu Vigie, « Configuration… » (Ctrl+,) permet d'ajouter les tiens. Ils s
 | Touche | Effet |
 | --- | --- |
 | Espace | Marquer comme vue et passer à la suivante |
+| K | Marquer comme relue et passer à la suivante |
 | Retour arrière | Revenir à la précédente |
 | ↑ ↓ | Parcourir la liste sans marquer |
 | Ctrl+T | Ouvrir la suivante de la liste dans un nouvel onglet |
@@ -147,7 +156,7 @@ L'onglet « Flux » suit la liste. Les actions et les panneaux portent toujours 
 
 ## Menus et barre d'icônes
 
-Les menus et la barre d'icônes, en haut de la fenêtre, donnent accès aux mêmes actions que les touches. Le survol d'une icône affiche son nom et sa touche. Une action impossible pour la modification affichée, ou faute de droits, est grisée.
+Les menus et la barre d'icônes, en haut de la fenêtre, donnent accès aux mêmes actions que les touches. Chaque icône porte son nom ; si la fenêtre est étroite, celles de droite le perdent d'abord. Affichage > « Noms sous les icônes » les masque tous. Le survol d'une icône affiche son nom complet et sa touche. Une action impossible pour la modification affichée, ou faute de droits, est grisée.
 
 ## Icônes de la liste
 

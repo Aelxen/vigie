@@ -41,7 +41,7 @@ def actives(f):
 
 def test_icones_grisees_selon_la_situation(f):
     assert actives(f) == {"suivante", "recharger"}
-    navigation = {"suivante", "onglet", "diff", "article", "historique", "recharger", "contributions",
+    navigation = {"suivante", "relue", "onglet", "diff", "article", "historique", "recharger", "contributions",
                   "discussion", "ignorer", "bloquer"}
     ouvrir(f, "Rivière Aubrette")
     assert actives(f) == navigation | {"revoquer", "avertir", "motiver"}
@@ -109,3 +109,39 @@ def test_motif_depuis_l_icone(f):
     QTimer.singleShot(100, lire)
     f.icones["motiver"].click()
     assert "Ajout sans source" in vus[0][1]
+
+
+def test_marquer_comme_relue(f):
+    ouvrir(f, "Rivière Aubrette")
+    m = f.courante
+    f._diff_visible_depuis -= 1
+    f.icones["relue"].click()
+    attendre(lambda: f.annonce.isVisible())
+    assert "Essai" in f.annonce.texte.text() and "relue" in f.annonce.texte.text()
+    assert m.relue and m.revid not in f.file.modifications and f.courante is not m
+    f._precedente()
+    assert f.courante is m
+    assert "Relue" in [f.puces.itemAt(i).widget().texte for i in range(f.puces.count())]
+
+
+def test_marquer_comme_lue_sans_le_droit(f):
+    f.operateur.droits = {"edit"}
+    ouvrir(f, "Rivière Aubrette")
+    assert f.icones["relue"].toolTip() == "Marquer comme lue (K)"
+    m = f.courante
+    f.icones["relue"].click()
+    assert m.relue and "dans Vigie" in f.annonce.texte.text() and not f._actions_encours
+
+
+def test_noms_sous_les_icones(f):
+    f.resize(2600, 860)
+    attendre(lambda: all(b.empile for b in f.icones.values()))
+    assert f.icones["bloquer"].libelle == "Bloquer"
+    f.commandes["libelles"].trigger()
+    assert not any(b.empile for b in f.icones.values()) and not Reglages.charger().libelles
+    f.commandes["libelles"].trigger()
+    f.resize(1050, 700)
+    attendre(lambda: not f.icones["recharger"].empile)
+    f._ajuster_libelles()
+    dernier = f.bouton_console.geometry()
+    assert dernier.right() <= f.barre_outils.width()

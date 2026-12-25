@@ -188,7 +188,7 @@ class ClientDemo:
             groupes.append("autopatrolled")
         if nom == OPERATEUR:
             groupes.append("sysop")
-            droits += ["rollback", "delete", "block", "move", "suppressredirect"]
+            droits += ["rollback", "delete", "block", "move", "suppressredirect", "patrol"]
         editions = 4200 if nom in CONFIANCE else 3 if nom == "Exemple-Nouveau" else 37
         return {"name": nom, "editcount": editions, "groups": groupes,
                 "rights": droits, "registration": "2024-03-02T10:00:00Z"}

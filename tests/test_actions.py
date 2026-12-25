@@ -9,7 +9,9 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import pytest
 
 from vigie import api, source
-from vigie.actions import MOTIFS, Demande, executer, message_vandalisme, motif_libre
+from vigie.actions import (
+    MOTIFS, Demande, executer, marquer_relues, message_vandalisme, motif_libre,
+)
 from vigie.modele import MOIS, Avertissements, Modification, Serie
 
 ADMIN = frozenset({"edit", "rollback"})
@@ -278,3 +280,17 @@ def test_motif_libre_ne_casse_pas_le_modele():
     for mauvais in ("", "a|b", "{{x}}", "~~~~", "<!-- x"):
         with pytest.raises(ValueError):
             motif_libre(mauvais)
+
+
+def test_marquer_toute_la_serie_comme_relue(wiki, client):
+    m = Modification(1, 12, 11, "Phare", 0, "Vandale", datetime.now(timezone.utc), "", 1, 2)
+    revids = m.versions_lues(wiki.versions, Serie.depuis_historique(wiki.versions, 12))
+    assert revids == [12, 11]  # pas la version du compte précédent
+    assert "Essai" in marquer_relues(client, "Phare", revids, essai=True).texte
+    assert not wiki.ecritures
+    bilan = marquer_relues(client, "Phare", revids, essai=False)
+    assert [(e["action"], e["revid"]) for e in wiki.ecritures] == [("patrol", "12"), ("patrol", "11")]
+    assert "2 modifications" in bilan.texte and not bilan.incident
+    wiki.panne = "patrol"
+    with pytest.raises(api.ErreurApi):
+        marquer_relues(client, "Phare", revids, essai=False)

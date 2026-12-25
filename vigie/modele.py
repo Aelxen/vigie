@@ -74,6 +74,7 @@ class Modification:
     balises: frozenset = field(default_factory=frozenset)
     ores: float | None = None
     revocation: float | None = None
+    relue: bool = False  # marquée comme relue pendant cette session
     supprimee: bool = False  # la page n'existe plus
     recouverte: bool = False  # un autre compte a modifié la page depuis
 
@@ -106,6 +107,11 @@ class Modification:
                  "newlen": c.get("size", 0), "oldlen": c.get("size", 0) - c.get("sizediff", 0),
                  "type": "edit" if c.get("parentid") else "new"}
         return cls.depuis_api(ligne)
+
+    def versions_lues(self, versions, serie):
+        """Numéros des versions que le diff cumulé de `serie` réunit."""
+        return [v["revid"] for v in versions if serie.base < v["revid"] <= serie.derniere
+                and v.get("user", AUTEUR_MASQUE) == self.auteur]
 
     @property
     def ecart(self):

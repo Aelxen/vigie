@@ -426,7 +426,7 @@ class DialogueSuppression(Dialogue):
         self.prevenir.setEnabled(bool(message))
         self.prevenir.setChecked(bool(message))
         self.apercu.setEnabled(bool(message))
-        self.prevenir.setText(f"Prévenir {self.m.auteur}" if message or not critere
+        self.prevenir.setText(f"Prévenir «\u00a0{self.m.auteur}\u00a0»" if message or not critere
                               else "Pas de message prévu pour ce motif")
         self.ajuster()
 
@@ -442,7 +442,7 @@ class DialogueBrouillon(Dialogue):
         super().__init__(parent, "Brouillon", f"Renvoyer «\u00a0{m.page}\u00a0» au brouillon")
         date = lire_date(versions[-1]["timestamp"])
         self.corps.addWidget(etiquette(
-            f"Article créé par {nom} le {date:%d/%m/%Y}. Il devient "
+            f"Article créé par «\u00a0{nom}\u00a0» le {date:%d/%m/%Y}. Il devient "
             f"«\u00a0Utilisateur:{nom}/{m.page}\u00a0».", None, True))
         autres = {v.get("user", AUTEUR_MASQUE) for v in versions} - {nom}
         if autres:
@@ -498,7 +498,7 @@ class DialogueBlocage(Dialogue):
     """Durée et motif d'un blocage. Rien n'est présélectionné pour un compte enregistré."""
 
     def __init__(self, parent, m, essai, personnels=(), apercevoir=None):
-        super().__init__(parent, "Blocage", f"Bloquer {m.auteur}")
+        super().__init__(parent, "Blocage", f"Bloquer le compte «\u00a0{m.auteur}\u00a0»")
         temporaire = m.temporaire
         self.duree = Choix([(d[0], d) for d in DUREES], "Choisis une durée",
                            next(d for d in DUREES if d[1] == DUREE_TEMPORAIRE) if temporaire
@@ -555,7 +555,7 @@ class DialogueSignalement(Dialogue):
     """Demande de blocage aux administrateurs, préremplie."""
 
     def __init__(self, parent, m, essai, personnels=()):
-        super().__init__(parent, "Signalement", f"Signaler {m.auteur}")
+        super().__init__(parent, "Signalement", f"Signaler le compte «\u00a0{m.auteur}\u00a0»")
         self.corps.addWidget(etiquette(
             f"La demande ira sur Wikipédia:Vandalisme en cours, avec la modification de "
             f"«\u00a0{m.page}\u00a0» en exemple.", "discret", True))

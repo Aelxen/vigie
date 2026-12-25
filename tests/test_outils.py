@@ -168,7 +168,7 @@ def test_avertir_seulement_puis_journal(f):  # noqa: F811
     choisir("Ajout sans source")
     QTest.keyClick(f, Qt.Key.Key_L)
     attendre(lambda: f.actes)
-    assert f.courante is m and "Message «\u00a0Maladresse\u00a0» à Exemple-Durand" in f.actes[0].texte
+    assert f.courante is m and "Message «\u00a0Maladresse\u00a0» à «\u00a0Exemple-Durand\u00a0»" in f.actes[0].texte
     ouverts = []
     d = DialogueActes(f, f.actes, lambda **k: ouverts.append(k))
     d._ouvrir()
