@@ -87,6 +87,11 @@ def feuille(c):
     QTextBrowser {{ font-size: 10.5pt; }}
     QPlainTextEdit#console {{ background: transparent; border: none;
         font-family: "Cascadia Mono", "Consolas", "DejaVu Sans Mono", monospace; font-size: 9pt; }}
+    QTabBar {{ background: transparent; border: none; }}
+    QTabBar::tab {{ background: transparent; color: {c['discret']}; padding: 6px 8px 6px 10px;
+        margin-right: 4px; border-radius: 8px; max-width: 190px; font-weight: 600; }}
+    QTabBar::tab:hover {{ background: {c['survol']}; }}
+    QTabBar::tab:selected {{ background: {c['haut']}; color: {c['texte']}; }}
     QMenuBar {{ background: transparent; border: none; }}
     QMenuBar::item {{ background: transparent; padding: 7px 10px; border-radius: 7px; }}
     QMenuBar::item:selected, QMenuBar::item:pressed {{ background: {c['haut']}; }}

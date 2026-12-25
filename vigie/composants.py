@@ -1,10 +1,10 @@
 """Éléments d'interface dessinés par Vigie."""
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen
 from PySide6.QtWidgets import (
     QAbstractButton, QComboBox, QButtonGroup, QFrame, QHBoxLayout, QLabel, QLayout, QSizePolicy,
-    QVBoxLayout, QWidget,
+    QTabBar, QVBoxLayout, QWidget,
 )
 
 from .icones import dessiner
@@ -194,6 +194,64 @@ class Segments(QFrame):
 
     def choisir(self, valeur):
         self._boutons[valeur].setChecked(True)
+
+
+class BarreOnglets(QTabBar):
+    """« Flux », puis les modifications gardées. Invisible tant qu'il n'y en a aucune."""
+
+    choisi = Signal(object)  # Modification, ou None pour le flux
+    ferme = Signal(object)
+
+    def __init__(self):
+        super().__init__()
+        self.setDrawBase(False)
+        self.setExpanding(False)
+        self.setUsesScrollButtons(True)
+        self.setElideMode(Qt.TextElideMode.ElideRight)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # Espace et les flèches restent à Vigie
+        self.setAccessibleName("Modifications ouvertes")
+        self.contenus = []
+        self.currentChanged.connect(self._annoncer)
+        self.regler([], None)
+
+    def regler(self, modifications, active):
+        rang = next(i for i, m in enumerate([None, *modifications]) if m is active)
+        self.blockSignals(True)
+        # Pendant un clic, Qt n'admet pas que les onglets soient refaits.
+        if [id(m) for m in self.contenus] != [id(m) for m in (None, *modifications)]:
+            self._remplir(modifications)
+        self.setCurrentIndex(rang)
+        self.setVisible(bool(modifications))
+        self.blockSignals(False)
+
+    def _remplir(self, modifications):
+        while self.count():
+            self.removeTab(0)
+        self.contenus = [None, *modifications]
+        for i, m in enumerate(self.contenus):
+            # Une esperluette seule soulignerait la lettre suivante.
+            self.addTab(m.page.replace("&", "&&") if m else "Flux")
+            if m:
+                self.setTabToolTip(i, f"{m.page}, par {m.auteur}")
+                croix = Bouton("", "fermer", description="Fermer l'onglet (Ctrl+W)")
+                croix.setFixedSize(22, 22)
+                croix.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                croix.clicked.connect(lambda _=False, m=m: self.ferme.emit(m))
+                self.setTabButton(i, QTabBar.ButtonPosition.RightSide, croix)
+
+    def _annoncer(self, i):
+        if 0 <= i < len(self.contenus):
+            self.choisi.emit(self.contenus[i])
+
+    def decaler(self, pas):
+        self.setCurrentIndex((self.currentIndex() + pas) % self.count())
+
+    def mouseReleaseEvent(self, evenement):
+        i = self.tabAt(evenement.position().toPoint())
+        if evenement.button() == Qt.MouseButton.MiddleButton and i > 0:
+            self.ferme.emit(self.contenus[i])
+            return
+        super().mouseReleaseEvent(evenement)
 
 
 class Jauge(QWidget):

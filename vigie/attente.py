@@ -15,6 +15,7 @@ DELAI_REPLICATION = 30  # une version toute fraîche peut manquer sur certains s
 class FileAttente:
     def __init__(self):
         self.modifications = {}  # revid -> Modification
+        self.de_cote = {}  # revid -> Modification gardée dans un onglet, hors de la liste
         self.auteurs = {}  # nom -> Auteur
         self.ignores = set()
         self._connus = {}  # revid -> date, pour ne pas reprendre une ligne déjà lue
@@ -107,7 +108,21 @@ class FileAttente:
         return self.modifications.pop(revid, None)
 
     def remettre(self, m):
+        self.de_cote.pop(m.revid, None)
         self.modifications[m.revid] = m
+
+    def mettre_de_cote(self, m):
+        self.retirer(m.revid)
+        self.de_cote[m.revid] = m
+
+    def trouver(self, revid):
+        return self.modifications.get(revid) or self.de_cote.get(revid)
+
+    def suite(self, m):
+        """Modification plus récente du même compte sur la même page, ou None."""
+        return max((x for x in self.modifications.values()
+                    if x.page == m.page and x.auteur == m.auteur and x.revid > m.revid),
+                   key=lambda x: x.revid, default=None)
 
     def ignorer(self, nom):
         self.ignores.add(nom)
@@ -121,7 +136,7 @@ class FileAttente:
         self._risques.clear()
 
     def noter_score(self, revid, probabilite):
-        m = self.modifications.get(revid)
+        m = self.trouver(revid)
         if m:
             m.revocation = _pire(m.revocation, probabilite)
             self._risques.pop(revid, None)
@@ -129,7 +144,7 @@ class FileAttente:
     def actualiser(self, revisions, disparues=()):
         """Applique les balises et scores relus ; retire ce qui est déjà réglé."""
         for v in revisions:
-            m = self.modifications.get(v["revid"])
+            m = self.trouver(v["revid"])
             if not m:
                 continue
             m.balises = frozenset(v.get("tags", ()))

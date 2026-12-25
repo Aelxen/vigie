@@ -4,7 +4,7 @@ import time
 import urllib.parse
 from html import escape
 
-from PySide6.QtCore import QItemSelectionModel, QPoint, Qt, QTimer, QUrl
+from PySide6.QtCore import QItemSelectionModel, QPoint, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import (
     QActionGroup, QDesktopServices, QIcon, QKeySequence, QPainter, QPixmap, QShortcut,
     QTextLength, QTextOption, QTextTable,
@@ -19,7 +19,7 @@ from .actions import MOTIFS, Demande, executer
 from .api import LimiteAtteinte
 from .attente import FileAttente
 from .commandes import TEINTES, Commandes, icone_menu
-from .composants import Annonce, Bouton, Flot, Icone, Point, Puce, Segments, cadre, etiquette, vider
+from .composants import Annonce, BarreOnglets, Bouton, Flot, Icone, Point, Puce, Segments, cadre, etiquette, vider
 from .console import Console
 from .dialogues import (
     ROBOTS, Authentification, DialogueBlocage, DialogueMotif, DialogueSignalement,
@@ -38,6 +38,7 @@ from .volet import VERSIONS_MONTREES, Volet
 
 WIKI = "https://fr.wikipedia.org"
 DELAI_LECTURE = 0.6  # une touche tapée trop tôt visait la modification précédente
+ONGLETS_MAX = 12
 FRAICHEUR = 60  # durée de validité d'un dossier préchargé, en secondes
 FILTRES = [
     ("Score", "score_min", [("Tous", 0), ("35 ou plus", 35), ("60 ou plus", 60)]),
@@ -49,6 +50,9 @@ RACCOURCIS = [
     ("Espace", "Marquer comme vue et passer à la suivante"),
     ("Retour arrière", "Revenir à la précédente"),
     ("↑ ↓", "Parcourir la liste sans marquer"),
+    ("O", "Garder la modification dans un onglet"),
+    ("Ctrl+Tab", "Passer à l'onglet suivant"),
+    ("Ctrl+W", "Fermer l'onglet affiché"),
     ("R", "Révoquer, ou annuler si la révocation est impossible"),
     ("E", "Faire de même et avertir le compte pour vandalisme"),
     ("M", "Choisir un motif et laisser un message de bonne foi"),
@@ -82,6 +86,17 @@ def icone_application():
 
 
 class Liste(QListView):
+    garder = Signal(object)  # clic du milieu sur une ligne
+
+    def mousePressEvent(self, evenement):
+        # Seul le clic gauche choisit une ligne ; les autres n'ouvrent rien d'eux-mêmes.
+        if evenement.button() == Qt.MouseButton.LeftButton:
+            super().mousePressEvent(evenement)
+        elif evenement.button() == Qt.MouseButton.MiddleButton:
+            index = self.indexAt(evenement.position().toPoint())
+            if index.isValid():
+                self.garder.emit(index.data(ModeleListe.ROLE))
+
     def focusInEvent(self, evenement):
         # QListView choisirait ici la première ligne, avant même que les scores
         # l'aient classée. On garde le reste du comportement.
@@ -95,8 +110,11 @@ class Fenetre(QMainWindow):
         self.client, self.reglages, self.demo = client, reglages, demo
         self.file = FileAttente()
         self.executeur = Executeur(self)
-        self.courante = None
+        self.courante = None  # modification affichée : toutes les actions portent sur elle
         self.dossier_affiche = None
+        self.onglets = []  # modifications gardées, en plus du flux
+        self.onglet = None  # celle dont l'onglet est affiché, None pour le flux
+        self.en_flux = None  # modification du flux, pendant qu'un onglet est affiché
         self.operateur = None
         self.parcours = []  # modifications déjà vues, pour revenir en arrière
         self.dossiers = {}  # revid -> (instant, dossier)
@@ -235,6 +253,9 @@ class Fenetre(QMainWindow):
             ("quitter", "Quitter Vigie", self.close, "", None),
             ("precedente", "Précédente", self._precedente, "⌫", "precedente"),
             ("suivante", "Suivante", self._suivante, "Espace", "suivante"),
+            ("onglet", "Garder dans un onglet", lambda: self._garder_onglet(self.courante), "O",
+             "onglet"),
+            ("fermer_onglet", "Fermer l'onglet", self._fermer_affiche, "Ctrl+W", None),
             ("revoquer", "Révoquer", self._action("R"), "R", "retour"),
             ("avertir", "Révoquer et avertir", self._action("E"), "E", "avertir"),
             ("motiver", "Avec un motif", self._motiver_sous_icone, "M", "message"),
@@ -296,7 +317,7 @@ class Fenetre(QMainWindow):
         filtres = a_remplir("Filtres", lambda m: self._remplir(m, self._choix_filtres()))
         sources = a_remplir("Source du flux", lambda m: self._remplir(m, self._choix_sources()))
         menu("&Vigie", "compte", "deconnecter", None, "version", None, "quitter")
-        menu("&File", "suivante", "precedente", None, "pause", filtres,
+        menu("&File", "suivante", "precedente", None, "onglet", "fermer_onglet", None, "pause", filtres,
              *(() if self.demo else (sources,)))
         menu("&Modification", "revoquer", "avertir", motifs, None, "diff", "recharger")
         menu("&Page", "article", "historique", None, "supprimer")
@@ -308,7 +329,7 @@ class Fenetre(QMainWindow):
     def _barre_outils(self):
         barre, h = cadre("panneau", (8, 4, 8, 4), 2, horizontal=True)
         self.icones = {}
-        for groupe in (("precedente", "suivante"), ("revoquer", "avertir", "motiver"),
+        for groupe in (("precedente", "suivante", "onglet"), ("revoquer", "avertir", "motiver"),
                        ("discussion", "contributions", "ignorer", "bloquer"), ("supprimer",),
                        ("diff", "article", "historique", "recharger")):
             if self.icones:
@@ -373,12 +394,16 @@ class Fenetre(QMainWindow):
         c.nommer("bloquer", "Bloquer" if not agir or self._peut("block") else "Signaler")
         c.permettre(
             precedente=self.parcours, suivante=m or self.modele.lignes,
+            onglet=m and not self.onglet, fermer_onglet=self.onglet,
             revoquer=possible, avertir=possible, motiver=possible,
             supprimer=agir and serie and serie.base == 0,
             bloquer=agir and compte and m.auteur != operateur.nom,
             contributions=compte, discussion=compte,
             **dict.fromkeys(("ignorer", "diff", "article", "historique", "recharger"), m))
         self.menu_motifs.menuAction().setEnabled(possible)
+        c.nommer("suivante", "Fermer et passer à la suite" if self.onglet else "Suivante")
+        self.bouton_suivante.changer("Fermer" if self.onglet else "Suivante",
+                                     "fermer" if self.onglet else "suivante")
 
     def _panneau_liste(self):
         panneau, v = cadre("panneau", (0, 14, 0, 8), 10)
@@ -408,6 +433,9 @@ class Fenetre(QMainWindow):
         self.vue.setAccessibleName("Modifications à examiner")
         self.vue.setItemDelegate(DessinLigne(self.file, self.vue))
         self.vue.selectionModel().currentChanged.connect(self._selection)
+        self.vue.garder.connect(self._garder_onglet)
+        self.vue.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.vue.customContextMenuRequested.connect(self._menu_ligne)
         self.liste_vide = etiquette("Chargement du flux…", "discret", True)
         self.liste_vide.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.liste_vide.setMargin(24)
@@ -420,6 +448,13 @@ class Fenetre(QMainWindow):
     def _panneau_diff(self):
         panneau, v = cadre("panneau", (0, 0, 0, 0), 0)
         panneau.setMinimumWidth(380)
+        self.barre_onglets = BarreOnglets()
+        self.barre_onglets.choisi.connect(self._afficher_onglet)
+        self.barre_onglets.ferme.connect(self._fermer_onglet)
+        rang = QHBoxLayout()
+        rang.setContentsMargins(14, 10, 14, 0)
+        rang.addWidget(self.barre_onglets)
+        v.addLayout(rang)
         tete = QVBoxLayout()
         tete.setContentsMargins(26, 20, 20, 14)
         tete.setSpacing(8)
@@ -476,7 +511,7 @@ class Fenetre(QMainWindow):
         h.addStretch(1)
         ajouter("Ignorer", "ignorer", "I").setToolTip("Ignorer ce compte jusqu'à la fermeture")
         h.addSpacing(6)
-        ajouter("Suivante", "suivante", "Espace", "plein", self._suivante)
+        self.bouton_suivante = ajouter("Suivante", "suivante", "Espace", "plein", self._suivante)
         v.addWidget(self.barre_actions)
         return panneau
 
@@ -544,6 +579,10 @@ class Fenetre(QMainWindow):
         lier("C", self._basculer_console)
         lier("F1", self._aide)
         lier("F5", self._recharger, True)
+        lier("O", lambda: self._garder_onglet(self.courante), True)
+        lier("Ctrl+W", self._fermer_affiche)
+        lier("Ctrl+Tab", lambda: self.barre_onglets.decaler(1))
+        lier("Ctrl+Shift+Tab", lambda: self.barre_onglets.decaler(-1))
         for t in "DAHUTIREMSB":
             lier(t, self._action(t), True)
 
@@ -822,7 +861,7 @@ class Fenetre(QMainWindow):
         """Modification la plus suspecte dont l'auteur n'est pas de confiance."""
         candidats = []
         for revid in self.a_noter:
-            m = self.file.modifications.get(revid)
+            m = self.file.trouver(revid)
             if m is None or not m.parent:  # Lift Wing compare à la version précédente
                 continue
             auteur = self.file.auteurs.get(m.auteur)
@@ -854,7 +893,7 @@ class Fenetre(QMainWindow):
     def _recevoir_score(self, revid, probabilite):
         self._scores_encours -= 1
         self.file.noter_score(revid, probabilite)
-        if m := self.file.modifications.get(revid):
+        if m := self.file.trouver(revid):
             journal.noter("Score", f"« {m.page} » : {self.file.risque(m).score} sur 100")
         self._actualiser_liste()
         if self.courante and self.courante.revid == revid:
@@ -871,7 +910,7 @@ class Fenetre(QMainWindow):
         """Retire ce qui a été annulé ailleurs, en commençant par le plus risqué."""
         if self.pause:
             return
-        revids = [m.revid for m in self.file.visibles()[:50]]
+        revids = [*self.file.de_cote, *(m.revid for m in self.file.visibles())][:50]
         if revids:
             self.executeur.lancer(
                 lambda: source.relire(self.client, revids), self._recevoir_relecture
@@ -1158,12 +1197,12 @@ class Fenetre(QMainWindow):
         m = self.courante
         if not m or m.revid in self.file.modifications or m in self.parcours:
             return
-        suite = next((x for x in self.file.modifications.values()
-                      if x.page == m.page and x.auteur == m.auteur and x.revid > m.revid), None)
-        if suite:
+        if self.file.suite(m):
             self._avertir("Ce compte vient de modifier encore la page. F5 affiche la suite.")
-        else:
+        elif m.revid not in self.file.de_cote:
             self._avertir("Cette modification vient d'être annulée ou dépassée.")
+        elif m.deja_annulee:
+            self._avertir("Cette modification est déjà annulée.")
 
     def _avertir(self, texte):
         self.avis.setText(texte)
@@ -1172,6 +1211,9 @@ class Fenetre(QMainWindow):
     def _selection(self, index, _ancien=None):
         m = index.data(ModeleListe.ROLE) if index.isValid() else None
         if m and (not self.courante or m.revid != self.courante.revid):
+            if self.onglet:  # une ligne choisie s'affiche toujours dans le flux
+                self.onglet = None
+                self.barre_onglets.regler(self.onglets, None)
             self._montrer(m)
 
     def _aller_au_rang(self, rang):
@@ -1181,7 +1223,73 @@ class Fenetre(QMainWindow):
         else:
             self._montrer(None)
 
+    # --- onglets --------------------------------------------------------------
+
+    def _menu_ligne(self, point):
+        index = self.vue.indexAt(point)
+        if not index.isValid():
+            return
+        m = index.data(ModeleListe.ROLE)
+        menu = self._menu()
+        menu.addAction("Garder dans un onglet").triggered.connect(lambda: self._garder_onglet(m))
+        menu.exec(self.vue.viewport().mapToGlobal(point))
+        menu.deleteLater()
+
+    def _garder_onglet(self, m):
+        """Sort `m` de la liste vers un onglet, sans changer ce qui est affiché."""
+        if not m or m is self.onglet:
+            return
+        if len(self.onglets) >= ONGLETS_MAX:
+            self.annonce.montrer(f"{ONGLETS_MAX} onglets au plus. Fermes-en un d'abord.")
+            return
+        rang = max(0, self.modele.rang(m.revid))
+        self.file.mettre_de_cote(m)
+        self.onglets.append(m)
+        self.barre_onglets.regler(self.onglets, self.onglet)
+        if self.en_flux is m:
+            self.en_flux = None
+        if self.courante is m:  # le flux passe à la suivante
+            self._quitter_puis(rang)
+        else:
+            self._actualiser_liste()
+
+    def _afficher_onglet(self, m):
+        """Affiche l'onglet de `m`, ou le flux si `m` vaut None."""
+        if m is self.onglet:
+            return
+        if self.onglet is None:
+            self.en_flux = self.courante
+        self._basculer_vers(m)
+
+    def _basculer_vers(self, m):
+        self.onglet = m
+        self.barre_onglets.regler(self.onglets, m)
+        cible = m or self.en_flux
+        if m is None:
+            self.en_flux = None
+        self._montrer(cible)
+        self._actualiser_liste()
+
+    def _fermer_onglet(self, m):
+        i = next(i for i, x in enumerate(self.onglets) if x is m)
+        del self.onglets[i]
+        self.file.de_cote.pop(m.revid, None)
+        self.parcours = [x for x in self.parcours if x.revid != m.revid][-99:] + [m]
+        if self.onglet is m:
+            self._basculer_vers(self.onglets[min(i, len(self.onglets) - 1)]
+                                if self.onglets else None)
+        else:
+            self.barre_onglets.regler(self.onglets, self.onglet)
+            self._actualiser_commandes()
+
+    def _fermer_affiche(self):
+        if self.onglet:
+            self._fermer_onglet(self.onglet)
+
     def _suivante(self):
+        if self.onglet:
+            self._fermer_onglet(self.onglet)
+            return
         if not self.courante:
             self._aller_au_rang(0)
             return
@@ -1202,6 +1310,9 @@ class Fenetre(QMainWindow):
             return
         m = self.parcours.pop()
         self.file.remettre(m)
+        if self.onglet:
+            self.onglet = None
+            self.barre_onglets.regler(self.onglets, None)
         self._montrer(m)
         self._actualiser_liste()
         rang = self.modele.rang(m.revid)
@@ -1209,6 +1320,11 @@ class Fenetre(QMainWindow):
             self.vue.scrollTo(self.modele.index(rang))
 
     def _ignorer(self):
+        if self.onglet:
+            self.file.ignorer(self.onglet.auteur)
+            self._fermer_onglet(self.onglet)
+            self._actualiser_liste()
+            return
         rang = max(0, self.modele.rang(self.courante.revid))
         self.file.ignorer(self.courante.auteur)
         self._quitter_puis(rang)
@@ -1340,9 +1456,13 @@ class Fenetre(QMainWindow):
 
     def _recharger(self):
         m = self.courante
-        suite = [x for x in self.file.modifications.values()
-                 if x.page == m.page and x.auteur == m.auteur]
-        cible = max(suite, key=lambda x: x.revid, default=m)
+        cible = self.file.suite(m) or m
+        if self.onglet and cible is not m:  # l'onglet garde la version la plus récente
+            self.file.de_cote.pop(m.revid, None)
+            self.file.mettre_de_cote(cible)
+            self.onglets = [cible if x is m else x for x in self.onglets]
+            self.onglet = cible
+            self.barre_onglets.regler(self.onglets, cible)
         self.dossiers.pop(cible.revid, None)
         self._montrer(cible)
         self._actualiser_liste()

@@ -9,6 +9,7 @@ from .icones import dessiner
 # Une couleur par famille ; le rouge reste aux actions les plus lourdes.
 TEINTES = {
     "precedente": "info", "suivante": "info",
+    "onglet": "info",
     "revoquer": "orange", "avertir": "eleve", "motiver": "violet",
     "discussion": "turquoise", "contributions": "turquoise", "ignorer": "moyen",
     "bloquer": "eleve", "supprimer": "eleve",

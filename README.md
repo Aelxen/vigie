@@ -63,6 +63,8 @@ Sans le droit de blocage, B prépare une demande sur [Wikipédia:Vandalisme en c
 | Espace | Marquer comme vue et passer à la suivante |
 | Retour arrière | Revenir à la précédente |
 | ↑ ↓ | Parcourir la liste sans marquer |
+| O | Garder la modification dans un onglet |
+| Ctrl+Tab, Ctrl+W | Onglet suivant, fermer l'onglet |
 | I | Ignorer ce compte jusqu'à la fermeture |
 | V | Diff côte à côte ou sur une colonne |
 | F5 | Recharger la modification affichée |
@@ -71,6 +73,12 @@ Sans le droit de blocage, B prépare une demande sur [Wikipédia:Vandalisme en c
 | D, A, H | Ouvrir le diff, l'article ou l'historique dans le navigateur |
 | U, T | Ouvrir les contributions ou la discussion du compte |
 | F1 | Aide |
+
+## Onglets
+
+Un onglet garde une modification ouverte pendant que tu continues dans la liste. Pour en créer un, appuie sur O, clique avec le bouton du milieu sur une ligne, ou passe par son clic droit. La modification quitte alors la liste.
+
+L'onglet « Flux » suit la liste. Les actions et le volet de droite portent toujours sur l'onglet affiché. Espace, Ctrl+W, ou une action menée à bien ferment cet onglet ; ⌫ remet la dernière modification fermée dans la liste. Les onglets ne sont pas gardés à la fermeture de Vigie.
 
 ## Menus et barre d'icônes
 
