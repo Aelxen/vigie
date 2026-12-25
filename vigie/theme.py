@@ -106,6 +106,12 @@ def feuille(c):
     QMenu::icon {{ padding-left: 8px; }}
     QLineEdit {{ background: {c['carte']}; border: 1px solid {c['trait']};
         border-radius: 8px; padding: 9px 11px; font-size: 11pt; }}
+    QPlainTextEdit#message {{ background: {c['carte']}; border: 1px solid {c['trait']};
+        border-radius: 8px; padding: 6px 8px; font-size: 10.5pt; }}
+    QPlainTextEdit#message:focus {{ border: 1px solid {c['focus']}; }}
+    QListWidget#messages {{ background: {c['carte']}; border-radius: 10px; padding: 6px; }}
+    QListWidget#messages::item {{ padding: 8px; border-radius: 6px; }}
+    QListWidget#messages::item:selected {{ background: {c['haut']}; color: {c['texte']}; }}
     QLineEdit:focus {{ border: 1px solid {c['focus']}; }}
     QComboBox {{ background: {c['carte']}; border: 1px solid {c['trait']};
         border-radius: 8px; padding: 8px 11px; font-size: 11pt; }}

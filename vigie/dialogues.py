@@ -11,7 +11,7 @@ from .actions import motif_libre
 from .composants import Bouton, Choix, Icone, cadre, etiquette
 from .modele import AUTEUR_MASQUE
 from .moderation import (
-    DUREE_TEMPORAIRE, DUREES, MOTIFS_BLOCAGE, DemandeBlocage, critere_libre, criteres,
+    DUREE_TEMPORAIRE, DUREES, MOTIFS_BLOCAGE, Critere, DemandeBlocage, critere_libre, criteres,
     message_suppression, motif_complet,
 )
 
@@ -367,7 +367,7 @@ class Authentification(Dialogue):
 class DialogueSuppression(Dialogue):
     """Motif de suppression. `directe` : le compte peut supprimer lui-même."""
 
-    def __init__(self, parent, m, versions, avertissements, directe, essai):
+    def __init__(self, parent, m, versions, avertissements, directe, essai, personnels=()):
         verbe = "Supprimer" if directe else "Demander la suppression de"
         super().__init__(parent, "Suppression", f"{verbe} «\u00a0{m.page}\u00a0»")
         self.m, self.avertissements = m, avertissements
@@ -381,8 +381,10 @@ class DialogueSuppression(Dialogue):
             self.corps.addWidget(etiquette(
                 "Vigie pose le bandeau {{Suppression Immédiate}} et inscrit la page sur "
                 "Wikipédia:Demande de suppression immédiate.", "discret", True))
-        self.choix = Choix([(c.raison, c) for c in criteres(m.espace)] + [("Autre motif…", "autre")],
-                           "Choisis un motif")
+        self.choix = Choix([(c.titre, c) for c in criteres(m.espace)]
+                           + [(p.nom, Critere("", p.nom, p.motif, personnel=p.message))
+                              for p in personnels]
+                           + [("Autre motif…", "autre")], "Choisis un motif")
         self.corps.addWidget(self.choix)
         self.libre = self.champ("Écris le motif")
         self.libre.hide()
@@ -420,17 +422,23 @@ class DialogueSuppression(Dialogue):
             super().accept()
 
 
+def motifs_blocage(personnels):
+    """Choix (nom, (motif, message)) : ceux de frwiki, puis ceux de l'opérateur."""
+    return ([(nom, (motif, "")) for nom, motif in MOTIFS_BLOCAGE]
+            + [(p.nom, (p.motif, p.message)) for p in personnels])
+
+
 class DialogueBlocage(Dialogue):
     """Durée et motif d'un blocage. Rien n'est présélectionné pour un compte enregistré."""
 
-    def __init__(self, parent, m, essai):
+    def __init__(self, parent, m, essai, personnels=()):
         super().__init__(parent, "Blocage", f"Bloquer {m.auteur}")
         temporaire = m.temporaire
         self.duree = Choix([(d[0], d) for d in DUREES], "Choisis une durée",
                            next(d for d in DUREES if d[1] == DUREE_TEMPORAIRE) if temporaire
                            else None)
-        self.motif = Choix(MOTIFS_BLOCAGE, "Choisis un motif",
-                           MOTIFS_BLOCAGE[0][1] if temporaire else None)
+        self.motif = Choix(motifs_blocage(personnels), "Choisis un motif",
+                           (MOTIFS_BLOCAGE[0][1], "") if temporaire else None)
         self.corps.addWidget(self.duree)
         self.corps.addWidget(self.motif)
         self.precision = self.champ("Précision, facultative")
@@ -455,15 +463,16 @@ class DialogueBlocage(Dialogue):
 
     def demande(self):
         """DemandeBlocage choisie, ou None si elle est incomplète."""
-        duree, motif = self.duree.currentData(), self.motif.currentData()
-        if not duree or not motif:
+        duree, choisi = self.duree.currentData(), self.motif.currentData()
+        if not duree or not choisi:
             return None
+        motif, message = choisi
         try:
             motif = motif_complet(motif, self.precision.text())
         except ValueError:
             return None
         return DemandeBlocage(self.nom, duree, motif, self.discussion.isChecked(),
-                              self.courriel.isChecked(), self.prevenir.isChecked())
+                              self.courriel.isChecked(), self.prevenir.isChecked(), message)
 
     def _changer(self, *_):
         self.accord.setEnabled(self.demande() is not None)
@@ -476,12 +485,12 @@ class DialogueBlocage(Dialogue):
 class DialogueSignalement(Dialogue):
     """Demande de blocage aux administrateurs, préremplie."""
 
-    def __init__(self, parent, m, essai):
+    def __init__(self, parent, m, essai, personnels=()):
         super().__init__(parent, "Signalement", f"Signaler {m.auteur}")
         self.corps.addWidget(etiquette(
             f"La demande ira sur Wikipédia:Vandalisme en cours, avec la modification de "
             f"«\u00a0{m.page}\u00a0» en exemple.", "discret", True))
-        self.choix = Choix(MOTIFS_BLOCAGE, valeur=MOTIFS_BLOCAGE[0][1])
+        self.choix = Choix(motifs_blocage(personnels))
         self.corps.addWidget(self.choix)
         self.precision = self.champ("Précision, facultative")
         self.pied(essai)
@@ -490,7 +499,7 @@ class DialogueSignalement(Dialogue):
 
     def motif(self):
         try:
-            return motif_complet(self.choix.currentData(), self.precision.text())
+            return motif_complet(self.choix.currentData()[0], self.precision.text())
         except ValueError:
             return None
 

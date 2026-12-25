@@ -18,6 +18,7 @@ TRACES = {
     "bloquer": '<circle cx="12" cy="12" r="8.500"/><path d="M6 6l12 12"/>',
     "recharger": '<path d="M19.500 12a7.500 7.500 0 1 1-2.300-5.400L19.500 9 M19.500 4.500V9H15"/>',
     "onglet": '<path d="M4 19V6.500h6.500l1.500 3h8V19z M12 11.500v5 M9.500 14h5"/>',
+    "configurer": '<path d="M4 8h9 M17 8h3 M4 16h3 M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/>',
     "plus": '<path d="M12 5.500v13 M5.500 12h13"/>',
     "chevron": '<path d="M7 10l5 5 5-5"/>',
     "filtre": '<path d="M4 7h16 M7 12h10 M10 17h4"/>',

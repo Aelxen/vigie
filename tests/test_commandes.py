@@ -90,7 +90,7 @@ def test_menus_complets_et_a_jour(f):
     ouvrir(f, "Rivière Aubrette")
     for _ in range(2):  # reconstruit, pas accumulé
         f.menu_motifs.aboutToShow.emit()
-    assert len(f.menu_motifs.actions()) == 6
+    assert len(f.menu_motifs.actions()) == 8
     filtres = next(a.menu() for a in menus["File"].actions() if a.text() == "Filtres")
     filtres.aboutToShow.emit()
     next(a for a in filtres.actions() if a.text() == "Nouvelles pages").trigger()

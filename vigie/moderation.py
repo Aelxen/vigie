@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from . import source
 from .actions import Bilan, Message, message_vandalisme, texte_libre
 from .api import ErreurApi
+from .messages import completer
 from .modele import AUTEUR_MASQUE, Avertissements, Modification, Serie
 
 PAGE_SUPPRESSION = "Wikipédia:Demande de suppression immédiate"
@@ -22,11 +23,16 @@ class Critere:
     libelle: str
     resume: str  # motif inscrit au journal des suppressions
     message: str = ""  # modèle prévenant le créateur d'un article
+    personnel: str = ""  # wikicode de l'opérateur, pour toute page
+
+    @property
+    def titre(self):
+        return f"{self.code} - {self.libelle}" if self.code else self.libelle
 
     @property
     def raison(self):
         """Motif des demandes, écrit comme le fait {{Suppression Immédiate}}."""
-        return f"{self.code} - {self.libelle}" if self.code else self.libelle
+        return self.titre if self.code else self.resume
 
 
 CRITERES = [
@@ -126,12 +132,16 @@ class DemandeSuppression:
 
 def message_suppression(m, critere, avertissements):
     """Message au créateur de la page, ou None s'il n'en existe pas pour ce motif."""
+    resume = f"Suppression de la page [[:{m.page}]]"
+    if critere.personnel:
+        return Message(critere.libelle,
+                       completer(critere.personnel, page=m.page, compte=m.auteur), resume)
     if critere.code == "G3":
         return message_vandalisme(m.page, avertissements)
     if m.espace != 0 or not critere.message:  # ces modèles parlent d'un article
         return None
     return Message("Suppression de page", f"{{{{subst:{critere.message}|1={m.page}}}}} ~~~~",
-                   f"Suppression de la page [[:{m.page}]]")
+                   resume)
 
 
 def supprimer(client, demande, droits, essai):
@@ -211,10 +221,13 @@ class DemandeBlocage:
     discussion: bool = True  # le compte peut écrire sur sa page de discussion
     courriel: bool = True
     prevenir: bool = True
+    message: str = ""  # wikicode de l'opérateur, à la place de {{Bloqué}}
 
 
 def message_blocage(demande):
-    _, valeur, parametres = demande.duree
+    libelle, valeur, parametres = demande.duree
+    if demande.message:
+        return completer(demande.message, compte=demande.nom, duree=libelle.lower())
     if valeur == INDEFINI:
         return f"{{{{subst:Compte bloqué indéfiniment|1={demande.motif}}}}} ~~~~"
     return f"{{{{subst:Bloqué|{parametres}}}}} ~~~~"

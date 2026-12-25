@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from . import source
 from .api import ErreurApi
 from .droits import Action, choisir_action
+from .messages import completer
 from .modele import Avertissements
 
 
@@ -17,7 +18,8 @@ from .modele import Avertissements
 class Motif:
     libelle: str
     resume: str
-    parametre: str  # paramètre de {{Maladresse}}, avec sa valeur
+    parametre: str = ""  # paramètre de {{Maladresse}}, avec sa valeur
+    message: str = ""  # wikicode de l'opérateur, à la place de {{Maladresse}}
 
 
 MOTIFS = [
@@ -60,7 +62,12 @@ def message_vandalisme(page, avertissements):
                    f"Avertissement pour la page [[:{page}]]")
 
 
-def message_maladresse(page, revid, motif):
+def message_motif(m, revid, motif):
+    page = m.page
+    if motif.message:
+        return Message(motif.libelle,
+                       completer(motif.message, page=page, compte=m.auteur, version=revid),
+                       f"Message au sujet de la page [[:{page}]]")
     return Message("Maladresse",
                    f"{{{{subst:Maladresse|1={page}|2={revid}|{motif.parametre}}}}} ~~~~",
                    f"Message au sujet de la page [[:{page}]]")
@@ -72,7 +79,7 @@ class Demande:
     serie: object
     avertissements: Avertissements  # tels qu'affichés à l'opérateur
     vandalisme: bool = False  # avertir après le retour
-    motif: Motif | None = None  # retour motivé, avec {{Maladresse}}
+    motif: Motif | None = None  # retour motivé, avec un message
 
 
 @dataclass(frozen=True)
@@ -85,7 +92,8 @@ class Bilan:
 
 def resume_retour(action, auteur, serie, motif):
     """Résumé de modification, ou None pour laisser celui de MediaWiki."""
-    if action is Action.REVOQUER and motif is None:
+    precision = motif.resume if motif else ""
+    if action is Action.REVOQUER and not precision:
         return None
     lien = f"[[Special:Contributions/{auteur}|{auteur}]] ([[User talk:{auteur}|d]])"
     if action is Action.REVOQUER:
@@ -94,7 +102,7 @@ def resume_retour(action, auteur, serie, motif):
         debut = f"Annulation de la [[Special:Diff/{serie.derniere}|modification]] de {lien}"
     else:
         debut = f"Annulation de {serie.nombre} modifications de {lien}"
-    return debut + (f" : {motif.resume}" if motif else "")
+    return debut + (f" : {precision}" if precision else "")
 
 
 def executer(client, demande, droits, essai):
@@ -113,7 +121,7 @@ def executer(client, demande, droits, essai):
     resume = resume_retour(decision.action, m.auteur, serie, demande.motif)
     message = None
     if demande.motif:
-        message = message_maladresse(m.page, serie.derniere, demande.motif)
+        message = message_motif(m, serie.derniere, demande.motif)
     elif demande.vandalisme:
         message = message_vandalisme(m.page, demande.avertissements)
     a_bloquer = demande.vandalisme and message is None

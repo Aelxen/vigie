@@ -14,13 +14,14 @@ from PySide6.QtWidgets import (
     QMainWindow, QMenu, QMenuBar, QSizePolicy, QSplitter, QStackedWidget, QTextBrowser, QVBoxLayout, QWidget,
 )
 
-from . import VERSION, coffre, genres, journal, maj, source
-from .actions import MOTIFS, Demande, executer
+from . import VERSION, coffre, genres, journal, maj, messages, source
+from .actions import MOTIFS, Demande, Motif, executer
 from .api import LimiteAtteinte
 from .attente import FileAttente
 from .commandes import TEINTES, Commandes, icone_menu
 from .composants import Annonce, BarreOnglets, Bouton, Flot, Icone, Point, Puce, Segments, cadre, etiquette, vider
 from .console import Console
+from .configuration import configurer
 from .dialogues import (
     ROBOTS, Authentification, DialogueBlocage, DialogueMotif, DialogueSignalement,
     DialogueSuppression, DialogueVersion, confirmer,
@@ -69,6 +70,7 @@ RACCOURCIS = [
     ("H", "Ouvrir l'historique"),
     ("U", "Ouvrir les contributions du compte"),
     ("T", "Ouvrir la page de discussion du compte"),
+    ("Ctrl+,", "Ajouter tes messages et tes motifs"),
     ("F1", "Afficher cette aide"),
 ]
 
@@ -113,6 +115,7 @@ class Fenetre(QMainWindow):
         self.executeur = Executeur(self)
         self.courante = None  # modification affichée : toutes les actions portent sur elle
         self.dossier_affiche = None
+        self.messages = messages.charger()
         self.onglets = []  # modifications gardées, en plus du flux
         self.onglet = None  # celle dont l'onglet est affiché, None pour le flux
         self.en_flux = None  # modification du flux, pendant qu'un onglet est affiché
@@ -251,6 +254,7 @@ class Fenetre(QMainWindow):
             ("compte", "Se connecter…", self._demander_compte, "", None),
             ("deconnecter", "Se déconnecter", self._deconnecter, "", None),
             ("version", "Rechercher une mise à jour…", self._montrer_version, "", None),
+            ("configurer", "Configuration…", self._configurer, "Ctrl+,", "configurer"),
             ("quitter", "Quitter Vigie", self.close, "", None),
             ("precedente", "Précédente", self._precedente, "⌫", "precedente"),
             ("suivante", "Suivante", self._suivante, "Espace", "suivante"),
@@ -318,7 +322,7 @@ class Fenetre(QMainWindow):
 
         filtres = a_remplir("Filtres", lambda m: self._remplir(m, self._choix_filtres()))
         sources = a_remplir("Source du flux", lambda m: self._remplir(m, self._choix_sources()))
-        menu("&Vigie", "compte", "deconnecter", None, "version", None, "quitter")
+        menu("&Vigie", "compte", "deconnecter", None, "configurer", "version", None, "quitter")
         menu("&File", "suivante", "precedente", None, "nouvel_onglet", "onglet", "fermer_onglet", None, "pause", filtres,
              *(() if self.demo else (sources,)))
         menu("&Modification", "revoquer", "avertir", motifs, None, "diff", "recharger")
@@ -591,6 +595,7 @@ class Fenetre(QMainWindow):
         lier("F5", self._actualiser)
         lier("O", lambda: self._garder_onglet(self.courante), True)
         lier("Ctrl+W", self._fermer_affiche)
+        lier("Ctrl+,", self._configurer)
         lier("Ctrl+T", self._ouvrir_onglet)
         lier("Ctrl+Tab", lambda: self.barre_onglets.decaler(1))
         lier("Ctrl+Shift+Tab", lambda: self.barre_onglets.decaler(-1))
@@ -1082,11 +1087,23 @@ class Fenetre(QMainWindow):
     def _remplir_motifs(self, menu):
         m = self.courante
         menu.addAction("Retour et message de bonne foi").setEnabled(False)
-        for i, motif in enumerate(MOTIFS, 1):
-            a = menu.addAction(f"&{i}   {motif.libelle}")
+        motifs = MOTIFS + [Motif(p.nom, p.motif, message=p.message)
+                           for p in self._personnels("avertissement")]
+        for i, motif in enumerate(motifs, 1):
+            # Une esperluette seule soulignerait la lettre suivante.
+            touche = "&" if i < 10 else ""
+            a = menu.addAction(f"{touche}{i}   {motif.libelle.replace('&', '&&')}")
             a.triggered.connect(lambda _=False, x=motif: self._agir_si(m, x))
-        a = menu.addAction(f"&{len(MOTIFS) + 1}   Autre motif…")
+        a = menu.addAction("&0   Autre motif…")
         a.triggered.connect(lambda: self._rediger_motif(m))
+        menu.addSeparator()
+        menu.addAction("Ajouter un message…").triggered.connect(self._configurer)
+
+    def _personnels(self, genre):
+        return [p for p in self.messages if p.genre == genre]
+
+    def _configurer(self):
+        self.messages = configurer(self, self.messages)
 
     def _agir_si(self, m, motif):
         if self.courante is m:
@@ -1128,7 +1145,7 @@ class Fenetre(QMainWindow):
             return
         droits, essai = self.operateur.droits, self.demo or self.reglages.essai
         boite = DialogueSuppression(self, m, dossier.versions, dossier.avertissements,
-                                    "delete" in droits, essai)
+                                    "delete" in droits, essai, self._personnels("suppression"))
         if boite.exec() != QDialog.DialogCode.Accepted:
             return
         demande = DemandeSuppression(
@@ -1152,7 +1169,8 @@ class Fenetre(QMainWindow):
             return
         essai = self.demo or self.reglages.essai
         directe = self._peut("block")
-        boite = (DialogueBlocage if directe else DialogueSignalement)(self, m, essai)
+        boite = (DialogueBlocage(self, m, essai, self._personnels("blocage")) if directe
+                 else DialogueSignalement(self, m, essai, self._personnels("signalement")))
         if boite.exec() != QDialog.DialogCode.Accepted:
             return
         if directe:

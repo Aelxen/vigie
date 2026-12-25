@@ -47,7 +47,7 @@ Vigie démarre en mode **Essai** : elle décrit chaque action sans rien publier.
 | --- | --- |
 | R | Révoquer, ou annuler si la révocation est impossible |
 | E | Faire de même, puis avertir pour vandalisme |
-| M | Choisir un motif, puis laisser {{Maladresse}} |
+| M | Choisir un motif, puis laisser {{Maladresse}} ou un de tes messages |
 | S | Supprimer une nouvelle page, ou demander sa suppression |
 | B | Bloquer le compte, ou le signaler aux administrateurs |
 
@@ -71,6 +71,22 @@ B ouvre le choix de la durée et du motif. Pour un compte temporaire, 3 mois et 
 
 Sans le droit de blocage, B prépare une demande sur [Wikipédia:Vandalisme en cours](https://fr.wikipedia.org/wiki/Wikipédia:Vandalisme_en_cours).
 
+### Tes messages et tes motifs
+
+Le menu Vigie, « Configuration… » (Ctrl+,) permet d'ajouter les tiens. Ils sont proposés à la suite de ceux de frwiki.
+
+| Genre | Où il apparaît | Ce qu'il contient |
+| --- | --- | --- |
+| Avertissement | Touche M | Message à l'auteur, et motif ajouté au résumé si tu veux |
+| Suppression | Touche S | Motif du journal, et message au créateur si tu veux |
+| Blocage | Touche B | Motif du journal, et message à la place de {{Bloqué}} si tu veux |
+| Signalement | Touche B, sans le droit de blocage | Motif de la demande |
+
+- Un message est du wikicode : un texte, ou un modèle comme `{{subst:Mon modèle|1=$page}}`.
+- Vigie remplace `$page`, `$compte`, `$version` (numéro de la modification) et `$duree` (blocage), et ajoute la signature s'il n'y en a pas.
+- Un avertissement personnel ne compte pas dans les niveaux de la touche E, sauf si son modèle porte le marqueur de niveau de frwiki.
+- Ils sont gardés dans `messages.json`, à côté des réglages.
+
 ## Autres raccourcis
 
 | Touche | Effet |
@@ -88,6 +104,7 @@ Sans le droit de blocage, B prépare une demande sur [Wikipédia:Vandalisme en c
 | C | Afficher ou masquer la console |
 | D, A, H | Ouvrir le diff, l'article ou l'historique dans le navigateur |
 | U, T | Ouvrir les contributions ou la discussion du compte |
+| Ctrl+, | Configuration : tes messages et tes motifs |
 | F1 | Aide |
 
 ## Onglets
@@ -183,6 +200,7 @@ Réglages et journal d'erreurs : `%APPDATA%\Vigie` sous Windows, `~/.config/Vigi
 | `vigie/risque.py` | Calcul du score |
 | `vigie/droits.py` | Choix entre révocation et annulation |
 | `vigie/diff.py` | Lecture et affichage des diffs |
+| `vigie/messages.py`, `vigie/configuration.py` | Messages de l'opérateur et leur fenêtre |
 | `vigie/dialogues.py` | Fenêtre d'authentification et autres dialogues |
 | `vigie/fenetre.py`, `volet.py`, `liste.py`, `composants.py`, `icones.py`, `theme.py`, `taches.py` | Interface |
 | `vigie/demo.py` | Données de démonstration |
