@@ -51,6 +51,7 @@ class Fenetre(Disposition, Flux, Gestes, Lecture, Veille, Assistance, QMainWindo
         self._notifications_refusees = False  # droit absent : seule la page de discussion est vue
         self._message_annonce = False
         self._envois = set()  # comptes à qui un message est en train de partir
+        self._nettoyages = set()  # comptes dont le nettoyage se prépare
         self.onglets = []  # modifications gardées, en plus du flux
         self.onglet = None  # celle dont l'onglet est affiché, None pour le flux
         self.en_flux = None  # modification du flux, pendant qu'un onglet est affiché

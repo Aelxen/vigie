@@ -40,6 +40,7 @@ class Ligne(QAbstractButton):
         self.chiffre, self.etat, self.ton = chiffre, etat, ton
         self.icone = icone
         self.bouton = None
+        self.choisie = False
         self.setFixedHeight(42)
         self.setEnabled(ouvrable)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -61,7 +62,7 @@ class Ligne(QAbstractButton):
     def paintEvent(self, _):
         c, p = couleurs(), QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        if self.underMouse() and self.isEnabled():
+        if self.choisie or self.underMouse() and self.isEnabled():
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(QColor(c["survol"]))
             p.drawRoundedRect(self.rect(), 7, 7)

@@ -2,6 +2,12 @@
 
 Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2.0.0 pour un changement qui modifie les habitudes ou les réglages.
 
+## 1.15.0
+
+- **Nettoyer après un blocage** : quand tu bloques un compte, Vigie montre ses modifications encore en place, avec leur score et leur diff. Tu coches les pages à nettoyer, et Vigie les révoque ou les annule une par une. Celles au score élevé sont déjà cochées. Une page modifiée entre-temps n'est pas touchée.
+- **Pages créées par ce compte** : elles sont listées à part, et « Examiner » ouvre chacune dans un onglet, où tu peux la supprimer ou demander sa suppression.
+- **Sans bloquer** : la même fenêtre s'ouvre par le menu Contributeur > « Nettoyer ses modifications… ». Chaque action apparaît dans « Tes actions » et peut y être annulée.
+
 ## 1.14.0
 
 - **Un autre patrouilleur est passé** : si quelqu'un annule la modification que tu examines, ou change la page, Vigie dit qui juste au-dessus du diff, et retire les actions devenues inutiles. À l'ouverture d'un diff, une étiquette signale aussi un retour fait sur la page dans les dix dernières minutes.

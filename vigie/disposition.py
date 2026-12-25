@@ -218,6 +218,8 @@ class Disposition:
             ("contributions", "Ouvrir ses contributions", self._action("U"), "U", "liste"),
             ("discussion", "Ouvrir sa discussion", self._action("T"), "T", "discussion"),
             ("ignorer", "Ignorer jusqu'à la fermeture", self._action("I"), "I", "ignorer"),
+            ("nettoyer", "Nettoyer ses modifications…",
+             lambda: self._nettoyer(self.courante), "", "vider"),
             ("bloquer", "Bloquer", self._action("B"), "B", "bloquer"),
             ("accueil", "Page d'attente…", self._personnaliser_accueil, "", None),
             ("aide", "Raccourcis et icônes", self._aide, "F1", None),
@@ -281,7 +283,7 @@ class Disposition:
         menu("&Modification", "revoquer", "avertir", motifs, "annuler_dernier", None, "apercu", None, "diff", "recharger")
         menu("&Page", "article", "historique", None, "suivre_page", "brouillon", "proteger", "supprimer")
         menu("&Contributeur", "contributions", "discussion", None, "message", "accueillir", None,
-             "suivre_compte", "ignorer", "bloquer")
+             "suivre_compte", "ignorer", "bloquer", "nettoyer")
         menu("&Affichage", "cote_a_cote", "console", "libelles", "sombre", None,
              a_remplir("Panneaux", self._remplir_panneaux), "accueil")
         menu("A&ide", "aide", "nouveautes", "probleme", "code")
@@ -399,6 +401,7 @@ class Disposition:
             bloquer=agir and compte and m.auteur != operateur.nom,
             contributions=compte, discussion=compte, suivre_compte=compte, suivre_page=m,
             message=agir and compte and m.auteur != operateur.nom,
+            nettoyer=agir and compte and m.auteur != operateur.nom,
             accueillir=agir and compte and m.auteur != operateur.nom,
             **dict.fromkeys(("ignorer", "diff", "article", "historique"), m))
         suivis = self.file.suivis

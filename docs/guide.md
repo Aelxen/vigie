@@ -153,6 +153,18 @@ Maj+P lit la protection en place, puis propose un niveau, une durée et un motif
 
 Le panneau « Agir » signale une page souvent annulée : au moins trois comptes dont une modification a été annulée, en deux retours ou plus, sur les cinq derniers jours. Il propose alors Maj+P. Ce n'est qu'un signal : lis l'historique, car il peut s'agir d'un désaccord entre contributeurs. Rien n'apparaît si la page est déjà protégée, ni pour les discussions et les pages du projet.
 
+### Nettoyage après un blocage
+
+Une fois le compte bloqué, Vigie montre ce qu'il laisse en place : les modifications qui sont toujours la dernière version de leur page, et les pages qu'il a créées. Un clic sur une ligne affiche son diff. Coche les pages à nettoyer, puis valide : Vigie les traite une par une, sans envoyer de message.
+
+- Les pages au score de 60 ou plus sont cochées d'avance. Vérifie-les quand même.
+- Les modifications successives du compte sur une page sont annulées ensemble.
+- Une page modifiée entre-temps n'est pas touchée.
+- Une page créée par le compte ne peut pas être révoquée : « Examiner » l'ouvre dans un onglet.
+- Vigie lit les 50 modifications et les 50 créations les plus récentes.
+
+Contributeur > « Nettoyer ses modifications… » ouvre la même fenêtre pour le compte affiché, par exemple s'il est déjà bloqué.
+
 ### Renvoi au brouillon
 
 Ce renvoi est proposé seulement quand la modification affichée crée la page. Maj+B renomme alors l'article en « Utilisateur:Créateur/Brouillon/Titre », avec le motif que tu choisis. Si ce titre est pris, Vigie ajoute « (2) ».
@@ -355,6 +367,7 @@ cd vigie
 | `vigie/flux.py` | Arrivée des modifications, scores et liste |
 | `vigie/lecture.py` | Diff affiché, diffs d'avance et onglets |
 | `vigie/gestes.py` | Actions demandées par l'opérateur |
+| `vigie/nettoyage.py` | Fenêtre de nettoyage après un blocage |
 | `vigie/veille.py` | Notifications et suivis dans la fenêtre |
 | `vigie/assistance.py` | Compte, aide, nouveautés et mises à jour |
 | `vigie/actions.py` | Révocation, annulation et messages |

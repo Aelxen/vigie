@@ -38,6 +38,14 @@ SCENES = [
      "Jeanne Exemple est une botaniste française.",
      "'''Jeanne Exemple''' est une [[Botanique|botaniste]] française."),
 ]
+# Ce que le premier compte laisse en place ailleurs : page, ores, lift wing, avant, après
+RESTES = {
+    800: ("Phare des Embruns", 0.91, 0.98, "Le phare domine la baie.", "Le phare domine la baie. PROUT"),
+    810: ("Port de Kerlouan", 0.72, 0.90, "Le port abrite 40 bateaux.", "Le port abrite 4 000 sous-marins."),
+    820: ("Marée noire de 1978", 0.12, 0.18, "Le pétrole a atteint la cote.",
+          "Le pétrole a atteint la côte."),
+    830: ("Tonton de Kerlouan", 0.88, 0.95, "", "Mon tonton est le roi du phare."),
+}
 ESPACES = {"Utilisateur": 2, "Modèle": 10, "Catégorie": 14}
 CONFIANCE = {"Exemple-Relecteur"}
 OPERATEUR = "Démonstration"
@@ -103,6 +111,9 @@ class ClientDemo:
         })
 
     def _scene(self, revid):
+        if int(revid) in RESTES:
+            page, ores, lift, avant, apres = RESTES[int(revid)]
+            return page, SCENES[0][1], "", ores, lift, [], avant, apres
         return SCENES[(int(revid) - 1000) // 10 % len(SCENES)]
 
     def ecrire(self, *_, **__):
@@ -131,6 +142,8 @@ class ClientDemo:
         if p["action"] == "parse":
             texte = escape(p["text"]).replace("\n", "<br>").replace("{{subst:", "{{<i>subst</i>:")
             return {"parse": {"text": f"<p>{texte}</p>", "templates": []}}
+        if p.get("ucshow"):
+            return {"query": {"usercontribs": self._restes(p["ucuser"], p["ucshow"] == "new")}}
         if p.get("list") == "usercontribs":
             return {"query": {"usercontribs": self._contributions(p["ucuser"])}}
         if p.get("list") == "abuselog":
@@ -145,7 +158,8 @@ class ClientDemo:
             connue = any(e["title"] == p["titles"] for e in self.lignes)
             return {"query": {"pages": [{"title": p["titles"], "missing": not connue}]}}
         if "titles" in p:
-            e = next(x for x in self.lignes if x["title"] == p["titles"])
+            e = next(x for x in self.lignes + self._restes(SCENES[0][1], None)
+                     if x["title"] == p["titles"])
             avant = _iso(self._debut - timedelta(days=3))
             if e["type"] == "new":
                 return {"query": {"pages": [{"revisions": [
@@ -199,6 +213,22 @@ class ClientDemo:
                     ("Insultes fréquentes", "Phare de Kerlouan", "warn", 8),
                     ("Suppression de contenu", "Pointe de Kerlouan", "tag", 9),
                     ("Répétition de caractères", "Pointe de Kerlouan", "disallow", 11)))]
+
+    def _restes(self, nom, creees):
+        """`creees` : seulement les pages créées, seulement les autres, ou None pour tout."""
+        lignes = [{**e, "parentid": e["old_revid"], "size": e["newlen"], "top": True,
+                   "sizediff": e["newlen"] - e["oldlen"]}
+                  for e in reversed(self.lignes) if e["user"] == nom]
+        for i, (revid, (page, ores, _, avant, apres)) in enumerate(RESTES.items()):
+            if nom == SCENES[0][1]:
+                lignes.append({
+                    "revid": revid, "old_revid": revid - 1 if avant else 0, "title": page, "ns": 0,
+                    "parentid": revid - 1 if avant else 0, "user": nom, "comment": "", "tags": [],
+                    "timestamp": _iso(self._debut - timedelta(minutes=9 + 3 * i)), "top": True,
+                    "type": "edit" if avant else "new", "oldlen": len(avant), "newlen": len(apres),
+                    "size": len(apres), "sizediff": len(apres) - len(avant),
+                    "oresscores": {"damaging": {"true": ores, "false": 1 - ores}}})
+        return [e for e in lignes if creees is None or creees == (not e["parentid"])]
 
     def _contributions(self, nom):
         if nom == OPERATEUR:

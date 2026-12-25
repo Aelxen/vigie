@@ -163,6 +163,35 @@ def contributions(client, nom, temporaire=False):
             for c in reponse["query"]["usercontribs"] if c.get("revid")]
 
 
+RESTES_LUS = 50
+
+
+@dataclass(frozen=True)
+class Restes:
+    """Ce qu'un compte laisse derrière lui."""
+
+    modifications: list  # toujours la dernière version de leur page
+    creations: list  # pages qu'il a créées, à examiner une par une
+    partiel: bool  # il en reste de plus anciennes, non lues
+
+
+def restes(client, nom, temporaire=False):
+    """Modifications du compte encore en place et pages créées, de la plus récente."""
+    def lire(genre):
+        reponse = client.lire(
+            action="query", list="usercontribs", ucuser=nom, uclimit=str(RESTES_LUS), ucshow=genre,
+            ucprop="ids|title|timestamp|comment|size|sizediff|flags|tags|oresscores",
+        )
+        return [Modification.depuis_contribution(c, temporaire)
+                for c in reponse["query"]["usercontribs"] if c.get("revid")], "continue" in reponse
+
+    (sommets, suite), (creations, autres) = lire("top"), lire("new")
+    creees = {m.page for m in creations}
+    # Une page qu'il a créée n'a aucune version saine à laquelle revenir.
+    return Restes([m for m in sommets if m.page not in creees and not m.creation], creations,
+                  suite or autres)
+
+
 def filtres(client, nom):
     """Filtres anti-abus déclenchés par le compte, du plus récent au plus ancien."""
     limite = datetime.now(timezone.utc) - timedelta(days=JOURS_FILTRES)

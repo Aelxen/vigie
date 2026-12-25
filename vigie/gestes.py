@@ -4,7 +4,7 @@ import time
 from dataclasses import replace
 from datetime import datetime
 
-from PySide6.QtCore import QPoint, QUrl
+from PySide6.QtCore import QPoint, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QApplication, QDialog
 
@@ -23,8 +23,10 @@ from .actions import (
     message_motif,
     message_prevu,
     message_vandalisme,
+    nettoyer,
     retablir,
 )
+from .api import LimiteAtteinte
 from .configuration import configurer
 from .dialogues import (
     ROBOTS,
@@ -54,8 +56,12 @@ from .moderation import (
     signaler,
     supprimer,
 )
+from .nettoyage import DialogueNettoyage
 from .outils import DialogueApercu
 
+SCORES_NETTOYAGE = 20  # scores demandés à Lift Wing avant de proposer un nettoyage
+ATTENTE_SCORES = 5000  # millisecondes
+REFUS_GENERAUX = {"session", "ratelimited", "blocked", "autoblocked", "readonly"}
 DELAI_LECTURE = 0.6  # une touche tapée trop tôt visait la modification précédente
 
 
@@ -607,15 +613,141 @@ class Gestes:
         else:
             signalement = Signalement(m, boite.motif())
             fonction = lambda: signaler(self.client, signalement, essai)  # noqa: E731
-        self._publier(fonction, lambda bilan: self._blocage_fait(m, bilan),
+        self._publier(fonction, lambda bilan: self._blocage_fait(m, bilan, directe),
                       lambda erreur: self._blocage_en_echec(m, erreur))
 
-    def _blocage_fait(self, m, bilan):
+    def _blocage_fait(self, m, bilan, bloque):
         self._actions_encours -= 1
         self._noter_bilan(m.auteur, "bloquer", bilan, {
             "title": "Spécial:Journal/block", "page": f"Utilisateur:{m.auteur}"})
         self.file.auteurs.pop(m.auteur, None)  # relu, pour afficher son nouvel état
         self.annonce.montrer(bilan.texte, durable=bilan.incident)
+        if bloque:
+            self._lire_restes(m, apres_blocage=True)
+
+    # --- nettoyage ------------------------------------------------------------
+
+    def _nettoyer(self, m):
+        """Propose d'annuler ce que le compte de `m` laisse en place."""
+        if not self._autorise("edit") or not self._peut_ecrire_a(m):
+            return
+        auteur = self.file.auteurs.get(m.auteur)
+        if auteur and auteur.de_confiance and not confirmer(
+                self, f"«\u00a0{m.auteur}\u00a0» est un compte de confiance. Continuer ?"):
+            return
+        self.annonce.montrer(f"Lecture des modifications de «\u00a0{m.auteur}\u00a0»…")
+        self._lire_restes(m)
+
+    def _lire_restes(self, m, apres_blocage=False):
+        nom = m.auteur
+        if nom in self._nettoyages:
+            return
+        self._nettoyages.add(nom)
+
+        def recevoir(restes):
+            if not restes.modifications and not restes.creations:
+                self._nettoyages.discard(nom)
+                if not apres_blocage:
+                    self.annonce.montrer(f"«\u00a0{nom}\u00a0» n'a plus aucune modification en place.")
+                return
+            self._noter_restes(restes, lambda: self._proposer_nettoyage(nom, restes, apres_blocage))
+
+        def echec(erreur):
+            self._nettoyages.discard(nom)
+            journal.noter("Compte", f"modifications de {nom} non lues : {erreur}", "moyen")
+            self.annonce.montrer(f"Modifications de «\u00a0{nom}\u00a0» non lues : {erreur}.",
+                                 "Contributions", lambda: self._ouvrir(
+                                     title=f"Spécial:Contributions/{nom}"), durable=True)
+
+        self.executeur.lancer(lambda: source.restes(self.client, nom, m.temporaire),
+                              recevoir, echec, priorite=2)
+
+    def _noter_restes(self, restes, suite):
+        """Demande les scores manquants, puis continue ; sans attendre un serveur lent."""
+        attendus = {m.revid: m for m in restes.modifications[:SCORES_NETTOYAGE]}
+        fini = False
+
+        def terminer():
+            nonlocal fini
+            if not fini:
+                fini = True
+                suite()
+
+        def recevoir(revid, valeur=None):
+            m = attendus.pop(revid)
+            if not fini:  # la fenêtre déjà ouverte ne change plus
+                m.revocation = valeur
+            if not attendus:
+                terminer()
+
+        if not attendus:
+            terminer()
+            return
+        QTimer.singleShot(ATTENTE_SCORES, terminer)
+        for revid in list(attendus):
+            self.executeur.lancer(lambda r=revid: self.client.score_revocation(r),
+                                  lambda v, r=revid: recevoir(r, v),
+                                  lambda _, r=revid: recevoir(r), priorite=1)
+
+    def _proposer_nettoyage(self, nom, restes, apres_blocage):
+        if not self.isVisible():  # Vigie s'est fermée pendant la lecture des scores
+            return
+        if QApplication.activeModalWidget() or QApplication.activePopupWidget():
+            # Une autre boîte est ouverte : on ne lui passe pas devant.
+            n = len(restes.modifications) + len(restes.creations)
+            self.annonce.montrer(
+                f"«\u00a0{nom}\u00a0» laisse {n} page{'s' if n > 1 else ''} à vérifier.", "Nettoyer",
+                lambda: self._proposer_nettoyage(nom, restes, apres_blocage), durable=True)
+            self._nettoyages.discard(nom)
+            return
+        essai = self.demo or self.reglages.essai
+        boite = DialogueNettoyage(self, nom, restes, self.client, self.executeur, self.c,
+                                  self._peut("rollback"), essai, apres_blocage)
+        boite.examiner.connect(self._ouvrir_dans_onglet)
+        accord = boite.exec() == QDialog.DialogCode.Accepted
+        choix = boite.choix()
+        self._nettoyages.discard(nom)
+        if accord and choix and self.client.connecte:
+            self._nettoyer_suite(nom, choix, len(choix), essai)
+
+    def _nettoyer_suite(self, nom, reste, total, essai, faites=0):
+        """Une page à la fois : un refus général arrête la suite."""
+        m, *suivantes = reste
+        droits = self.operateur.droits
+
+        def continuer(faites, arret=""):
+            if suivantes and not arret and self.client.connecte and self.operateur:
+                self._nettoyer_suite(nom, suivantes, total, essai, faites)
+                return
+            self.contributions.pop(nom, None)
+            self._actualiser_liste()
+            debut = "Essai, rien n'est publié. " if essai else ""
+            texte = (f"{debut}{faites} page{'s' if faites > 1 else ''} sur {total} "
+                     f"nettoyée{'s' if faites > 1 else ''} pour «\u00a0{nom}\u00a0».")
+            if arret:
+                texte += f" Arrêt : {arret}."
+            journal.noter("Action", texte, "direct" if faites == total else "moyen")
+            self.annonce.montrer(texte, "Tes actions", self._montrer_actes,
+                                 durable=faites < total)
+
+        lien = {"title": m.page, "action": "history"}
+
+        def fait(bilan):
+            self._actions_encours -= 1
+            retour = Retablissement(m.page, bilan.revid) if bilan.revid else None
+            self._noter_bilan(m.page, "retour", bilan, lien, retour)
+            if not essai:
+                self.file.retirer(m.revid)
+            continuer(faites + 1)
+
+        def rate(erreur):
+            self._actions_encours -= 1
+            journal.noter("Action", f"« {m.page} » : {erreur}", "eleve")
+            self._noter_acte(m.page, "retour", f"{erreur}.", lien, True)
+            general = isinstance(erreur, LimiteAtteinte) or erreur.code in REFUS_GENERAUX
+            continuer(faites, str(erreur) if general else "")
+
+        self._publier(lambda: nettoyer(self.client, m, droits, essai), fait, rate)
 
     def _blocage_en_echec(self, m, erreur):
         self._actions_encours -= 1

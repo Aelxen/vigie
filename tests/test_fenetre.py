@@ -14,6 +14,7 @@ from vigie.dialogues import (
     Authentification, DialogueBlocage, DialogueBrouillon, DialogueCode, DialogueSignalement, DialogueSuppression, DialogueVersion,
 )
 from vigie.fenetre import Fenetre
+from vigie.nettoyage import DialogueNettoyage
 from vigie.reglages import Reglages
 from vigie.taches import Executeur
 
@@ -392,10 +393,13 @@ def test_bloquer_en_essai(f, monkeypatch):
     m = pret(f)
     vues = []
     accepter(monkeypatch, DialogueBlocage, lambda d: vues.append(d.demande()))
+    restes = []
+    monkeypatch.setattr(DialogueNettoyage, "exec", lambda d: restes.append(d) or 0)
     touche(f, Qt.Key.Key_B)
     attendre(lambda: f.annonce.isVisible())
     assert m.temporaire and vues[0].duree[1] == "3 months"
     assert "Blocage de" in f.annonce.texte.text() and f.courante is m
+    attendre(lambda: restes)  # la suite du blocage
 
 
 def test_blocage_d_un_compte_enregistre_sans_choix_d_office(f):

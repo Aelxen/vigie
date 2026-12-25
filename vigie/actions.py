@@ -225,6 +225,14 @@ def executer(client, demande, droits, essai):
                  message=envoye["edit"].get("newrevid"))
 
 
+def nettoyer(client, m, droits, essai):
+    """Annule `m` si elle est toujours la dernière version de sa page."""
+    serie = source.Serie.depuis_historique(source.historique(client, m.page), m.revid)
+    if serie is None or not serie.au_sommet or serie.derniere != m.revid:
+        raise ErreurApi("La page a changé entre-temps, rien n'a été publié", "perime")
+    return executer(client, Demande(m, serie, Avertissements()), droits, essai)
+
+
 @dataclass(frozen=True)
 class Retablissement:
     """Retour de l'opérateur sur lequel il peut revenir."""
