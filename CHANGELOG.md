@@ -2,6 +2,10 @@
 
 Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2.0.0 pour un changement qui modifie les habitudes ou les réglages.
 
+## 1.3.1
+
+- Le bouton « Ignorer » disparaît des barres du haut et du bas. La touche I et le menu Contributeur restent.
+
 ## 1.3.0
 
 - **Marquer comme relue** (K), en haut et en bas de la fenêtre. Avec le droit de relire, la modification est aussi marquée sur frwiki pour les autres patrouilleurs. Sinon, elle est lue dans Vigie seulement.

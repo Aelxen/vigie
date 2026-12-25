@@ -42,7 +42,7 @@ def actives(f):
 def test_icones_grisees_selon_la_situation(f):
     assert actives(f) == {"suivante", "recharger"}
     navigation = {"suivante", "relue", "onglet", "diff", "article", "historique", "recharger", "contributions",
-                  "discussion", "ignorer", "bloquer"}
+                  "discussion", "bloquer"}
     ouvrir(f, "Rivière Aubrette")
     assert actives(f) == navigation | {"revoquer", "avertir", "motiver"}
     assert f.menu_motifs.menuAction().isEnabled()

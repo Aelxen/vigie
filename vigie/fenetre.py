@@ -53,7 +53,7 @@ FICHES = [("score", "Score"), ("retour", "Agir"), ("compte", "Compte"),
 LIBELLES = {  # sous les icônes de la barre
     "precedente": "Précédente", "suivante": "Suivante", "relue": "Relue", "onglet": "Onglet",
     "revoquer": "Révoquer", "avertir": "Avertir", "motiver": "Motif",
-    "discussion": "Discussion", "contributions": "Contributions", "ignorer": "Ignorer",
+    "discussion": "Discussion", "contributions": "Contributions",
     "bloquer": "Bloquer", "brouillon": "Brouillon", "supprimer": "Supprimer",
     "diff": "Diff", "article": "Article", "historique": "Historique", "recharger": "Actualiser",
 }
@@ -422,7 +422,7 @@ class Fenetre(QMainWindow):
         barre, h = cadre("panneau", (8, 4, 8, 4), 2, horizontal=True)
         self.icones, self.groupes_icones = {}, []
         for groupe in (("precedente", "suivante", "relue", "onglet"), ("revoquer", "avertir", "motiver"),
-                       ("discussion", "contributions", "ignorer", "bloquer"), ("brouillon", "supprimer"),
+                       ("discussion", "contributions", "bloquer"), ("brouillon", "supprimer"),
                        ("diff", "article", "historique", "recharger")):
             if self.icones:
                 h.addSpacing(6)
@@ -622,7 +622,7 @@ class Fenetre(QMainWindow):
         self.barre_actions, h = cadre("transparent", (14, 10, 14, 10), 2, horizontal=True)
         self.boutons_repliables = []
 
-        icones = {"precedente": "precedente", "suivante": "suivante", "ignorer": "ignorer",
+        icones = {"precedente": "precedente", "suivante": "suivante",
                   "comparer": "diff", "relue": "relue", "article": "article", "historique": "historique"}
 
         def ajouter(texte, icone, touche, genre="nu", action=None):
@@ -640,7 +640,6 @@ class Fenetre(QMainWindow):
         ajouter("Article", "article", "A").setToolTip("Ouvrir l'article dans le navigateur")
         ajouter("Historique", "historique", "H").setToolTip("Ouvrir l'historique dans le navigateur")
         h.addStretch(1)
-        ajouter("Ignorer", "ignorer", "I").setToolTip("Ignorer ce compte jusqu'à la fermeture")
         self.bouton_relue = ajouter("Relue", "relue", "K")
         self.bouton_relue.setToolTip("Marquer comme relue et passer à la suite")
         h.addSpacing(6)
@@ -655,8 +654,8 @@ class Fenetre(QMainWindow):
         for b in boutons:
             b.compacter(False)
         reste = disponible - sum(b.sizeHint().width() + 3 for b in boutons)
-        precedente, *centre, ignorer, relue = self.boutons_repliables
-        for b in (*centre, ignorer, precedente, relue, self.bouton_suivante):
+        precedente, *centre, relue = self.boutons_repliables
+        for b in (*centre, precedente, relue, self.bouton_suivante):
             if reste >= 0:
                 break
             large = b.sizeHint().width()
