@@ -18,7 +18,7 @@ from . import VERSION, genres, journal, maj, source
 from .actions import MOTIFS, Demande, executer
 from .api import LimiteAtteinte
 from .attente import FileAttente
-from .commandes import Commandes
+from .commandes import TEINTES, Commandes, icone_menu
 from .composants import Annonce, Bouton, Flot, Icone, Point, Puce, Segments, cadre, etiquette, vider
 from .console import Console
 from .dialogues import (
@@ -456,8 +456,11 @@ class Fenetre(QMainWindow):
         self.barre_actions, h = cadre("transparent", (14, 10, 14, 10), 2, horizontal=True)
         self.boutons_repliables = []
 
+        icones = {"precedente": "precedente", "suivante": "suivante", "ignorer": "ignorer",
+                  "comparer": "diff", "article": "article", "historique": "historique"}
+
         def ajouter(texte, icone, touche, genre="nu", action=None):
-            b = Bouton(texte, icone, touche, genre)
+            b = Bouton(texte, icone, touche, genre, teinte=TEINTES[icones[icone]])
             b.clicked.connect(action or self._action(touche))
             h.addWidget(b)
             if genre != "plein":
@@ -550,6 +553,8 @@ class Fenetre(QMainWindow):
         self.c = accorder(self.reglages.theme)
         sombre = self.c["sombre"]
         self.setStyleSheet(feuille(self.c))
+        self.commandes.peindre(self.c)
+        self.menu_motifs.setIcon(icone_menu("message", self.c[TEINTES["motiver"]]))
         self.bouton_theme.changer(icone="soleil" if sombre else "lune")
         self.vue.viewport().update()
         self._afficher_diff()

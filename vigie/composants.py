@@ -40,9 +40,10 @@ def _police(base, delta=0.0, graisse=None):
 class Bouton(QAbstractButton):
     """Bouton à icône, texte et touche. Genres : plein, secondaire ou nu."""
 
-    def __init__(self, texte="", icone=None, touche="", genre="nu", description=""):
+    def __init__(self, texte="", icone=None, touche="", genre="nu", description="", teinte=None):
         super().__init__()
         self.icone, self.touche, self.genre = icone, touche, genre
+        self.teinte = teinte  # couleur du thème pour l'icône, sinon celle du texte
         self.repliable = False  # texte et touche, ou icône seule si la place manque
         self.compact = False
         self.setText(texte)
@@ -123,7 +124,10 @@ class Bouton(QAbstractButton):
         x = (self.width() - sum(parts) - 8 * (len(parts) - 1)) / 2
         police, petite = self._polices()
         if li:
-            dessiner(p, self.icone, QRectF(x, (self.height() - 18) / 2, 18, 18), encre)
+            couleur = c[self.teinte] if self.teinte and actif and self.genre != "plein" else encre
+            cote = 20 if self.teinte and not lt else 18  # une icône seule et colorée ressort
+            dessiner(p, self.icone, QRectF(x - (cote - 18) / 2, (self.height() - cote) / 2, cote, cote),
+                     couleur, 2 if self.teinte else 1.7)
             x += li + 8
         if lt:
             p.setFont(police)

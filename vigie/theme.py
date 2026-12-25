@@ -15,6 +15,7 @@ CLAIR = {
     "eleve": "#c4281c", "eleve_fond": "#fce9e6", "moyen": "#8f5600", "moyen_fond": "#fbefd9",
     "faible": "#3f6b54", "faible_fond": "#e6f1ea",
     "info": "#1f5fbf", "info_fond": "#e4eefb", "direct": "#1f9254",
+    "violet": "#7a45c8", "turquoise": "#0b7f8a", "orange": "#c75a00",
     "retrait": "#fdf1ec", "retrait_vif": "#f8c9b8", "retrait_encre": "#8a2a0d",
     "ajout": "#ebf5fd", "ajout_vif": "#b4daf6", "ajout_encre": "#0b4672",
 }
@@ -26,6 +27,7 @@ SOMBRE = {
     "eleve": "#ff7a6e", "eleve_fond": "#3d1f1d", "moyen": "#f0b252", "moyen_fond": "#37290f",
     "faible": "#86b89b", "faible_fond": "#1b2d24",
     "info": "#82b4ff", "info_fond": "#17294a", "direct": "#4fce88",
+    "violet": "#b99aff", "turquoise": "#4fd0d9", "orange": "#ff9d4d",
     "retrait": "#2b1c18", "retrait_vif": "#71341f", "retrait_encre": "#ffcdb8",
     "ajout": "#142534", "ajout_vif": "#1d5480", "ajout_encre": "#c4e4fc",
 }

@@ -105,7 +105,7 @@ class Volet(QScrollArea):
         self.revenir = Bouton("", touche="R", genre="secondaire")
         self.avertir = Bouton("", touche="E", genre="secondaire")
         self.motiver = Bouton("Avec un motif", touche="M", genre="secondaire")
-        self.supprimer = Bouton("", "corbeille", touche="S", genre="secondaire")
+        self.supprimer = Bouton("", "corbeille", touche="S", genre="secondaire", teinte="eleve")
         for b in (self.revenir, self.avertir, self.motiver, self.supprimer):
             b.clicked.connect(lambda _=False, t=b.touche: actions[t]())
             corps_retour.addWidget(b)

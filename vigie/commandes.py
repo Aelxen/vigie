@@ -1,9 +1,29 @@
 """Commandes partagées par la barre de menus et la barre d'icônes."""
 
-from PySide6.QtCore import QObject
-from PySide6.QtGui import QAction
+from PySide6.QtCore import QObject, Qt
+from PySide6.QtGui import QAction, QIcon, QPainter, QPixmap
 
 from .composants import Bouton
+from .icones import dessiner
+
+# Une couleur par famille ; le rouge reste aux actions les plus lourdes.
+TEINTES = {
+    "precedente": "info", "suivante": "info",
+    "revoquer": "orange", "avertir": "eleve", "motiver": "violet",
+    "discussion": "turquoise", "contributions": "turquoise", "ignorer": "moyen",
+    "bloquer": "eleve", "supprimer": "eleve",
+    "diff": "info", "article": "direct", "historique": "violet", "recharger": "direct",
+}
+
+
+def icone_menu(nom, couleur):
+    """Icône de menu, dessinée en grand pour rester nette sur tous les écrans."""
+    image = QPixmap(48, 48)
+    image.fill(Qt.GlobalColor.transparent)
+    p = QPainter(image)
+    dessiner(p, nom, image.rect(), couleur, 2)
+    p.end()
+    return QIcon(image)
 
 
 class Commandes(QObject):
@@ -35,6 +55,12 @@ class Commandes(QObject):
         a.setText(f"{texte}\t{touche}" if touche else texte)
         a.setToolTip(f"{texte} ({touche})" if touche else texte)
 
+    def peindre(self, couleurs):
+        """Accorde les icônes des menus au thème."""
+        for cle, teinte in TEINTES.items():
+            a = self._actes[cle]
+            a.setIcon(icone_menu(a.property("icone"), couleurs[teinte]))
+
     def permettre(self, **etats):
         for cle, possible in etats.items():
             self._actes[cle].setEnabled(bool(possible))
@@ -42,7 +68,8 @@ class Commandes(QObject):
     def bouton(self, cle):
         """Bouton à icône lié à la commande."""
         a = self._actes[cle]
-        b = Bouton("", a.property("icone"), description=a.toolTip())
+        b = Bouton("", a.property("icone"), description=a.toolTip(),
+                   teinte=TEINTES.get(cle))
 
         def suivre():
             b.setEnabled(a.isEnabled())
