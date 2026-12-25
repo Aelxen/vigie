@@ -2,6 +2,10 @@
 
 Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2.0.0 pour un changement qui modifie les habitudes ou les réglages.
 
+## 1.6.3
+
+- Correction d'un plantage qui pouvait survenir au changement de fenêtre, après avoir ouvert puis fermé une boîte de dialogue.
+
 ## 1.6.2
 
 - En thème sombre, les annonces, les infobulles et la notification de mise à jour ne sont plus blanches. Les cases à cocher suivent aussi le thème.

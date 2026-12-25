@@ -29,7 +29,7 @@ from .console import Console
 from .configuration import configurer
 from .dialogues import (
     ROBOTS, Authentification, DialogueBlocage, DialogueMotif, DialogueSignalement,
-    DialogueBrouillon, DialogueSuppression, DialogueVersion, confirmer,
+    DialogueBrouillon, DialogueSuppression, DialogueVersion, Fugace, confirmer,
 )
 from .diff import en_html
 from .direct import SOURCES
@@ -2008,7 +2008,7 @@ class Fenetre(QMainWindow):
             puce.reductible = False
             return puce
 
-        boite = QDialog(self)
+        boite = Fugace(self)
         boite.setWindowTitle("Aide")
         v = QVBoxLayout(boite)
         v.setContentsMargins(26, 22, 26, 20)

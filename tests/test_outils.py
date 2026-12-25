@@ -226,3 +226,34 @@ def test_version_publiee(monkeypatch):
         maj._lire_publication("{}")
 
 
+
+
+def test_boite_fermee_detruite_par_qt_seul(f):  # noqa: F811
+    """Le ramasse-miettes la détruisait parfois pendant un parcours de Qt : plantage."""
+    import gc
+
+    from PySide6.QtCore import QEvent, QTimer
+    from PySide6.QtWidgets import QApplication, QDialog
+
+    from vigie import dialogues
+
+    detruites = []
+
+    class Boite(dialogues.Dialogue):
+        def __init__(self):
+            super().__init__(f, "Essai", "Essai")
+            self.boucle = lambda: self  # cycle, comme en font les signaux reliés
+            self.destroyed.connect(lambda: detruites.append(True))
+
+    def ouvrir():
+        boite = Boite()
+        QTimer.singleShot(0, boite.reject)
+        assert boite.exec() == QDialog.DialogCode.Rejected
+        assert boite.windowTitle() == "Essai"  # encore lisible par l'appelant
+
+    ouvrir()
+    gc.collect()
+    assert not detruites
+    QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    attendre(lambda: detruites)
+    assert not dialogues._ouvertes

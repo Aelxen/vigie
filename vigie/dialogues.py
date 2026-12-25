@@ -18,7 +18,27 @@ from .moderation import (
 ROBOTS = "https://fr.wikipedia.org/wiki/Special:BotPasswords"
 
 
-class Dialogue(QDialog):
+_ouvertes = {}  # identité -> boîte, gardée jusqu'à sa destruction par Qt
+
+
+class Fugace(QDialog):
+    """Boîte détruite par Qt une fois fermée, et par lui seul.
+
+    `exec` de PySide retire la boîte à sa fenêtre pour la confier à Python. Le
+    ramasse-miettes la détruirait alors à un moment quelconque, parfois pendant que Qt
+    parcourt les éléments de la fenêtre : Vigie planterait.
+    """
+
+    def exec(self):
+        _ouvertes[id(self)] = self
+        self.destroyed.connect(lambda _=None, i=id(self): _ouvertes.pop(i, None))
+        try:
+            return super().exec()
+        finally:
+            self.deleteLater()  # au prochain tour de boucle : l'appelant peut encore la lire
+
+
+class Dialogue(Fugace):
     """Base des boîtes de dialogue : titre, contenu, deux boutons."""
 
     def __init__(self, parent, fenetre, titre):
