@@ -40,6 +40,7 @@ class Executeur(QObject):
         self._groupe.setMaxThreadCount(3)  # simultanéité conseillée par Wikimedia
         self._numeros = itertools.count(1)
         self._encours = {}
+        self._arrete = False
 
     def lancer(self, fonction, suite, echec=None, priorite=0):
         tache = _Tache(next(self._numeros), fonction)
@@ -50,16 +51,23 @@ class Executeur(QObject):
 
     @Slot(int, object, object)
     def _terminer(self, numero, resultat, erreur):
-        if numero not in self._encours:  # réponse arrivée après la fermeture
-            return
         _, suite, echec = self._encours.pop(numero)
+        if self._arrete:
+            return
         if erreur is None:
             suite(resultat)
         elif echec:
             echec(erreur)
 
     def arreter(self):
-        self._encours.clear()
+        """Oublie les réponses à venir, sans attendre les requêtes en cours.
+
+        Une requête peut durer 30 secondes, et détruire l'exécuteur les attend toutes :
+        il faut le garder jusqu'à la sortie du programme.
+        """
+        self._arrete = True
         self._groupe.clear()
-        self.blockSignals(True)
-        self._groupe.waitForDone(3000)
+
+    def presser(self):
+        """Lance tout de suite les tâches qui attendaient la fin d'une autre."""
+        self._groupe.setMaxThreadCount(8)

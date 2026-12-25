@@ -2,6 +2,12 @@
 
 Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2.0.0 pour un changement qui modifie les habitudes ou les réglages.
 
+## 1.6.4
+
+- Fermer Vigie après avoir ouvert une boîte de dialogue ne peut plus la faire planter.
+- Vigie se ferme tout de suite. Elle attendait la fin des requêtes en cours, jusqu'à 30 secondes, et pouvait planter ensuite. Une publication déjà lancée va toujours à son terme.
+- La fenêtre principale s'ouvre sans attendre la recherche de mise à jour.
+
 ## 1.6.3
 
 - Correction d'un plantage qui pouvait survenir au changement de fenêtre, après avoir ouvert puis fermé une boîte de dialogue.

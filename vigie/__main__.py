@@ -25,7 +25,7 @@ def authentifier(client, reglages):
     boite = Authentification(client, reglages, executeur)
     boite.setStyleSheet(feuille(accorder(reglages.theme)))
     accepte = boite.exec() == QDialog.DialogCode.Accepted
-    executeur.arreter()
+    executeur.arreter()  # la boîte le garde : le détruire attendrait ses requêtes
     return boite if accepte else None
 
 
@@ -52,6 +52,20 @@ def diagnostiquer():
         else:
             print(f"{nom} : joignable")
     return int(echecs > 0)
+
+
+def quitter(code):
+    """Met fin au programme sans attendre les lectures en cours.
+
+    Fenetre.closeEvent a déjà attendu les publications et enregistré les réglages. Une
+    sortie ordinaire figerait Vigie jusqu'à 30 secondes, puis arrêterait Python sous des
+    fils encore actifs, ce qui peut planter.
+    """
+    logging.shutdown()
+    for flux in (sys.stdout, sys.stderr):
+        if flux:  # absents d'une application Windows sans console
+            flux.flush()
+    os._exit(code)
 
 
 def main():
@@ -89,14 +103,14 @@ def main():
     if not arguments.demo:
         boite = authentifier(client, reglages)
         if boite is None:
-            return 0
+            quitter(0)
     fenetre = Fenetre(client, reglages, demo=arguments.demo)
     fenetre.show()
     app.setQuitOnLastWindowClosed(True)
     fenetre.demarrer()
     if boite and boite.non_gardee:
         fenetre.signaler_non_gardee()
-    return app.exec()
+    quitter(app.exec())
 
 
 if __name__ == "__main__":

@@ -181,6 +181,7 @@ class Fenetre(QMainWindow):
         self._appliquer_theme()
         QApplication.styleHints().colorSchemeChanged.connect(self._appliquer_theme)
 
+        self._minuteries = [self.console.minuterie]
         self.minuterie_flux = self._minuterie(self._lire_flux)
         self.minuterie_fond = self._minuterie(self._completer, 1500)
         self.minuterie_relecture = self._minuterie(self._relire, 60_000)
@@ -193,6 +194,7 @@ class Fenetre(QMainWindow):
         m.timeout.connect(action)
         if delai:
             m.setInterval(delai)
+        self._minuteries.append(m)
         return m
 
     def demarrer(self):
@@ -2124,10 +2126,12 @@ class Fenetre(QMainWindow):
         self.reglages.disposition = self.atelier.etat()
         self.reglages.fenetre = bytes(self.saveGeometry().toBase64()).decode()
         self.reglages.enregistrer()
-        for m in self.findChildren(QTimer):
+        for m in self._minuteries:
             m.stop()
         # Une révocation demandée juste avant de fermer doit aller à son terme.
         self.hide()
+        if self._actions_encours:
+            self.executeur.presser()
         limite = time.monotonic() + 40
         while self._actions_encours and time.monotonic() < limite:
             QApplication.processEvents()
