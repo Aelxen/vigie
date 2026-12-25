@@ -8,6 +8,8 @@ Surveillance des modifications récentes de Wikipédia en français. Elle trie l
 2. Double-clique sur `Lancer Vigie.bat`. Le premier lancement installe l'interface dans le dossier de Vigie.
 3. Connecte-toi dans la fenêtre d'authentification, ou choisis « Consulter sans connexion ».
 
+Si tu as copié Vigie avec `git clone`, `Lancer Vigie.bat` récupère la dernière version avant de s'ouvrir. Tes changements locaux ne sont jamais écrasés. Avec le zip, remplace le dossier à la main.
+
 `Essayer la demonstration.bat` ouvre Vigie avec des pages et des comptes inventés, sans contacter Wikipédia.
 
 ## Connexion
