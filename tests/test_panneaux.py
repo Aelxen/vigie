@@ -1,3 +1,4 @@
+import pytest
 from PySide6.QtCore import QRect, Qt
 from PySide6.QtWidgets import QMenu
 
@@ -72,34 +73,35 @@ def test_menu_des_motifs_sans_le_panneau_agir(f):  # noqa: F811
     assert f.texte.rect().contains(f.texte.mapFromGlobal(menu.point))
 
 
-def test_panneaux_cote_a_cote_sans_chevauchement(f):  # noqa: F811
-    p = f.atelier.panneaux
-    f.resize(1050, 700)
-    f.atelier.addDockWidget(Zone.BottomDockWidgetArea, p["contributions"])
-    f.atelier.splitDockWidget(p["console"], p["contributions"], Qt.Orientation.Horizontal)
-    attendre(lambda: p["console"].geometry().right() < p["contributions"].x())
-    assert p["contributions"].geometry().right() < p["score"].x()
-
-
-def test_fenetre_elargie_si_les_panneaux_le_demandent(f, monkeypatch):  # noqa: F811
+@pytest.fixture
+def grand_ecran(f, monkeypatch):  # noqa: F811
+    """La largeur utile ne dépend ni de l'écran ni des polices de la machine."""
     class Ecran:
         def availableGeometry(self):
-            return QRect(0, 0, 1920, 1080)
+            return QRect(0, 0, 4000, 2000)
 
     monkeypatch.setattr(f, "screen", Ecran)
+    return f
+
+
+def test_panneaux_cote_a_cote_sans_chevauchement(grand_ecran):
+    f = grand_ecran  # noqa: F811
     p = f.atelier.panneaux
     f.resize(1050, 700)
-    for nom in ("contributions", "versions"):
+    for nom in ("versions", "contributions"):
         f.atelier.addDockWidget(Zone.BottomDockWidgetArea, p[nom])
         f.atelier.splitDockWidget(p["console"], p[nom], Qt.Orientation.Horizontal)
     attendre(lambda: f.width() >= f.minimumWidth() > 1050)
+    rang = [p[nom] for nom in ("liste", "console", "contributions", "versions", "score")]
+    attendre(lambda: all(a.geometry().right() < b.x() for a, b in zip(rang, rang[1:])))
 
 
-def test_barre_de_la_console_se_replie(f):  # noqa: F811
-    _, filtres, copier, effacer = f.console.entete
-    f.resize(1400, 860)
-    attendre(lambda: effacer.isVisible())
+def test_barre_de_la_console_se_replie(grand_ecran):
+    f = grand_ecran  # noqa: F811
+    effacer = f.console.entete[-1]
+    f.resize(2600, 860)
+    attendre(lambda: all(w.isVisible() for w in f.console.entete))
     f.resize(1050, 700)
     attendre(lambda: not effacer.isVisible())
-    f.resize(1400, 860)
-    attendre(lambda: filtres.isVisible() and copier.isVisible() and effacer.isVisible())
+    f.resize(2600, 860)
+    attendre(lambda: all(w.isVisible() for w in f.console.entete))
