@@ -164,7 +164,7 @@ def test_action_en_echec_remet_la_modification(f, monkeypatch):
     def refus(*_):
         raise ErreurApi("La page a changé")
 
-    monkeypatch.setattr("vigie.fenetre.executer", refus)
+    monkeypatch.setattr("vigie.gestes.executer", refus)
     touche(f, Qt.Key.Key_R)
     attendre(lambda: "a changé" in f.annonce.texte.text())
     assert m.revid in f.file.modifications
@@ -422,7 +422,7 @@ def test_sans_les_droits(f, monkeypatch):
     assert f.volet.bloquer.text() == "Signaler"
     motifs = []
     accepter(monkeypatch, DialogueSignalement, lambda d: motifs.append(d.motif()))
-    monkeypatch.setattr("vigie.fenetre.signaler", lambda *a: Bilan("Signalé."))
+    monkeypatch.setattr("vigie.gestes.signaler", lambda *a: Bilan("Signalé."))
     f.annonce.hide()
     touche(f, Qt.Key.Key_B)
     attendre(lambda: f.annonce.isVisible())

@@ -4,7 +4,7 @@ import pytest
 from test_onglets import f  # noqa: F401
 
 from vigie import VERSION, nouveautes
-from vigie import fenetre as module
+from vigie import assistance
 
 JOURNAL = "# Journal\n\nTexte.\n\n## 1.10.0\n\n- **Dix**\n\n## 1.9.1\n\n- Neuf un\n\n## 1.9.0\n- Neuf\n"
 
@@ -36,7 +36,7 @@ def test_versions_installees_depuis(journal):
 @pytest.fixture
 def montrees(monkeypatch):
     vues = []
-    monkeypatch.setattr(module.DialogueNouveautes, "exec",
+    monkeypatch.setattr(assistance.DialogueNouveautes, "exec",
                         lambda d: (vues.append(d.texte.toPlainText()), d.deleteLater()))
     return vues
 

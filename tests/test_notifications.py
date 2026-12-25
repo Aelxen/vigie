@@ -10,7 +10,7 @@ from test_coeur import Faux, mod
 from test_onglets import attendre, f  # noqa: F401
 from test_outils import compte
 
-from vigie import fenetre as module
+from vigie import gestes
 from vigie import source
 from vigie.actes import Acte, PanneauActes
 from vigie.actions import Bilan, Retablissement
@@ -71,7 +71,7 @@ def repondre(monkeypatch, accord=True, cocher=True):
         boite.retrait.setChecked(cocher)
         return QDialog.DialogCode.Accepted if accord else QDialog.DialogCode.Rejected
 
-    monkeypatch.setattr(module.DialogueRetablissement, "exec", exec_)
+    monkeypatch.setattr(gestes.DialogueRetablissement, "exec", exec_)
     return vues
 
 
@@ -84,7 +84,7 @@ def test_revenir_sur_une_revocation(f, monkeypatch):  # noqa: F811
     # La seconde page a été modifiée depuis.
     assert boutons(f) == ["Pointe de Kerlouan"] and f.commandes["annuler_dernier"].isEnabled()
     demandes = []
-    monkeypatch.setattr(module, "retablir",
+    monkeypatch.setattr(gestes, "retablir",
                         lambda c, r, nom, essai: demandes.append((r, essai)) or Bilan("Fait.", 960))
     monkeypatch.setattr(f, "demo", False)
     f.reglages.essai = False
@@ -114,7 +114,7 @@ def test_revenir_en_echec(f, monkeypatch, code, reste):  # noqa: F811
     def refuser(*_):
         raise ErreurApi("Refusé", code)
 
-    monkeypatch.setattr(module, "retablir", refuser)
+    monkeypatch.setattr(gestes, "retablir", refuser)
     repondre(monkeypatch)
     f._annuler_dernier()
     attendre(lambda: f.actes)

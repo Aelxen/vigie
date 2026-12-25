@@ -91,10 +91,10 @@ def test_memoire_jamais_donnee_au_systeme():
 
 
 def test_rapport_montre_avant_le_ticket(f, monkeypatch):  # noqa: F811
-    from vigie import fenetre, outils
+    from vigie import assistance, outils
 
     ouverts, vus = [], []
-    monkeypatch.setattr(fenetre.QDesktopServices, "openUrl", lambda u: ouverts.append(u))
+    monkeypatch.setattr(assistance.QDesktopServices, "openUrl", lambda u: ouverts.append(u))
 
     def montrer(d):
         vus.append(d.rapport)

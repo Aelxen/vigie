@@ -1,10 +1,10 @@
-"""Liste des modifications : modèle et dessin des lignes."""
+"""Liste des modifications : vue, modèle et dessin des lignes."""
 
 from datetime import datetime, timezone
 
-from PySide6.QtCore import QAbstractListModel, QRectF, QSize, Qt
+from PySide6.QtCore import QAbstractListModel, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter
-from PySide6.QtWidgets import QStyle, QStyledItemDelegate
+from PySide6.QtWidgets import QAbstractScrollArea, QListView, QStyle, QStyledItemDelegate
 
 from . import genres
 from .icones import dessiner
@@ -143,3 +143,22 @@ class DessinLigne(QStyledItemDelegate):
             x += 21
         ligne(r.top() + 32, petit, c["discret"], auteur, ecart(m.ecart), x - gauche + 3)
         p.restore()
+
+
+class Liste(QListView):
+    garder = Signal(object)  # clic du milieu sur une ligne
+
+    def mousePressEvent(self, evenement):
+        # Seul le clic gauche choisit une ligne ; les autres n'ouvrent rien d'eux-mêmes.
+        if evenement.button() == Qt.MouseButton.LeftButton:
+            super().mousePressEvent(evenement)
+        elif evenement.button() == Qt.MouseButton.MiddleButton:
+            index = self.indexAt(evenement.position().toPoint())
+            if index.isValid():
+                self.garder.emit(index.data(ModeleListe.ROLE))
+
+    def focusInEvent(self, evenement):
+        # QListView choisirait ici la première ligne, avant même que les scores
+        # l'aient classée. On garde le reste du comportement.
+        QAbstractScrollArea.focusInEvent(self, evenement)
+        self.viewport().update()

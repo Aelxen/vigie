@@ -7,7 +7,7 @@ from PySide6.QtWidgets import QScrollArea
 from test_onglets import attendre, f  # noqa: F401
 from test_outils import compte
 
-from vigie import fenetre as module
+from vigie import assistance, source
 
 
 def test_aide_tient_a_l_ecran(f, monkeypatch):  # noqa: F811
@@ -18,7 +18,7 @@ def test_aide_tient_a_l_ecran(f, monkeypatch):  # noqa: F811
         vues.append((boite.height(), zone.widget().sizeHint(), zone.minimumWidth()))
         boite.deleteLater()
 
-    monkeypatch.setattr(module.Fugace, "exec", montrer)
+    monkeypatch.setattr(assistance.Fugace, "exec", montrer)
     f._aide()
     [(hauteur, contenu, largeur)] = vues
     assert hauteur <= 640 and hauteur < f.screen().availableGeometry().height()
@@ -66,7 +66,7 @@ def test_actions_rangees_sans_trou(f):  # noqa: F811
 
 def test_modification_trop_ancienne(f):  # noqa: F811
     compte(f, "~2026-90001-12")
-    f.dossier_affiche = module.source.Dossier([], None, [], f.dossier_affiche.avertissements)
+    f.dossier_affiche = source.Dossier([], None, [], f.dossier_affiche.avertissements)
     f._afficher_fiche()
     assert "trop ancienne" in f.volet.action.text() and not f.volet.bloquer.isHidden()
 

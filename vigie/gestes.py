@@ -1,0 +1,626 @@
+"""Ce que l'opérateur publie : retours, messages, suppressions, protections et blocages."""
+
+import time
+from dataclasses import replace
+from datetime import datetime
+
+from PySide6.QtCore import QPoint, QUrl
+from PySide6.QtGui import QDesktopServices
+from PySide6.QtWidgets import QApplication, QDialog
+
+from . import journal, source
+from .actes import Acte, fusionner, marquer
+from .actions import (
+    MOTIFS,
+    Demande,
+    Envoi,
+    Motif,
+    Retablissement,
+    envoyer,
+    executer,
+    marquer_relues,
+    message_accueil,
+    message_motif,
+    message_prevu,
+    message_vandalisme,
+    retablir,
+)
+from .configuration import configurer
+from .dialogues import (
+    ROBOTS,
+    DialogueBlocage,
+    DialogueBrouillon,
+    DialogueDemandeProtection,
+    DialogueMotif,
+    DialogueProtection,
+    DialogueRetablissement,
+    DialogueSignalement,
+    DialogueSuppression,
+    confirmer,
+)
+from .droits import Action, choisir_action
+from .modele import AUTEUR_MASQUE, Avertissements
+from .moderation import (
+    DemandeBrouillon,
+    DemandeSuppression,
+    Signalement,
+    bloquer,
+    createur,
+    demander_protection,
+    est_creation,
+    proteger,
+    refus_brouillon,
+    renvoyer_au_brouillon,
+    signaler,
+    supprimer,
+)
+from .outils import DialogueApercu
+
+DELAI_LECTURE = 0.6  # une touche tapée trop tôt visait la modification précédente
+
+
+class Gestes:
+    """Partie de `Fenetre`, qui réunit toutes ces classes."""
+
+    # --- actions sur frwiki ---------------------------------------------------
+
+    def _choisir_essai(self, essai):
+        self.reglages.essai = essai
+        self.reglages.enregistrer()
+        self.annonce.montrer(
+            "Mode essai : les actions sont décrites, rien n'est publié." if essai
+            else "Mode réel : tes actions sont publiées tout de suite sur frwiki."
+        )
+
+    def _agir(self, vandalisme=False, motif=None):
+        m, dossier = self.courante, self.dossier_affiche
+        if not m:
+            return
+        if not self.client.connecte or not self.operateur:
+            self._demander_compte()
+            return
+        if not dossier or time.monotonic() - self._diff_visible_depuis < DELAI_LECTURE:
+            return
+        if m.supprimee:
+            self.annonce.montrer("Cette page n'existe plus.")
+            return
+        if not dossier.serie:
+            self.annonce.montrer("Modification trop ancienne : passe par l'historique.")
+            return
+        decision = choisir_action(self.operateur.droits, dossier.serie)
+        if decision.action is Action.AUCUNE:
+            self.annonce.montrer(decision.motif)
+            return
+        auteur = self.file.auteurs.get(m.auteur)
+        soi_meme = m.auteur == self.operateur.nom
+        if soi_meme:
+            question = "C'est ta propre modification. L'annuler ?"
+        elif auteur and auteur.de_confiance:
+            question = f"«\u00a0{m.auteur}\u00a0» est un compte de confiance. Continuer ?"
+        else:
+            question = ""
+        if question and not confirmer(self, question):
+            return
+        if self.courante is not m:  # la liste a pu changer pendant la question
+            return
+        demande = Demande(m, dossier.serie, dossier.avertissements,
+                          vandalisme and not soi_meme, None if soi_meme else motif)
+        droits = self.operateur.droits
+        essai = self.demo or self.reglages.essai
+        if not self._message_accepte(m, message_prevu(demande)) or self.courante is not m:
+            return
+        self._suivante()
+        self._publier(lambda: executer(self.client, demande, droits, essai),
+                      lambda bilan: self._action_faite(m, bilan),
+                      lambda erreur: self._action_en_echec(m, erreur))
+
+    def _marquer_relue(self):
+        """Relue sur frwiki avec le droit `patrol`, sinon seulement dans Vigie."""
+        m, dossier = self.courante, self.dossier_affiche
+        if not m:
+            return
+        if not self.client.connecte or not self._peut("patrol") or m.supprimee:
+            m.relue = True
+            self._suivante()
+            texte = "Marquée comme lue dans Vigie."
+            if self.client.connecte and not m.supprimee and not self._relecture_expliquee:
+                self._relecture_expliquee = True  # une fois suffit
+                texte += (" Pour l'indiquer aussi sur frwiki, il faut le droit de relire : les "
+                          "autopatrouillés et les administrateurs l'ont, un mot de passe de robot "
+                          "doit l'accorder.")
+            self.annonce.montrer(texte)
+            return
+        if not dossier or time.monotonic() - self._diff_visible_depuis < DELAI_LECTURE:
+            return
+        revids = m.versions_lues(dossier.versions, dossier.serie) if dossier.serie else [m.revid]
+        essai = self.demo or self.reglages.essai
+        m.relue = True
+        self._suivante()
+        self._publier(lambda: marquer_relues(self.client, m.page, revids, essai),
+                      lambda bilan: self._action_faite(m, bilan, "relue"),
+                      lambda erreur: self._relecture_en_echec(m, erreur))
+
+    def _relecture_en_echec(self, m, erreur):
+        m.relue = False
+        self._action_en_echec(m, erreur, "relue")
+
+    def _publier(self, fonction, suite, echec):
+        self._actions_encours += 1
+        self.executeur.lancer(fonction, suite, echec, priorite=5)
+
+    def _noter_acte(self, cible, icone, texte, lien, echec=False, incident=False, retour=None):
+        self.actes.append(Acte(cible, texte, lien, icone, echec, incident, datetime.now(), retour))
+        self._remplir_actes()
+
+    def _remplir_actes(self):
+        self.panneau_actes.remplir(self.actes, self.retours_anciens)
+        self.commandes.permettre(annuler_dernier=self._dernier_retour())
+
+    def _dernier_retour(self):
+        return next((a for a in fusionner(self.actes, self.retours_anciens) if a.retour), None)
+
+    def _annuler_dernier(self):
+        acte = self._dernier_retour()
+        if acte:
+            self._retablir(acte)
+        else:
+            self.annonce.montrer("Aucune de tes révocations récentes ne peut être annulée.")
+
+    def _retablir(self, acte):
+        """Revient sur une révocation de l'opérateur, et sur le message qui l'accompagnait."""
+        if not self._autorise("edit"):
+            return
+        essai = self.demo or self.reglages.essai
+        boite = DialogueRetablissement(self, acte, essai)
+        if boite.exec() != QDialog.DialogCode.Accepted:
+            return
+        r = acte.retour
+        if not any(a.retour == r for a in [*self.actes, *self.retours_anciens]):
+            return  # la liste a pu changer pendant la question
+        demande = r if boite.retrait.isChecked() else replace(r, message=None)
+        operateur = self.operateur.nom
+        lien = {"title": r.page, "action": "history"}
+        self._marquer_acte(r, retour=None)  # un seul départ
+
+        def fait(bilan):
+            self._actions_encours -= 1
+            if essai:
+                self._marquer_acte(r, retour=r)
+            else:
+                self._marquer_acte(r, revenu=True)
+                self._oublier_compte(r.compte)
+            self._noter_bilan(r.page, "retour", bilan, lien)
+            voir = ("Voir", lambda: self._ouvrir(diff=bilan.revid)) if bilan.revid else ()
+            self.annonce.montrer(bilan.texte, *voir, durable=bilan.incident)
+
+        def rate(erreur):
+            self._actions_encours -= 1
+            if getattr(erreur, "code", "") != "perime":
+                self._marquer_acte(r, retour=r)
+            journal.noter("Action", f"« {r.page} » : {erreur}", "eleve")
+            self._noter_acte(r.page, "retour", f"{erreur}.", lien, True)
+            self.annonce.montrer(f"«\u00a0{r.page}\u00a0» : {erreur}.", "Historique",
+                                 lambda: self._ouvrir(**lien), durable=True)
+
+        self._publier(lambda: retablir(self.client, demande, operateur, essai), fait, rate)
+
+    def _marquer_acte(self, r, **etat):
+        self.actes = marquer(self.actes, r, **etat)
+        self.retours_anciens = marquer(self.retours_anciens, r, **etat)
+        self._remplir_actes()
+
+    def _noter_bilan(self, cible, icone, bilan, lien, retour=None):
+        """`lien` : page à ouvrir depuis le panneau si rien n'a été publié."""
+        self._noter_acte(cible, icone, bilan.texte,
+                         {"diff": bilan.revid} if bilan.revid else lien, incident=bilan.incident,
+                         retour=retour)
+        journal.noter("Action", bilan.texte, "moyen" if bilan.incident else "direct")
+
+    def _action_faite(self, m, bilan, icone="retour"):
+        self._actions_encours -= 1
+        retour = (Retablissement(m.page, bilan.revid, m.auteur if bilan.message else "", bilan.message)
+                  if icone == "retour" and bilan.revid else None)
+        self._noter_bilan(m.page, icone, bilan, {"title": bilan.page or m.page, "action": "history"},
+                          retour)
+        self.contributions.pop(m.auteur, None)
+        if bilan.a_bloquer:
+            bouton = "Bloquer" if self._peut("block") else "Signaler"
+            self.annonce.montrer(
+                f"{bilan.texte} Ce compte avait déjà reçu un dernier avertissement.", bouton,
+                lambda: self._bloquer(m), durable=True)
+        elif bilan.revid:
+            self.annonce.montrer(bilan.texte, "Voir", lambda: self._ouvrir(diff=bilan.revid),
+                                 durable=bilan.incident)
+        else:
+            self.annonce.montrer(bilan.texte, durable=bilan.incident)
+
+    def _action_en_echec(self, m, erreur, icone="retour"):
+        """Rien n'est sûr d'être publié : la modification revient dans la liste."""
+        self._actions_encours -= 1
+        journal.noter("Action", f"« {m.page} » : {erreur}", "eleve")
+        self._noter_acte(m.page, icone, f"{erreur}.", {"title": m.page, "action": "history"}, True)
+        self.dossiers.pop(m.revid, None)
+        self.parcours = [x for x in self.parcours if x is not m]
+        self.file.remettre(m)
+        self._actualiser_liste()
+        self.annonce.montrer(f"«\u00a0{m.page}\u00a0» : {erreur}.", "Historique",
+                             lambda: self._ouvrir(title=m.page, action="history"), durable=True)
+
+    def _motiver_sous_icone(self):
+        self._choisir_motif(self.icones["motiver"])
+
+    def _derouler(self, menu, bouton):
+        """Ouvre `menu` sous `bouton`, ou sur le diff si son panneau est masqué."""
+        if bouton.isVisible() and not bouton.visibleRegion().isEmpty():
+            point = bouton.mapToGlobal(QPoint(0, bouton.height() + 4))
+        else:
+            point = self.texte.mapToGlobal(QPoint(26, 16))
+        menu.exec(point)
+
+    def _choisir_motif(self, bouton=None):
+        if not self.client.connecte:
+            self._demander_compte()
+            return
+        m = self.courante
+        if not m or not self.dossier_affiche:
+            return
+        menu = self._menu()
+        menu.setObjectName("choix")
+        self._remplir_motifs(menu)
+        self._derouler(menu, bouton or self.volet.motiver)
+        menu.deleteLater()
+
+    def _remplir_motifs(self, menu):
+        m = self.courante
+        menu.addAction("Retour et message de bonne foi").setEnabled(False)
+        for i, motif in enumerate(self._motifs(), 1):
+            a = menu.addAction(self._numeroter(i, motif.libelle))
+            a.triggered.connect(lambda _=False, x=motif: self._agir_si(m, x))
+        a = menu.addAction("&0   Autre motif…")
+        a.triggered.connect(lambda: self._rediger_motif(m))
+        menu.addSeparator()
+        menu.addAction("Ajouter un message…").triggered.connect(self._configurer)
+
+    def _motifs(self):
+        return MOTIFS + [Motif(p.nom, p.motif, message=p.message)
+                         for p in self._personnels("avertissement")]
+
+    @staticmethod
+    def _numeroter(i, libelle):
+        # Une esperluette seule soulignerait la lettre suivante.
+        return f"{'&' if i < 10 else ''}{i}   {libelle.replace('&', '&&')}"
+
+    def _personnels(self, genre):
+        return [p for p in self.messages if p.genre == genre]
+
+    def _configurer(self):
+        self.messages = configurer(self, self.messages, self._apercevoir)
+
+    def _agir_si(self, m, motif):
+        if self.courante is m:
+            self._agir(motif=motif)
+
+    def _rediger_motif(self, m):
+        boite = DialogueMotif(self)
+        if boite.exec() == QDialog.DialogCode.Accepted:
+            self._agir_si(m, boite.motif)
+
+    # --- messages seuls -------------------------------------------------------
+
+    def _apercevoir(self, parent, message, compte="Exemple", envoyer=False):
+        boite = DialogueApercu(parent, self.client, self.executeur, message, compte, envoyer)
+        return boite.exec() == QDialog.DialogCode.Accepted
+
+    def _message_accepte(self, m, message):
+        """Montre le message avant l'envoi, si l'opérateur l'a demandé."""
+        if not message or not self.reglages.apercu:
+            return True
+        return self._apercevoir(self, message, m.auteur, envoyer=True)
+
+    def _apercu_pour(self, m):
+        return lambda parent, message: self._apercevoir(parent, message, m.auteur)
+
+    def _basculer_apercu(self):
+        self.reglages.apercu = not self.reglages.apercu
+        self.reglages.enregistrer()
+
+    def _peut_ecrire_a(self, m):
+        if not self.client.connecte or not self.operateur:
+            self._demander_compte()
+            return False
+        return bool(m) and m.auteur not in (AUTEUR_MASQUE, self.operateur.nom)
+
+    def _choisir_message(self):
+        """Menu des messages envoyés sans revenir sur la modification."""
+        m, dossier = self.courante, self.dossier_affiche
+        if not self._peut_ecrire_a(m) or not dossier:
+            return
+        revid = dossier.serie.derniere if dossier.serie else m.revid
+        menu = self._menu()
+        menu.setObjectName("choix")
+        menu.addAction("Message seul, sans toucher à la page").setEnabled(False)
+        vandalisme = message_vandalisme(m.page, dossier.avertissements)
+        a = menu.addAction(f"&1   {vandalisme.titre}" if vandalisme
+                           else "Dernier avertissement déjà reçu")
+        a.setEnabled(bool(vandalisme))
+        a.triggered.connect(lambda: self._envoyer(m, vandalisme, dossier.avertissements))
+        for i, motif in enumerate(self._motifs(), 2):
+            a = menu.addAction(self._numeroter(i, motif.libelle))
+            a.triggered.connect(lambda _=False, x=motif: self._envoyer(
+                m, message_motif(m, revid, x), dossier.avertissements))
+
+        def libre():
+            boite = DialogueMotif(self, retour=False)
+            if boite.exec() == QDialog.DialogCode.Accepted:
+                self._envoyer(m, message_motif(m, revid, boite.motif), dossier.avertissements)
+
+        menu.addAction("&0   Autre motif…").triggered.connect(libre)
+        self._derouler(menu, self.volet.message)
+        menu.deleteLater()
+
+    def _accueillir(self):
+        m = self.courante
+        if (not self._peut_ecrire_a(m) or not self.dossier_affiche
+                or time.monotonic() - self._diff_visible_depuis < DELAI_LECTURE):
+            return
+        personnels = self._personnels("accueil")
+        if not personnels:
+            self._envoyer(m, message_accueil(m), accueil=True)
+            return
+        menu = self._menu()
+        menu.setObjectName("choix")
+        menu.addAction("Message d'accueil").setEnabled(False)
+        for i, p in enumerate([*personnels, None], 1):
+            message = message_accueil(m, p)
+            menu.addAction(self._numeroter(i, message.titre)).triggered.connect(
+                lambda _=False, x=message: self._envoyer(m, x, accueil=True))
+        self._derouler(menu, self.volet.accueillir)
+        menu.deleteLater()
+
+    def _envoyer(self, m, message, recus=None, accueil=False):
+        if m.auteur in self._envois:
+            self.annonce.montrer(f"Un message à «\u00a0{m.auteur}\u00a0» est déjà en train de partir.")
+            return
+        auteur = self.file.auteurs.get(m.auteur)
+        if auteur and auteur.de_confiance and not confirmer(
+                self, f"«\u00a0{m.auteur}\u00a0» est un compte de confiance. Continuer ?"):
+            return
+        if not self._message_accepte(m, message):
+            return
+        envoi = Envoi(m.auteur, message, recus or Avertissements(), accueil)
+        essai = self.demo or self.reglages.essai
+        discussion = f"Discussion utilisateur:{m.auteur}"
+        self._envois.add(m.auteur)
+
+        def fait(bilan):
+            self._actions_encours -= 1
+            self._envois.discard(m.auteur)
+            self._noter_bilan(m.auteur, "discussion", bilan, {"title": discussion})
+            if not bilan.revid:
+                self.annonce.montrer(bilan.texte)
+                return
+            self.annonce.montrer(bilan.texte, "Voir", lambda: self._ouvrir(diff=bilan.revid))
+            self._oublier_compte(m.auteur)
+
+        def rate(erreur):
+            self._actions_encours -= 1
+            self._envois.discard(m.auteur)
+            journal.noter("Action", f"{m.auteur} : {erreur}", "eleve")
+            self._noter_acte(m.auteur, "discussion", f"{erreur}.", {"title": discussion}, True)
+            self.annonce.montrer(f"«\u00a0{m.auteur}\u00a0» : {erreur}.", "Discussion",
+                                 lambda: self._ouvrir(title=discussion), durable=True)
+
+        self._publier(lambda: envoyer(self.client, envoi, essai), fait, rate)
+
+    def _oublier_compte(self, nom):
+        """Relit ce compte : ses avertissements ont changé."""
+        if not nom:
+            return
+        for revid in list(self.dossiers):
+            connue = self.file.trouver(revid)
+            if connue is None or connue.auteur == nom:
+                del self.dossiers[revid]
+        if self.courante and self.courante.auteur == nom:
+            self._montrer(self.courante)
+
+    # --- journal et suivis ----------------------------------------------------
+
+    def _montrer_actes(self):
+        self._montrer_panneau(self.atelier.panneaux["actes"], True)
+
+    def _ouvrir_mes_contributions(self):
+        if self.operateur:
+            self._ouvrir(title=f"Spécial:Contributions/{self.operateur.nom}")
+
+    def _lire_retours(self):
+        """Tes annulations d'avant l'ouverture, pour que le panneau ne parte pas de rien."""
+        compte = self.client.utilisateur
+
+        def recevoir(liste):
+            if self.client.connecte and self.client.utilisateur == compte:
+                self.retours_anciens = [Acte.depuis_retour(m) for m in liste]
+                self._remplir_actes()
+
+        self.executeur.lancer(
+            lambda: source.retours(self.client, self.operateur.nom), recevoir,
+            lambda e: journal.noter("Compte", f"tes retours précédents non lus : {e}", "moyen"))
+
+    # --- suppression et blocage -----------------------------------------------
+
+    def _peut(self, droit):
+        return bool(self.operateur) and droit in self.operateur.droits
+
+    def _autorise(self, droit):
+        """Vrai si l'action, ou sa demande aux administrateurs, est possible."""
+        if not self.client.connecte or not self.operateur:
+            self._demander_compte()
+            return False
+        if "sysop" in self.operateur.groupes and not self._peut(droit):
+            nom = {"delete": "supprimer", "block": "bloquer", "move": "renommer une page",
+                   "protect": "protéger une page", "edit": "modifier une page"}[droit]
+            if self.client.par_navigateur:
+                self.annonce.montrer(
+                    f"La connexion par le navigateur ne permet pas de {nom}. Connecte-toi avec "
+                    "ton mot de passe pour cette action.",
+                    "Changer de compte", self._demander_compte, durable=True)
+                return False
+            self.annonce.montrer(
+                f"Ton mot de passe de robot ne permet pas de {nom}. Coche ce droit puis "
+                "reconnecte-toi.", "Ouvrir", lambda: QDesktopServices.openUrl(QUrl(ROBOTS)),
+                durable=True)
+            return False
+        return True
+
+    def _supprimer(self):
+        m, dossier = self.courante, self.dossier_affiche
+        if not self._autorise("delete") or not m or not dossier:
+            return
+        if m.supprimee:
+            self.annonce.montrer("Cette page n'existe plus.")
+            return
+        if not dossier.serie or dossier.serie.base != 0:
+            self.annonce.montrer("S ne sert qu'aux pages créées par le compte affiché.")
+            return
+        droits, essai = self.operateur.droits, self.demo or self.reglages.essai
+        boite = DialogueSuppression(self, m, dossier.versions, dossier.avertissements,
+                                    "delete" in droits, essai, self._personnels("suppression"),
+                                    self._apercu_pour(m))
+        if boite.exec() != QDialog.DialogCode.Accepted:
+            return
+        demande = DemandeSuppression(
+            m, dossier.versions[0]["revid"], boite.critere(), self.operateur.nom,
+            boite.prevenir.isChecked(), dossier.avertissements)
+        if self.courante is m:
+            self._suivante()
+        self._publier(lambda: supprimer(self.client, demande, droits, essai),
+                      lambda bilan: self._action_faite(m, bilan, "corbeille"),
+                      lambda erreur: self._action_en_echec(m, erreur, "corbeille"))
+
+    def _renvoyer_au_brouillon(self):
+        m, dossier = self.courante, self.dossier_affiche
+        if not self._autorise("move") or not m or not dossier:
+            return
+        refus = ("Cette page n'existe plus." if m.supprimee
+                 else "Ton compte n'a pas le droit de renommer une page." if not self._peut("move")
+                 else "Maj+B ne sert que pour une création de page."
+                 if not est_creation(dossier.serie) else refus_brouillon(m, dossier.versions))
+        if refus:
+            self.annonce.montrer(refus)
+            return
+        droits, essai = self.operateur.droits, self.demo or self.reglages.essai
+        nom = createur(dossier.versions)
+        boite = DialogueBrouillon(self, m, dossier.versions, nom, "suppressredirect" in droits,
+                                  essai)
+        if boite.exec() != QDialog.DialogCode.Accepted:
+            return
+        demande = DemandeBrouillon(m, dossier.versions[0]["revid"], nom, boite.motif(),
+                                   self.operateur.nom, boite.redirection.isChecked())
+        if self.courante is m:
+            self._suivante()
+        self._publier(lambda: renvoyer_au_brouillon(self.client, demande, droits, essai),
+                      lambda bilan: self._action_faite(m, bilan, "brouillon"),
+                      lambda erreur: self._action_en_echec(m, erreur, "brouillon"))
+
+    def _proteger(self):
+        """Lit la protection en place, puis demande laquelle poser."""
+        m = self.courante
+        if not self._autorise("protect") or not m:
+            return
+        if not self._peut("protect"):
+            if m.supprimee:
+                self.annonce.montrer("Cette page n'existe plus.")
+                return
+            essai = self.demo or self.reglages.essai
+            instable = self._instabilite(m)
+            boite = DialogueDemandeProtection(self, m.page, essai, str(instable or ""))
+            if boite.exec() == QDialog.DialogCode.Accepted:
+                motif = boite.motif()
+                self._publier_protection(
+                    m, lambda: demander_protection(self.client, m.page, motif, essai))
+            return
+
+        def lire():
+            return source.protections(self.client, m.page), not source.existe(self.client, m.page)
+
+        self.executeur.lancer(
+            lire, lambda lu: self._choisir_protection(m, *lu),
+            lambda e: self.annonce.montrer(f"«\u00a0{m.page}\u00a0» : {e}."), priorite=4)
+
+    def _choisir_protection(self, m, vues, creation):
+        # L'opérateur a pu passer à autre chose ou ouvrir une boîte pendant la lecture.
+        if self.courante is not m or QApplication.activeModalWidget() or not self._peut("protect"):
+            return
+        essai = self.demo or self.reglages.essai
+        boite = DialogueProtection(self, m.page, creation, vues, essai)
+        if boite.exec() == QDialog.DialogCode.Accepted:
+            demande = boite.demande()
+            self._publier_protection(m, lambda: proteger(self.client, demande, essai))
+
+    def _instabilite(self, m):
+        """Révocations répétées qui justifient de proposer une protection, ou None."""
+        dossier = self.dossier_affiche
+        if not dossier or m.supprimee or m.page in self.pages_traitees:
+            return None
+        return dossier.instabilite
+
+    def _publier_protection(self, m, fonction):
+        lien = {"title": "Spécial:Journal/protect", "page": m.page}
+        essai = self.demo or self.reglages.essai
+
+        def fait(bilan):
+            self._actions_encours -= 1
+            self._noter_bilan(m.page, "proteger", bilan, lien)
+            self.annonce.montrer(bilan.texte, durable=bilan.incident)
+            if not essai:
+                self.pages_traitees.add(m.page)
+                self._afficher_fiche()
+
+        def echec(erreur):
+            self._actions_encours -= 1
+            texte = f"«\u00a0{m.page}\u00a0» : {erreur}."
+            journal.noter("Action", texte, "eleve")
+            self._noter_acte(m.page, "proteger", f"{erreur}.", lien, True)
+            self.annonce.montrer(texte, "Journal", lambda: self._ouvrir(**lien), durable=True)
+
+        self._publier(fonction, fait, echec)
+
+    def _bloquer(self, m):
+        if not self._autorise("block") or not m or m.auteur == AUTEUR_MASQUE:
+            return
+        if m.auteur == self.operateur.nom:
+            self.annonce.montrer("C'est ton propre compte.")
+            return
+        auteur = self.file.auteurs.get(m.auteur)
+        if auteur and auteur.de_confiance and not confirmer(
+                self, f"«\u00a0{m.auteur}\u00a0» est un compte de confiance. Continuer ?"):
+            return
+        essai = self.demo or self.reglages.essai
+        directe = self._peut("block")
+        boite = (DialogueBlocage(self, m, essai, self._personnels("blocage"),
+                                 self._apercu_pour(m)) if directe
+                 else DialogueSignalement(self, m, essai, self._personnels("signalement")))
+        if boite.exec() != QDialog.DialogCode.Accepted:
+            return
+        if directe:
+            demande = boite.demande()
+            fonction = lambda: bloquer(self.client, demande, essai)  # noqa: E731
+        else:
+            signalement = Signalement(m, boite.motif())
+            fonction = lambda: signaler(self.client, signalement, essai)  # noqa: E731
+        self._publier(fonction, lambda bilan: self._blocage_fait(m, bilan),
+                      lambda erreur: self._blocage_en_echec(m, erreur))
+
+    def _blocage_fait(self, m, bilan):
+        self._actions_encours -= 1
+        self._noter_bilan(m.auteur, "bloquer", bilan, {
+            "title": "Spécial:Journal/block", "page": f"Utilisateur:{m.auteur}"})
+        self.file.auteurs.pop(m.auteur, None)  # relu, pour afficher son nouvel état
+        self.annonce.montrer(bilan.texte, durable=bilan.incident)
+
+    def _blocage_en_echec(self, m, erreur):
+        self._actions_encours -= 1
+        journal.noter("Action", f"{m.auteur} : {erreur}", "eleve")
+        self._noter_acte(m.auteur, "bloquer", f"{erreur}.", {
+            "title": "Spécial:Journal/block", "page": f"Utilisateur:{m.auteur}"}, True)
+        self.annonce.montrer(f"«\u00a0{m.auteur}\u00a0» : {erreur}.", "Journal", lambda: self._ouvrir(
+            title="Spécial:Journal/block", page=f"Utilisateur:{m.auteur}"), durable=True)

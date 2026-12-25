@@ -147,7 +147,7 @@ def test_contributions_ouvertes_dans_un_onglet(f):  # noqa: F811
 def test_volet_supprimer_et_bloquer_reagissent_au_clic(f, monkeypatch):  # noqa: F811
     compte(f, "~2026-90001-12")
     vus = []
-    monkeypatch.setattr("vigie.fenetre.DialogueBlocage.exec",
+    monkeypatch.setattr("vigie.gestes.DialogueBlocage.exec",
                         lambda d: vus.append(d) or QDialog.DialogCode.Rejected)
     f.volet.bloquer.click()
     assert vus
@@ -180,7 +180,7 @@ def test_avertir_seulement_puis_journal(f):  # noqa: F811
 
 def test_message_envoye_fait_relire_les_avertissements(f, monkeypatch):  # noqa: F811
     m = compte(f, "Exemple-Durand")
-    monkeypatch.setattr("vigie.fenetre.envoyer", lambda *a: Bilan("Envoyé.", 77))
+    monkeypatch.setattr("vigie.gestes.envoyer", lambda *a: Bilan("Envoyé.", 77))
     ancien = f.dossier_affiche
     f._envoyer(m, MESSAGE, Avertissements())
     f._envoyer(m, MESSAGE, Avertissements())  # double appui : un seul départ

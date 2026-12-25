@@ -6,6 +6,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from vigie import fenetre as module
+from vigie import gestes, lecture
 from vigie.actions import Bilan
 from vigie.api import ErreurApi
 from vigie.demo import ClientDemo
@@ -38,7 +39,7 @@ def pages(f):
 
 def prete(f):
     attendre(lambda: f.dossier_affiche)
-    QTest.qWait(int(module.DELAI_LECTURE * 1000) + 50)
+    QTest.qWait(int(gestes.DELAI_LECTURE * 1000) + 50)
 
 
 def test_garder_sort_de_la_liste_et_le_flux_continue(f):
@@ -80,7 +81,7 @@ def test_une_action_porte_sur_l_onglet_affiche(f, monkeypatch):
         demandes.append(demande.modification.page)
         return Bilan("fait")
 
-    monkeypatch.setattr(module, "executer", executer)
+    monkeypatch.setattr(gestes, "executer", executer)
     f._suivante()
     a = f.courante
     f._garder_onglet(a)
@@ -99,7 +100,7 @@ def test_echec_remet_dans_la_liste(f, monkeypatch):
     def echouer(*_):
         raise ErreurApi("refusé")
 
-    monkeypatch.setattr(module, "executer", echouer)
+    monkeypatch.setattr(gestes, "executer", echouer)
     f._suivante()
     a = f.courante
     f._garder_onglet(a)
@@ -150,7 +151,7 @@ def test_onglet_suivi_par_la_relecture(f):
 
 
 def test_nombre_limite(f, monkeypatch):
-    monkeypatch.setattr(module, "ONGLETS_MAX", 1)
+    monkeypatch.setattr(lecture, "ONGLETS_MAX", 1)
     a, b = f.modele.lignes[:2]
     f._garder_onglet(a)
     f._garder_onglet(b)
@@ -181,7 +182,7 @@ def test_plus_sans_rien_d_affiche_puis_liste_epuisee(f, monkeypatch):
 
 
 def test_plus_au_nombre_limite(f, monkeypatch):
-    monkeypatch.setattr(module, "ONGLETS_MAX", 1)
+    monkeypatch.setattr(lecture, "ONGLETS_MAX", 1)
     f._suivante()
     f.bouton_plus.click()
     affichee = f.courante

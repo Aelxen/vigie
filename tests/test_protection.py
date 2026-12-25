@@ -126,7 +126,7 @@ def test_demande_sans_le_droit(f, monkeypatch):  # noqa: F811
     vus = []
     accepter(monkeypatch, DialogueDemandeProtection, lambda d: (
         d.choix.setCurrentIndex(1), vus.append(d.motif())))
-    monkeypatch.setattr("vigie.fenetre.demander_protection", lambda _c, page, motif, essai: (
+    monkeypatch.setattr("vigie.gestes.demander_protection", lambda _c, page, motif, essai: (
         vus.append((page, essai)) or type("B", (), dict(
             texte="Demandée.", incident=False, revid=None))()))
     f._proteger()
