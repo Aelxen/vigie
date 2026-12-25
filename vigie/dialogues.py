@@ -221,7 +221,7 @@ class Authentification(Dialogue):
         super().__init__(parent, "Vigie : connexion", "Connecte-toi à Wikipédia")
         self.client, self.reglages, self.executeur = client, reglages, executeur
         self.occupee = False
-        self.non_gardee = False  # Windows a refusé d'enregistrer le mot de passe
+        self.non_gardee = False  # le coffre a refusé d'enregistrer le mot de passe
         marque = QHBoxLayout()
         marque.setSpacing(8)
         marque.addWidget(Icone("phare", 28))
@@ -249,7 +249,7 @@ class Authentification(Dialogue):
         carte, c = cadre("carte", (14, 10, 14, 11), 4)
         c.addWidget(etiquette(
             "Ton mot de passe part directement à fr.wikipedia.org. Si Vigie s'en souvient, il "
-            "reste dans le Gestionnaire d'identification de Windows.", "petit", True))
+            f"reste dans {coffre.NOM}.", "petit", True))
         c.addWidget(etiquette(
             "Mot de passe de robot : il limite Vigie aux droits que tu coches.", "petit", True))
         c.addWidget(etiquette(

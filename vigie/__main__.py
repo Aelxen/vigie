@@ -51,9 +51,10 @@ def main():
         import ctypes
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Vigie.frwiki")
 
-    app = QApplication(sys.argv[:1])
+    app = QApplication(["vigie"])
     app.setStyle("Fusion")
     app.setApplicationName("Vigie")
+    app.setDesktopFileName("vigie")  # sous Linux, relie la fenêtre à son icône du menu
     reglages = Reglages.charger()
     client = ClientDemo() if arguments.demo else Client(reglages.utilisateur.split("@")[0])
     app.setWindowIcon(icone_application())

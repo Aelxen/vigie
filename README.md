@@ -2,15 +2,30 @@
 
 Surveillance des modifications récentes de Wikipédia en français. Elle trie les modifications par risque, montre leur diff, et permet de revenir dessus puis d'avertir leur auteur.
 
-## Lancer
+## Lancer sous Windows
 
 1. Installe [Python](https://www.python.org/downloads/) 3.10 ou plus récent s'il manque.
 2. Double-clique sur `Vigie.pyw`. Une fenêtre montre l'avancement. Le premier lancement installe l'interface dans le dossier de Vigie. Si Windows ne sait pas ouvrir ce fichier, Python manque.
 3. Connecte-toi dans la fenêtre d'authentification, ou choisis « Consulter sans connexion ».
 
+## Lancer sous Linux
+
+Il faut Python 3.10 ou plus récent et un bureau X11 ou Wayland. Sous Debian, Ubuntu ou Mint :
+
+```sh
+sudo apt install git python3-venv python3-tk libxcb-cursor0
+git clone https://github.com/Aelxen/vigie.git
+cd vigie
+./vigie.sh
+```
+
+`python3-tk` sert à la fenêtre d'avancement ; sans lui, l'avancement s'écrit dans le terminal. `./vigie.sh --menu` ajoute Vigie au menu des applications. Si tu déplaces le dossier, relance cette commande.
+
+## Mises à jour et démonstration
+
 À l'ouverture, Vigie dit si une version plus récente existe sur GitHub. La proposition reste visible dans la fenêtre principale jusqu'à ta réponse. Si tu l'acceptes, une copie faite avec `git clone` s'installe et redémarre seule, sans écraser tes changements locaux. Avec le zip, remplace le dossier à la main. Le numéro de version s'affiche en haut à gauche : clique dessus pour vérifier de nouveau.
 
-`Essayer la demonstration.pyw` ouvre Vigie avec des pages et des comptes inventés, sans contacter Wikipédia.
+`Essayer la demonstration.pyw` ouvre Vigie avec des pages et des comptes inventés, sans contacter Wikipédia. Sous Linux, lance `./vigie.sh --demo`.
 
 ## Connexion
 
@@ -18,7 +33,7 @@ La fenêtre d'authentification s'affiche à chaque ouverture et attend ta valida
 
 Deux identifiants sont possibles : ton compte normal, avec double authentification si besoin, ou un mot de passe de robot, sous la forme `Compte@robot`.
 
-Le mot de passe est gardé dans le Gestionnaire d'identification de Windows, jamais dans un fichier. Les clés de sécurité ne sont pas prises en charge : utilise alors un mot de passe de robot.
+Le mot de passe est gardé dans le Gestionnaire d'identification de Windows ou, sous Linux, dans le trousseau de clés du bureau (GNOME, KDE…). Vigie ne l'écrit jamais elle-même dans un fichier. Sans trousseau, elle le redemande à chaque ouverture. Les clés de sécurité ne sont pas prises en charge : utilise alors un mot de passe de robot.
 
 Un mot de passe de robot se crée sur [Spécial:BotPasswords](https://fr.wikipedia.org/wiki/Special:BotPasswords). Coche « Modifier des pages existantes », « Créer, modifier et déplacer des pages » et « Révoquer des modifications sur des pages ». Pour un compte administrateur, ajoute « Supprimer les pages, les révisions et les entrées du journal » et « Bloquer et débloquer des utilisateurs ».
 
@@ -145,7 +160,7 @@ Le volet de droite détaille chaque score. Un score élevé signale une modifica
 - Une modification annulée par quelqu'un d'autre quitte la liste, comme une page supprimée. Vigie le vérifie d'elle-même, F5 le fait tout de suite.
 - Une modification quitte la liste au bout de deux heures.
 
-Réglages et journal d'erreurs : `%APPDATA%\Vigie`.
+Réglages et journal d'erreurs : `%APPDATA%\Vigie` sous Windows, `~/.config/Vigie` sous Linux.
 
 ## Code
 
@@ -155,8 +170,9 @@ Réglages et journal d'erreurs : `%APPDATA%\Vigie`.
 | `vigie/actions.py` | Révocation, annulation et messages |
 | `vigie/moderation.py` | Suppression, blocage et signalement |
 | `Vigie.pyw` | Démarrage : installation des composants et fenêtre d'avancement |
+| `vigie.sh` | Lancement sous Linux et ajout au menu |
 | `vigie/maj.py` | Mises à jour depuis GitHub |
-| `vigie/coffre.py` | Secrets dans le Gestionnaire d'identification de Windows |
+| `vigie/coffre.py` | Secrets dans le coffre du système |
 | `vigie/source.py` | Questions posées à l'API |
 | `vigie/journal.py`, `vigie/console.py` | Activité en arrière-plan et son affichage |
 | `vigie/direct.py` | Sources en temps réel |

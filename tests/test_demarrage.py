@@ -4,6 +4,7 @@ import importlib.machinery
 import importlib.util
 import os
 import stat
+import subprocess
 import sys
 from pathlib import Path
 
@@ -86,3 +87,24 @@ def test_temoin_efface_par_vigie(tmp_path, monkeypatch):
     annoncer_ouverture()
     annoncer_ouverture()
     assert not temoin.exists() and "VIGIE_TEMOIN" not in os.environ
+
+
+def test_paquets_linux_manquants(pyw):
+    # Messages réels de Python sous Debian et de Qt.
+    faux_python(pyw, vigie='echo "xcb-cursor0 or libxcb-cursor0 is needed"; exit 134')
+    with pytest.raises(pyw.Echec, match="libxcb-cursor0"):
+        pyw.Demarrage(lambda *m: None).executer()
+    assert "python3-venv" in pyw.expliquer("because ensurepip is not\navailable", pyw.VENV_ABSENT)
+    assert pyw.expliquer("autre chose", pyw.VENV_ABSENT) is None
+
+
+def test_ajout_au_menu(tmp_path):
+    dossier = tmp_path / "100% à moi $HOME"
+    dossier.mkdir()
+    lanceur = dossier / "vigie.sh"
+    lanceur.write_bytes((RACINE / "vigie.sh").read_bytes())
+    subprocess.run(["sh", str(lanceur), "--menu"], check=True, stdout=subprocess.DEVNULL,
+                   env={**os.environ, "XDG_DATA_HOME": str(tmp_path)})
+    fiche = (tmp_path / "applications" / "vigie.desktop").read_text("utf-8")
+    assert f'Exec="{tmp_path}/100%% à moi \\\\$HOME/vigie.sh"' in fiche
+    assert f"Icon={dossier}/vigie/vigie.png" in fiche

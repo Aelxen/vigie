@@ -1,12 +1,18 @@
-"""Secrets de connexion dans le Gestionnaire d'identification de Windows.
+"""Secrets de connexion dans le coffre du système.
+
+C'est le Gestionnaire d'identification sous Windows, le trousseau de clés du bureau
+(GNOME, KDE…) sous Linux.
 
 Le mot de passe n'y entre qu'avec l'accord de l'opérateur, et ne va nulle part ailleurs :
 ni dans les réglages, ni dans le journal.
 """
 
 import logging
+import sys
 
 SERVICE = "Vigie frwiki"
+NOM = ("le Gestionnaire d'identification de Windows" if sys.platform == "win32"
+       else "le trousseau de clés du système")
 TRANCHE = 1000  # Windows limite la taille d'une entrée
 TRANCHES_MAX = 20
 

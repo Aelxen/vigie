@@ -8,6 +8,7 @@ import json
 import os
 import queue
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -45,6 +46,21 @@ def version():
 
 def executable(nom):
     return VENV / ("Scripts" if WINDOWS else "bin") / (nom + (".exe" if WINDOWS else ""))
+
+
+# Ce que des distributions Linux n'installent pas d'office : (indice dans la sortie, message).
+VENV_ABSENT = [
+    ("ensurepip", "Il manque un paquet de Python. Sous Debian, Ubuntu ou Mint, lance "
+                  "« sudo apt install python3-venv » dans un terminal."),
+]
+QT_INCOMPLET = [
+    ("xcb-cursor", "Il manque la bibliothèque xcb-cursor. Sous Debian, Ubuntu ou Mint, lance "
+                   "« sudo apt install libxcb-cursor0 » dans un terminal."),
+]
+
+
+def expliquer(sortie, causes):
+    return next((message for indice, message in causes if indice in sortie), None)
 
 
 class Demarrage:
@@ -94,7 +110,7 @@ class Demarrage:
             if python.name.lower() == "pythonw.exe":
                 python = python.with_name("python.exe")
             self._suivre([python, "-m", "venv", "--clear", VENV],
-                         "Le dossier de Vigie n'a pas pu être préparé.")
+                         "Le dossier de Vigie n'a pas pu être préparé.", VENV_ABSENT)
         self.dire("Installation des composants", "Quelques minutes selon ta connexion")
         self._suivre([executable("python"), "-m", "pip", "install", "--no-input",
                       "--disable-pip-version-check", "--progress-bar", "off",
@@ -103,7 +119,7 @@ class Demarrage:
         (VENV / "installe.txt").write_text(
             (RACINE / "requirements.txt").read_text("utf-8"), "utf-8")
 
-    def _suivre(self, commande, message):
+    def _suivre(self, commande, message, causes=()):
         lignes = []
         try:
             self.processus = subprocess.Popen(
@@ -125,8 +141,9 @@ class Demarrage:
         except OSError as e:
             code, lignes = 1, [str(e)]
         if code:
-            self._journaliser("".join(lignes))
-            raise Echec(message)
+            sortie = "".join(lignes)
+            self._journaliser(sortie)
+            raise Echec(expliquer(sortie, causes) or message)
 
     def _journaliser(self, texte):
         try:
@@ -154,7 +171,8 @@ class Demarrage:
             while temoin.exists() and time.monotonic() < limite:
                 if self.processus.poll() is not None:
                     if self.processus.returncode and not self.annule:
-                        raise Echec("Vigie s'est arrêtée avant de s'ouvrir.")
+                        raise Echec(expliquer(JOURNAL.read_text("utf-8", "replace"), QT_INCOMPLET)
+                                    or "Vigie s'est arrêtée avant de s'ouvrir.")
                     return
                 time.sleep(0.05)
         except OSError as e:
@@ -167,7 +185,8 @@ class Demarrage:
 def theme():
     """Thème choisi dans Vigie, sinon celui de Windows."""
     try:
-        base = Path(os.environ.get("APPDATA") or Path.home() / ".config")
+        base = Path(os.environ.get("APPDATA") or os.environ.get("XDG_CONFIG_HOME")
+                    or Path.home() / ".config")
         choix = json.loads((base / "Vigie" / "reglages.json").read_text("utf-8"))["theme"]
     except (OSError, ValueError, KeyError, TypeError):
         choix = "systeme"
@@ -319,7 +338,7 @@ class Fenetre:
             self.principal.configure(text="Télécharger Python",
                                      command=lambda: webbrowser.open(echec.lien))
         else:
-            self.detail.configure(text="Détails dans .venv\\demarrage.log")
+            self.detail.configure(text=f"Détails dans {JOURNAL.relative_to(RACINE)}")
             self.principal.configure(text="Réessayer", command=self.commencer)
         self.actions.pack(fill="x")
         self.principal.focus_set()
@@ -340,12 +359,16 @@ def main():
         import tkinter
     except ImportError:  # composant facultatif de Python : on démarre sans fenêtre
         try:
-            Demarrage(lambda *_: None, sys.argv[1:]).executer()
+            Demarrage(lambda *m: sys.stderr and print(*filter(None, m), sep=" : ",
+                                                      file=sys.stderr),
+                      sys.argv[1:]).executer()
         except Echec as e:
             if WINDOWS:
                 ctypes.windll.user32.MessageBoxW(None, str(e), "Vigie", 0x10)
             else:
                 print(e, file=sys.stderr)
+                if shutil.which("notify-send"):  # lancée du menu, Vigie n'a pas de terminal
+                    subprocess.run(["notify-send", "Vigie", str(e)], check=False)
             return 1
         return 0
     Fenetre(tkinter, sys.argv[1:]).racine.mainloop()

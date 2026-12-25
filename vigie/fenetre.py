@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
     QMainWindow, QMenu, QMenuBar, QSizePolicy, QSplitter, QStackedWidget, QTextBrowser, QVBoxLayout, QWidget,
 )
 
-from . import VERSION, genres, journal, maj, source
+from . import VERSION, coffre, genres, journal, maj, source
 from .actions import MOTIFS, Demande, executer
 from .api import LimiteAtteinte
 from .attente import FileAttente
@@ -1648,7 +1648,7 @@ class Fenetre(QMainWindow):
             self._recharger()
 
     def signaler_non_gardee(self):
-        self.annonce.montrer("Connexion faite, mais Windows n'a pas pu garder ton mot de passe. "
+        self.annonce.montrer(f"Connexion faite, mais {coffre.NOM} n'a pas pu garder ton mot de passe. "
                              "Il faudra le ressaisir au prochain lancement.")
 
     def closeEvent(self, evenement):

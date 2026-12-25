@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 def dossier():
-    base = os.environ.get("APPDATA")
+    base = os.environ.get("APPDATA") or os.environ.get("XDG_CONFIG_HOME")
     racine = Path(base) if base else Path.home() / ".config"
     return racine / "Vigie"
 

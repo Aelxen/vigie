@@ -41,7 +41,7 @@ def couleurs():
 
 
 def accorder(theme):
-    """Active le thème choisi, barre de titre de Windows comprise ; renvoie ses couleurs."""
+    """Active le thème choisi, barre de titre comprise sous Windows ; renvoie ses couleurs."""
     global _actives
     styles = QApplication.styleHints()
     voulu = {"clair": Qt.ColorScheme.Light, "sombre": Qt.ColorScheme.Dark}.get(
