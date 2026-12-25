@@ -23,7 +23,8 @@ class Genre:
 
 GENRES = [
     Genre("avertissement", "Avertissement",
-          "Proposé avec la touche M : retour sur la modification, puis message à son auteur.",
+          "Touches E et M : retour sur la modification, puis message à son auteur. "
+          "Tes ajouts vont dans le menu de la touche M.",
           "Ajouté au résumé de modification, facultatif", False,
           "Déposé sur la page de discussion du compte", True),
     Genre("suppression", "Suppression",

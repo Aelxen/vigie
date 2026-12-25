@@ -109,8 +109,10 @@ def feuille(c):
     QPlainTextEdit#message {{ background: {c['carte']}; border: 1px solid {c['trait']};
         border-radius: 8px; padding: 6px 8px; font-size: 10.5pt; }}
     QPlainTextEdit#message:focus {{ border: 1px solid {c['focus']}; }}
+    QLineEdit:read-only, QPlainTextEdit#message:read-only {{ background: transparent; }}
     QListWidget#messages {{ background: {c['carte']}; border-radius: 10px; padding: 6px; }}
     QListWidget#messages::item {{ padding: 8px; border-radius: 6px; }}
+    QListWidget#messages::item:disabled {{ color: {c['discret']}; }}
     QListWidget#messages::item:selected {{ background: {c['haut']}; color: {c['texte']}; }}
     QLineEdit:focus {{ border: 1px solid {c['focus']}; }}
     QComboBox {{ background: {c['carte']}; border: 1px solid {c['trait']};

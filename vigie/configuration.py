@@ -1,15 +1,22 @@
 """Fenêtre de configuration : messages et motifs ajoutés par l'opérateur."""
 
 from dataclasses import replace
+from types import SimpleNamespace
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QDialog, QHBoxLayout, QLineEdit, QListWidget, QPlainTextEdit, QVBoxLayout, QWidget,
+    QDialog, QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QVBoxLayout,
+    QWidget,
 )
 
+from .actions import MOTIFS, message_motif, message_vandalisme
 from .composants import Bouton, Segments, etiquette
 from .dialogues import Dialogue, confirmer
 from .messages import GENRES, PAR_CLE, Personnel, enregistrer
+from .modele import Avertissements
+from .moderation import (
+    CRITERES, DUREES, MOTIFS_BLOCAGE, DemandeBlocage, message_blocage, message_suppression,
+)
 
 VARIABLES = {
     "avertissement": "$page, $compte et $version (numéro de la modification)",
@@ -23,16 +30,48 @@ EXEMPLES = {
 }
 
 
+def natifs(genre):
+    """Choix fournis par Vigie, avec une remarque : (Personnel, remarque).
+
+    Le wikicode vient des fonctions qui l'écrivent, les variables à la place des valeurs.
+    """
+    m = SimpleNamespace(page="$page", auteur="$compte", espace=0)
+    if genre == "avertissement":
+        return [
+            (Personnel(genre, v.titre, "", v.wikicode), remarque) for v, remarque in (
+                (message_vandalisme("$page", Avertissements()), "Envoyé par la touche E."),
+                (message_vandalisme("$page", Avertissements(1, 1)),
+                 "Envoyé par la touche E à un compte averti depuis moins de sept jours."))
+        ] + [
+            (Personnel(genre, x.libelle, x.resume, message_motif(m, "$version", x).wikicode),
+             "Proposé par la touche M.") for x in MOTIFS
+        ]
+    if genre == "suppression":
+        choix = []
+        for c in CRITERES:
+            message = message_suppression(m, c, Avertissements())
+            if c.code == "G3":
+                remarque = "Ou le dernier avertissement, si le compte a déjà été averti."
+            else:
+                remarque = "Seulement pour un article." if message else ""
+            choix.append((Personnel(genre, c.titre, c.resume, message.wikicode if message else ""),
+                          remarque))
+        return choix
+    remarque = "Le message dépend de la durée choisie." if genre == "blocage" else ""
+    return [(Personnel(genre, nom, motif), remarque) for nom, motif in MOTIFS_BLOCAGE]
+
+
 class Configuration(Dialogue):
     """Un onglet par genre : la liste à gauche, le message choisi à droite."""
 
     def __init__(self, parent, messages, genre="avertissement"):
-        super().__init__(parent, "Configuration", "Messages et motifs personnels")
+        super().__init__(parent, "Configuration", "Messages et motifs")
         self.setFixedWidth(780)
         self.depart = messages
         self.messages = [replace(m) for m in messages]
         self.genre = genre
-        self.actuel = None
+        self.actuel = None  # message de l'opérateur en cours de saisie
+        self.rangs = []  # (message, remarque, modifiable) par ligne, None pour un intertitre
         self.segments = Segments([(g.titre, g.cle) for g in GENRES], genre, self._changer_genre)
         self.corps.addWidget(self.segments)
         self.usage = etiquette("", "discret", True)
@@ -43,11 +82,12 @@ class Configuration(Dialogue):
         gauche = QVBoxLayout()
         self.liste = QListWidget(objectName="messages")
         self.liste.setFixedWidth(230)
-        self.liste.setAccessibleName("Messages ajoutés")
+        self.liste.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.liste.setAccessibleName("Messages")
         self.liste.currentRowChanged.connect(self._choisir)
         gauche.addWidget(self.liste, 1)
         self.ajout = Bouton("Ajouter", "plus", genre="secondaire")
-        self.ajout.clicked.connect(self._ajouter)
+        self.ajout.clicked.connect(lambda: self._ajouter())
         gauche.addWidget(self.ajout)
         rang.addLayout(gauche)
 
@@ -55,9 +95,6 @@ class Configuration(Dialogue):
         cote.setFixedHeight(400)
         droite = QVBoxLayout(cote)
         droite.setContentsMargins(0, 0, 0, 0)
-        self.vide = etiquette("", "discret", True)
-        self.vide.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        droite.addWidget(self.vide, 1)
         self.fiche = QWidget(objectName="transparent")
         f = QVBoxLayout(self.fiche)
         f.setContentsMargins(0, 0, 0, 0)
@@ -79,6 +116,9 @@ class Configuration(Dialogue):
         self.reste = QWidget(objectName="transparent")  # tient la place du message absent
         f.addWidget(self.reste, 1)
         f.addWidget(self.retrait, 0, Qt.AlignmentFlag.AlignRight)
+        self.copie = Bouton("Copier pour modifier", "plus")
+        self.copie.clicked.connect(self._copier)
+        f.addWidget(self.copie, 0, Qt.AlignmentFlag.AlignRight)
         droite.addWidget(self.fiche, 1)
         rang.addWidget(cote, 1)
         self.corps.addLayout(rang)
@@ -108,32 +148,49 @@ class Configuration(Dialogue):
         self.reste.setVisible(not g.message)
         if g.message:
             self.titre_message.setText(f"Message ({g.message[0].lower()}{g.message[1:]})")
-            self.message.setPlaceholderText(EXEMPLES[cle])
-            self.variables.setText(
-                f"Vigie remplace {VARIABLES[cle]}, et signe le message s'il ne l'est pas.")
-        self.vide.setText("Aucun ajout pour l'instant.\nLes choix habituels de frwiki restent "
-                          "proposés à côté des tiens.")
+        siens = [(m, "", True) for m in self._du_genre()]
+        self.rangs = [*([None, *siens] if siens else []),
+                      None, *((m, remarque, False) for m, remarque in natifs(cle))]
         self.liste.blockSignals(True)
         self.liste.clear()
-        siens = self._du_genre()
-        self.liste.addItems([m.nom or "Sans nom" for m in siens])
-        rang = next((i for i, m in enumerate(siens) if m is choisi), 0 if siens else -1)
+        for i, ligne in enumerate(self.rangs):
+            if ligne:
+                self.liste.addItem(ligne[0].nom or "Sans nom")
+                self.liste.item(i).setToolTip(ligne[0].nom)
+            else:
+                titre = QListWidgetItem("Ajoutés par toi" if siens and i == 0 else "Fournis par Vigie")
+                titre.setFlags(Qt.ItemFlag.NoItemFlags)
+                self.liste.addItem(titre)
+        rang = next((i for i, x in enumerate(self.rangs) if x and x[0] is choisi), 1)
         self.liste.setCurrentRow(rang)
         self.liste.blockSignals(False)
         self._choisir(rang)
 
     def _choisir(self, rang):
-        siens = self._du_genre()
         self.actuel = None  # le remplissage ci-dessous n'est pas une saisie
-        m = siens[rang] if 0 <= rang < len(siens) else None
-        self.fiche.setVisible(m is not None)
-        self.vide.setVisible(m is None)
         self.erreur.setText("")
-        if m:
-            self.nom.setText(m.nom)
-            self.motif.setText(m.motif)
-            self.message.setPlainText(m.message)
-            self.actuel = m
+        if not 0 <= rang < len(self.rangs) or not self.rangs[rang]:
+            return
+        m, remarque, modifiable = self.rangs[rang]
+        for champ, texte in ((self.nom, m.nom), (self.motif, m.motif)):
+            champ.setReadOnly(not modifiable)
+            champ.setText(texte)
+            champ.setCursorPosition(0)
+        self.motif.setPlaceholderText("" if modifiable else "Aucun")
+        self.message.setReadOnly(not modifiable)
+        self.message.setPlainText(m.message)
+        if modifiable and self.genre in VARIABLES:
+            self.message.setPlaceholderText(EXEMPLES[self.genre])
+            remarque = (f"Vigie remplace {VARIABLES[self.genre]}, et signe le message s'il ne "
+                        "l'est pas.")
+        elif not modifiable:
+            self.message.setPlaceholderText("Aucun" if self.genre != "blocage" else "\n\n".join(
+                f"{d[0]} :\n{message_blocage(DemandeBlocage('', d, m.motif))}"
+                for d in (DUREES[3], DUREES[-1])))
+        self.variables.setText(remarque)
+        self.retrait.setVisible(modifiable)
+        self.copie.setVisible(not modifiable)
+        self.actuel = m if modifiable else None
 
     def _noter(self, *_):
         m = self.actuel
@@ -144,8 +201,11 @@ class Configuration(Dialogue):
         self.liste.currentItem().setText(m.nom or "Sans nom")
         self.erreur.setText("")
 
-    def _ajouter(self):
-        m = Personnel(self.genre)
+    def _copier(self):
+        self._ajouter(replace(self.rangs[self.liste.currentRow()][0]))
+
+    def _ajouter(self, m=None):
+        m = m or Personnel(self.genre)
         self.messages.append(m)
         self._changer_genre(self.genre, m)
         self.nom.setFocus()

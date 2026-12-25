@@ -73,7 +73,7 @@ Sans le droit de blocage, B prépare une demande sur [Wikipédia:Vandalisme en c
 
 ### Tes messages et tes motifs
 
-Le menu Vigie, « Configuration… » (Ctrl+,) permet d'ajouter les tiens. Ils sont proposés à la suite de ceux de frwiki.
+Le menu Vigie, « Configuration… » (Ctrl+,) permet d'ajouter les tiens. Ils sont proposés à la suite de ceux de frwiki. La fenêtre montre aussi les messages fournis par Vigie, en lecture seule ; « Copier pour modifier » en fait une version à toi.
 
 | Genre | Où il apparaît | Ce qu'il contient |
 | --- | --- | --- |

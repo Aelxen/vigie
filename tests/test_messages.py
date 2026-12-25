@@ -10,7 +10,7 @@ from test_onglets import attendre, f, prete  # noqa: F401
 
 from vigie import messages
 from vigie.actions import Motif, executer
-from vigie.configuration import Configuration
+from vigie.configuration import Configuration, natifs
 from vigie.dialogues import DialogueBlocage, DialogueSignalement, DialogueSuppression
 from vigie.messages import Personnel, completer
 from vigie.moderation import DUREES, Critere, DemandeBlocage, bloquer, supprimer
@@ -104,7 +104,7 @@ def test_configurer_puis_avertir(f, monkeypatch):  # noqa: F811
         d.nom.setText("Bac & sable")
         d.message.setPlainText("Bonjour $compte")  # note aussi le nom
         d._changer_genre("signalement")
-        assert not d.liste.count() and not d.message.isVisibleTo(d)
+        assert d.actuel is None and not d.message.isVisibleTo(d)
         d.ajout.click()
         d.retrait.click()
         d.accept()
@@ -135,3 +135,26 @@ def test_fermer_demande_avant_de_perdre_une_saisie(f, monkeypatch):  # noqa: F81
     d.retrait.click()
     d.reject()
     assert len(questions) == 1 and not d.isVisible()
+
+
+def test_messages_fournis_affiches_en_lecture_seule(f):  # noqa: F811
+    d = Configuration(f, [])
+    noms = [d.liste.item(i).text() for i in range(d.liste.count())]
+    assert noms[:4] == ["Fournis par Vigie", "Avertissement vandalisme", "Dernier avertissement",
+                        "Ajout sans source"]
+    d.liste.setCurrentRow(3)
+    assert d.message.toPlainText() == (
+        "{{subst:Maladresse|1=$page|2=$version|sources=oui}} ~~~~")
+    assert d.nom.isReadOnly() and d.message.isReadOnly() and not d.retrait.isVisibleTo(d)
+    d.copie.click()
+    assert d.liste.item(0).text() == "Ajoutés par toi" and not d.message.isReadOnly()
+    d.nom.setText("Le mien")
+    d._noter()
+    assert [m.nom for m in d.messages] == ["Le mien"]
+    assert natifs("avertissement")[2][0].nom == "Ajout sans source"
+
+
+@pytest.mark.parametrize("genre", ["avertissement", "suppression", "blocage", "signalement"])
+def test_une_copie_est_toujours_utilisable(genre):
+    for m, _ in natifs(genre):
+        assert not m.erreur(), m
