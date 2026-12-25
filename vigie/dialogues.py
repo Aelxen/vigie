@@ -373,7 +373,9 @@ class Authentification(Dialogue):
         self.refus.changer(texte="Annuler")
         self.refus.setEnabled(True)
         self.refus.setFocus()
-        self._dire("Donne ton accord dans la page qui s'ouvre, puis reviens ici.")
+        self._dire("Donne ton accord dans la page qui s'ouvre, puis reviens ici." + (
+            "" if oauth.VALIDEE else " Si Wikimedia affiche une erreur, clique sur Annuler et "
+            "connecte-toi avec ton mot de passe."))
         if not QDesktopServices.openUrl(QUrl.fromEncoded(demande.adresse.encode())):
             demande.annuler()
         self.executeur.lancer(lambda: self.client.connecter_navigateur(demande),
