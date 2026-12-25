@@ -1,17 +1,18 @@
-"""Volet de droite : score, compte, retour possible et dernières versions."""
+"""Fiches de la modification affichée : score, retour, compte, contributions, versions."""
 
-from PySide6.QtCore import QRectF, QSize, Qt, Signal
+from PySide6.QtCore import QObject, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter
-from PySide6.QtWidgets import QAbstractButton, QHBoxLayout, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QAbstractButton, QHBoxLayout, QVBoxLayout, QWidget
 
 from .composants import (
-    Avatar, Bouton, Flot, Frise, Icone, Jauge, Mesure, Puce, cadre, etiquette, vider,
+    Avatar, Bouton, Flot, Frise, Icone, Jauge, Mesure, Puce, etiquette, vider,
 )
 from . import genres
 from .actions import message_vandalisme
 from .droits import Action, choisir_action
 from .liste import NIVEAUX, ecart, il_y_a, nombre
 from .modele import AUTEUR_MASQUE, lire_date
+from .panneaux import Fiche
 from .theme import couleurs
 
 GROUPES = {
@@ -76,22 +77,21 @@ class LigneContribution(QAbstractButton):
             Qt.TextElideMode.ElideRight, int(place)))
 
 
-class Volet(QScrollArea):
+class Volet(QObject):
+    """Chaque fiche va dans son panneau ; elles se remplissent ensemble."""
+
     contribution = Signal(object)  # Modification choisie dans les contributions
 
     def __init__(self, actions):
-        """`actions` : touche -> fonction, pour les boutons du volet."""
+        """`actions` : touche -> fonction, pour les boutons."""
         super().__init__()
-        self.setWidgetResizable(True)
-        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        corps = QWidget(objectName="transparent")
-        v = QVBoxLayout(corps)
-        v.setContentsMargins(14, 14, 14, 14)
-        v.setSpacing(10)
-        self.setWidget(corps)
-
-        risque, d = cadre("carte", espace=10)
+        self.fiches = {nom: Fiche(invite) for nom, invite in (
+            ("score", "Le score s'affichera ici."),
+            ("retour", "Le retour possible s'affichera ici."),
+            ("compte", "Le compte s'affichera ici."),
+            ("contributions", "Contributions du compte en attente."),
+            ("versions", "Dernières versions en attente."))}
+        d = self.fiches["score"].corps
         haut = QHBoxLayout()
         haut.setSpacing(14)
         self.jauge = Jauge()
@@ -112,9 +112,8 @@ class Volet(QScrollArea):
         d.addWidget(self.revocation)
         self.correctifs = Flot()
         d.addLayout(self.correctifs)
-        v.addWidget(risque)
 
-        compte, d = cadre("carte", espace=10)
+        d = self.fiches["compte"].corps
         haut = QHBoxLayout()
         haut.setSpacing(12)
         self.avatar = Avatar()
@@ -153,19 +152,16 @@ class Volet(QScrollArea):
         rang.addWidget(self.message, 1)
         rang.addWidget(self.accueillir, 1)
         d.addWidget(self.seuls)
-        v.addWidget(compte)
 
-        self.contributions, d = cadre("carte", (10, 12, 10, 8), 2)
-        self.titre_contributions = etiquette("Contributions récentes", "fort")
-        d.addWidget(self.titre_contributions)
+        d = self.fiches["contributions"].corps
+        d.setSpacing(4)
         self.bilan_contributions = etiquette("", "petit", True)
         d.addWidget(self.bilan_contributions)
         self.lignes_contributions = QVBoxLayout()
         self.lignes_contributions.setSpacing(0)
         d.addLayout(self.lignes_contributions)
-        v.addWidget(self.contributions)
 
-        self.retour, corps_retour = cadre("carte", espace=10)
+        corps_retour = self.fiches["retour"].corps
         d = QHBoxLayout()
         d.setSpacing(12)
         self.icone_action = Icone("retour", 22)
@@ -190,19 +186,18 @@ class Volet(QScrollArea):
             corps_retour.addWidget(b)
         self.suite = etiquette("", "petit", True)
         corps_retour.addWidget(self.suite)
-        # Juste sous le score : c'est la décision à prendre.
-        v.insertWidget(1, self.retour)
 
-        self.versions, d = cadre("transparent", (14, 8, 14, 0), 8)
-        d.addWidget(etiquette("Dernières versions", "fort"))
         self.frise = Frise()
-        d.addWidget(self.frise)
-        v.addWidget(self.versions)
-        v.addStretch(1)
+        self.fiches["versions"].corps.addWidget(self.frise)
+
+    def vider(self):
+        """Aucune modification n'est choisie."""
+        for fiche in self.fiches.values():
+            fiche.montrer(False)
 
     def montrer_contributions(self, m, liste):
         """`liste` : dernières modifications du compte, ou None si elles ne sont pas lues."""
-        self.contributions.setVisible(liste is not None)
+        self.fiches["contributions"].montrer(liste is not None)
         vider(self.lignes_contributions)
         if liste is None:
             return
@@ -258,7 +253,11 @@ class Volet(QScrollArea):
             texte = ("Dernier avertissement reçu" if recus.niveau >= 3
                      else f"{recus.nombre} message{'s' if recus.nombre > 1 else ''} en 7 jours")
             self.statuts.addWidget(Puce(texte, "eleve" if recus.niveau >= 3 else "moyen"))
-        self.retour.setVisible(bool(serie))
+        self.fiches["score"].montrer(True)
+        self.fiches["compte"].montrer(True)
+        self.fiches["retour"].montrer(bool(serie), (
+            "Modification trop ancienne : passe par l'historique." if dossier
+            else "Historique en attente."))
         possible = False
         if serie:
             if operateur:
@@ -299,7 +298,7 @@ class Volet(QScrollArea):
         self.accueillir.setVisible(genre in (genres.TEMPORAIRE, genres.NOUVEAU))
         self.bloquer.changer(texte="Bloquer" if "block" in droits else "Signaler")
 
-        self.versions.setVisible(bool(versions))
+        self.fiches["versions"].montrer(bool(versions))
         if versions:
             lignes = []
             for i, v in enumerate(versions[:VERSIONS_MONTREES]):

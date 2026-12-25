@@ -1,0 +1,154 @@
+"""Panneaux déplaçables autour du diff : déplacer, détacher, empiler, masquer."""
+
+from PySide6.QtCore import QByteArray, Qt, Signal
+from PySide6.QtWidgets import (
+    QDockWidget, QFrame, QHBoxLayout, QMainWindow, QScrollArea, QStackedWidget, QTabWidget,
+    QVBoxLayout, QWidget,
+)
+
+from .composants import Bouton, etiquette
+
+FORMAT = 1  # à augmenter si les panneaux changent : l'ancienne disposition est alors ignorée
+Zone = Qt.DockWidgetArea
+
+
+class Fiche(QStackedWidget):
+    """Contenu d'un panneau, ou une phrase tant qu'il n'a rien à montrer."""
+
+    def __init__(self, invite):
+        super().__init__(objectName="transparent")
+        self.invite = invite
+        self.vide = etiquette(invite, "discret", True)
+        self.vide.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.vide.setMargin(16)
+        self.addWidget(self.vide)
+        defilement = QScrollArea()
+        defilement.setWidgetResizable(True)
+        defilement.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        defilement.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        corps = QWidget(objectName="transparent")
+        exterieur = QVBoxLayout(corps)
+        exterieur.setContentsMargins(16, 4, 14, 14)
+        self.corps = QVBoxLayout()
+        self.corps.setSpacing(7)
+        exterieur.addLayout(self.corps)
+        exterieur.addStretch(1)
+        defilement.setWidget(corps)
+        self.addWidget(defilement)
+
+    def montrer(self, visible, invite=None):
+        self.vide.setText(invite or self.invite)
+        self.setCurrentIndex(1 if visible else 0)
+
+
+class _Titre(QFrame):
+    """Barre par laquelle le panneau se saisit. Un double-clic le détache."""
+
+    def __init__(self, panneau, contenu):
+        super().__init__(objectName="titre_panneau")
+        self.setCursor(Qt.CursorShape.SizeAllCursor)
+        h = QHBoxLayout(self)
+        h.setContentsMargins(16, 6, 6, 4)
+        h.setSpacing(2)
+        for w in contenu:
+            h.addWidget(w)
+            h.addSpacing(4)
+        h.addStretch(1)
+        self.detacher = Bouton("", "detacher")
+        self.detacher.clicked.connect(lambda: panneau.setFloating(not panneau.isFloating()))
+        fermer = Bouton("", "fermer", description=f"Masquer « {panneau.windowTitle()} »")
+        fermer.clicked.connect(panneau.close)
+        for b in (self.detacher, fermer):
+            b.setFixedSize(26, 26)
+            b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            h.addWidget(b)
+        for b in self.findChildren(Bouton):
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+        panneau.topLevelChanged.connect(self._accorder)
+        self._accorder(False)
+
+    def _accorder(self, detache):
+        self.detacher.changer(icone="rattacher" if detache else "detacher")
+        texte = "Remettre dans la fenêtre" if detache else "Détacher dans sa propre fenêtre"
+        self.detacher.setToolTip(texte)
+        self.detacher.setAccessibleName(texte)
+
+
+class Panneau(QDockWidget):
+    def __init__(self, nom, titre, contenu, parent, entete=()):
+        """`entete` : ce qui remplace le titre dans la barre du panneau."""
+        super().__init__(titre, parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)  # coins arrondis
+        self.setObjectName(nom)  # clé de la disposition enregistrée
+        cadre = QFrame(objectName="corps_panneau")
+        v = QVBoxLayout(cadre)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.addWidget(contenu)
+        self.setWidget(cadre)
+        self.setTitleBarWidget(_Titre(self, entete or [etiquette(titre, "fort")]))
+        self.topLevelChanged.connect(self._border)
+
+    def _border(self, detache):
+        """Un filet entoure le panneau détaché, qui n'a pas de cadre de fenêtre."""
+        for w in (self.widget(), self.titleBarWidget()):
+            w.setProperty("detache", detache)
+            w.style().unpolish(w)
+            w.style().polish(w)
+
+
+class Atelier(QMainWindow):
+    """Le diff au centre, les panneaux autour."""
+
+    change = Signal()  # un panneau a été montré, masqué, déplacé ou détaché
+
+    def __init__(self, centre):
+        super().__init__(objectName="atelier")
+        self.setWindowFlags(Qt.WindowType.Widget)
+        self.setDockOptions(QMainWindow.DockOption.AllowNestedDocks
+                            | QMainWindow.DockOption.AllowTabbedDocks
+                            | QMainWindow.DockOption.AnimatedDocks)
+        self.setTabPosition(Zone.AllDockWidgetAreas, QTabWidget.TabPosition.North)
+        # Les colonnes vont jusqu'en bas : la console reste sous le diff.
+        for coin, zone in ((Qt.Corner.BottomLeftCorner, Zone.LeftDockWidgetArea),
+                           (Qt.Corner.BottomRightCorner, Zone.RightDockWidgetArea)):
+            self.setCorner(coin, zone)
+        self.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
+        self.setCentralWidget(centre)
+        self.panneaux = {}
+
+    def ajouter(self, nom, titre, contenu, entete=()):
+        p = self.panneaux[nom] = Panneau(nom, titre, contenu, self, entete)
+        p.toggleViewAction().toggled.connect(lambda _: self.change.emit())
+        p.topLevelChanged.connect(lambda _: self.change.emit())
+        p.dockLocationChanged.connect(lambda _: self.change.emit())
+        return p
+
+    def origine(self, console=True):
+        """Disposition de départ."""
+        p = self.panneaux
+        for x in p.values():
+            x.setFloating(False)
+            self.removeDockWidget(x)
+        self.addDockWidget(Zone.LeftDockWidgetArea, p["liste"])
+        self.addDockWidget(Zone.BottomDockWidgetArea, p["console"])
+        for nom in ("score", "retour", "compte"):
+            self.addDockWidget(Zone.RightDockWidgetArea, p[nom])
+        for nom in ("contributions", "versions"):
+            self.addDockWidget(Zone.RightDockWidgetArea, p[nom])
+            self.tabifyDockWidget(p["compte"], p[nom])
+        for nom, x in p.items():
+            x.setVisible(nom != "console" or console)
+        p["compte"].raise_()
+        self.resizeDocks([p["liste"], p["score"]], [320, 330], Qt.Orientation.Horizontal)
+        self.resizeDocks([p["score"], p["retour"], p["compte"]], [200, 228, 284],
+                         Qt.Orientation.Vertical)
+        self.resizeDocks([p["console"]], [170], Qt.Orientation.Vertical)
+        self.change.emit()
+
+    def etat(self):
+        return bytes(self.saveState(FORMAT).toBase64()).decode()
+
+    def restaurer(self, etat):
+        """Faux si l'état est vide, abîmé ou d'une autre version."""
+        return bool(etat) and self.restoreState(
+            QByteArray.fromBase64(etat.encode("ascii", "ignore")), FORMAT)

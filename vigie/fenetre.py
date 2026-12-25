@@ -5,14 +5,14 @@ import urllib.parse
 from datetime import datetime
 from html import escape
 
-from PySide6.QtCore import QItemSelectionModel, QPoint, Qt, QTimer, QUrl, Signal
+from PySide6.QtCore import QByteArray, QEvent, QItemSelectionModel, QPoint, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import (
     QActionGroup, QDesktopServices, QIcon, QKeySequence, QPainter, QPixmap, QShortcut,
     QTextLength, QTextOption, QTextTable,
 )
 from PySide6.QtWidgets import (
     QAbstractScrollArea, QApplication, QDialog, QGridLayout, QHBoxLayout, QListView,
-    QMainWindow, QMenu, QMenuBar, QSizePolicy, QSplitter, QStackedWidget, QTextBrowser, QVBoxLayout, QWidget,
+    QMainWindow, QMenu, QMenuBar, QSizePolicy, QStackedWidget, QTextBrowser, QVBoxLayout, QWidget,
 )
 
 from . import VERSION, coffre, genres, journal, maj, messages, source
@@ -36,6 +36,7 @@ from .droits import Action, choisir_action
 from .icones import dessiner
 from .liste import DessinLigne, ModeleListe, ecart, il_y_a
 from .modele import AUTEUR_MASQUE, Auteur, Avertissements
+from .panneaux import Atelier
 from .moderation import DemandeSuppression, Signalement, bloquer, signaler, supprimer
 from .outils import Acte, DialogueActes, DialogueApercu, DialogueSuivis
 from .suivis import Suivis
@@ -44,6 +45,8 @@ from .theme import CLAIR, accorder, feuille
 from .volet import VERSIONS_MONTREES, Volet
 
 WIKI = "https://fr.wikipedia.org"
+FICHES = [("score", "Score"), ("retour", "Agir"), ("compte", "Compte"),
+          ("contributions", "Contributions"), ("versions", "Versions")]
 DELAI_LECTURE = 0.6  # une touche tapée trop tôt visait la modification précédente
 ONGLETS_MAX = 12
 FRAICHEUR = 60  # durée de validité d'un dossier préchargé, en secondes
@@ -217,27 +220,58 @@ class Fenetre(QMainWindow):
         self._definir_commandes()
         v.addWidget(self._entete())
         v.addWidget(self._barre_outils())
-        partage = QSplitter()
-        partage.setHandleWidth(8)
-        partage.setChildrenCollapsible(False)
-        for w in (self._panneau_liste(), self._panneau_diff(), self._panneau_droit()):
-            partage.addWidget(w)
-        partage.setStretchFactor(1, 1)
-        partage.setSizes([320, 730, 330])
-        partage.splitterMoved.connect(self._ajuster_barre)
-        self.console = Console(self._basculer_console)
-        self.console.panneau.setVisible(self.reglages.console)
-        etages = QSplitter(Qt.Orientation.Vertical)
-        etages.setHandleWidth(8)
-        etages.setChildrenCollapsible(False)
-        etages.addWidget(partage)
-        etages.addWidget(self.console.panneau)
-        etages.setStretchFactor(0, 1)
-        etages.setSizes([620, 170])
-        etages.splitterMoved.connect(self._placer_annonce)
-        v.addWidget(etages, 1)
+        liste, entete_liste = self._panneau_liste()
+        self.panneau_diff = self._panneau_diff()
+        self.panneau_diff.installEventFilter(self)
+        self.volet = Volet({t: self._action(t) for t in (*"UTREMSBLN", "connexion")})
+        self.volet.contribution.connect(self._ouvrir_dans_onglet)
+        self.console = Console()
+        a = self.atelier = Atelier(self.panneau_diff)
+        a.ajouter("liste", "Liste", liste, entete_liste)
+        for nom, titre in FICHES:
+            a.ajouter(nom, titre, self.volet.fiches[nom])
+        a.ajouter("console", "Console", self.console.panneau, self.console.entete)
+        a.change.connect(self._panneaux_changes)
+        v.addWidget(a, 1)
         self.setCentralWidget(corps)
-        self.annonce = Annonce(corps)
+        self.annonce = Annonce(self.panneau_diff)
+        self.annonce.hide()
+        if self.reglages.fenetre:
+            self.restoreGeometry(QByteArray.fromBase64(self.reglages.fenetre.encode("ascii", "ignore")))
+        self._disposer()
+
+    def _disposer(self):
+        if not self.atelier.restaurer(self.reglages.disposition):
+            self.atelier.origine(self.reglages.console)
+
+    def _panneaux_changes(self):
+        visible = not self.atelier.panneaux["console"].isHidden()
+        self.bouton_console.setChecked(visible)
+        if visible:
+            self.console.redessiner()
+
+    def _remplir_panneaux(self, menu):
+        for p in self.atelier.panneaux.values():
+            a = menu.addAction(p.windowTitle())
+            a.setCheckable(True)
+            a.setChecked(not p.isHidden())
+            if a.isChecked():
+                a.setIcon(self._coche())
+            a.triggered.connect(lambda _=False, p=p: self._montrer_panneau(p, p.isHidden()))
+        menu.addSeparator()
+        menu.addAction("Disposition d'origine").triggered.connect(
+            lambda: self.atelier.origine())
+
+    def _montrer_panneau(self, panneau, visible):
+        panneau.setVisible(visible)
+        if visible:
+            panneau.raise_()  # devant ceux avec lesquels il est empilé
+
+    def eventFilter(self, objet, evenement):
+        if objet is self.panneau_diff and evenement.type() == QEvent.Type.Resize:
+            QTimer.singleShot(0, self._ajuster_barre)
+            QTimer.singleShot(0, self.annonce.placer)
+        return super().eventFilter(objet, evenement)
 
     def _entete(self):
         entete, h = cadre("transparent", (8, 4, 0, 4), 8, horizontal=True)
@@ -352,7 +386,8 @@ class Fenetre(QMainWindow):
         menu("&Page", "article", "historique", None, "suivre_page", "supprimer")
         menu("&Contributeur", "contributions", "discussion", None, "message", "accueillir", None,
              "suivre_compte", "ignorer", "bloquer")
-        menu("&Affichage", "cote_a_cote", "console", "sombre")
+        menu("&Affichage", "cote_a_cote", "console", "sombre", None,
+             a_remplir("Panneaux", self._remplir_panneaux))
         menu("A&ide", "aide", "code")
         return barre
 
@@ -391,7 +426,6 @@ class Fenetre(QMainWindow):
         h.addWidget(self.bouton_pause)
         self.bouton_console = Bouton("", "console", description="Afficher ou masquer la console (C)")
         self.bouton_console.setCheckable(True)
-        self.bouton_console.setChecked(self.reglages.console)
         self.bouton_console.clicked.connect(self._basculer_console)
         h.addWidget(self.bouton_console)
         return barre
@@ -399,7 +433,7 @@ class Fenetre(QMainWindow):
     def _cocher_menus(self):
         """Accorde coches et noms du menu qui s'ouvre avec l'état de Vigie."""
         c = self.commandes
-        for cle, actif in (("pause", self.pause), ("apercu", self.reglages.apercu), ("console", self.reglages.console),
+        for cle, actif in (("pause", self.pause), ("apercu", self.reglages.apercu), ("console", not self.atelier.panneaux["console"].isHidden()),
                            ("cote_a_cote", self.reglages.cote_a_cote),
                            ("sombre", self.c["sombre"])):
             c[cle].setChecked(actif)
@@ -443,16 +477,11 @@ class Fenetre(QMainWindow):
                                      "fermer" if self.onglet else "suivante")
 
     def _panneau_liste(self):
-        panneau, v = cadre("panneau", (0, 14, 0, 8), 10)
-        panneau.setMinimumWidth(270)
-        haut = QHBoxLayout()
-        haut.setContentsMargins(18, 0, 10, 0)
+        panneau, v = cadre("transparent", (0, 4, 0, 8), 10)
+        panneau.setMinimumWidth(250)
         self.compteur = etiquette("À examiner", "entete")
-        haut.addWidget(self.compteur, 1)
         self.bouton_filtres = Bouton("Filtres", "filtre", description="Choisir ce qui s'affiche")
         self.bouton_filtres.clicked.connect(self._ouvrir_filtres)
-        haut.addWidget(self.bouton_filtres)
-        v.addLayout(haut)
         tri = QHBoxLayout()
         tri.setContentsMargins(14, 0, 14, 0)
         tri.addWidget(Segments([("Par risque", True), ("Par date", False)],
@@ -480,7 +509,7 @@ class Fenetre(QMainWindow):
         self.pile_liste.addWidget(self.liste_vide)
         self.pile_liste.addWidget(self.vue)
         v.addWidget(self.pile_liste, 1)
-        return panneau
+        return panneau, [self.compteur, self.bouton_filtres]
 
     def _panneau_diff(self):
         panneau, v = cadre("panneau", (0, 0, 0, 0), 0)
@@ -560,35 +589,11 @@ class Fenetre(QMainWindow):
         v.addWidget(self.barre_actions)
         return panneau
 
-    def _panneau_droit(self):
-        panneau, v = cadre("panneau", (0, 0, 0, 0), 0)
-        panneau.setMinimumWidth(330)
-        self.volet = Volet({t: self._action(t) for t in (*"UTREMSBLN", "connexion")})
-        self.volet.contribution.connect(self._ouvrir_dans_onglet)
-        vide = etiquette("Le score et le compte s'afficheront ici.", "discret", True)
-        vide.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        vide.setMargin(24)
-        self.pile_volet = QStackedWidget(objectName="transparent")
-        self.pile_volet.addWidget(vide)
-        self.pile_volet.addWidget(self.volet)
-        v.addWidget(self.pile_volet)
-        return panneau
-
     def _ajuster_barre(self, *_):
         compact = self.barre_actions.parentWidget().width() < 640
         for b in self.boutons_repliables:
             b.compacter(compact)
         self._equilibrer_colonnes()
-
-    def resizeEvent(self, evenement):
-        super().resizeEvent(evenement)
-        QTimer.singleShot(0, self._ajuster_barre)
-        QTimer.singleShot(0, self._placer_annonce)
-
-    def _placer_annonce(self, *_):
-        console = self.console.panneau
-        self.annonce.reserve = console.height() + 8 if console.isVisible() else 0
-        self.annonce.placer()
 
     def _filet(self):
         filet, _ = cadre("filet", (0, 0, 0, 0))
@@ -729,13 +734,10 @@ class Fenetre(QMainWindow):
         self.segments_vue.choisir(self.reglages.cote_a_cote)
 
     def _basculer_console(self):
-        self.reglages.console = not self.reglages.console
+        p = self.atelier.panneaux["console"]
+        self._montrer_panneau(p, p.isHidden())
+        self.reglages.console = not p.isHidden()
         self.reglages.enregistrer()
-        self.bouton_console.setChecked(self.reglages.console)
-        self.console.panneau.setVisible(self.reglages.console)
-        if self.reglages.console:
-            self.console.redessiner()
-        QTimer.singleShot(0, self._placer_annonce)  # après la nouvelle mise en page
 
     def _basculer_pause(self):
         self.pause = self.bouton_pause.isChecked()
@@ -1120,6 +1122,14 @@ class Fenetre(QMainWindow):
     def _motiver_sous_icone(self):
         self._choisir_motif(self.icones["motiver"])
 
+    def _derouler(self, menu, bouton):
+        """Ouvre `menu` sous `bouton`, ou sur le diff si son panneau est masqué."""
+        if bouton.isVisible() and not bouton.visibleRegion().isEmpty():
+            point = bouton.mapToGlobal(QPoint(0, bouton.height() + 4))
+        else:
+            point = self.texte.mapToGlobal(QPoint(26, 16))
+        menu.exec(point)
+
     def _choisir_motif(self, bouton=None):
         if not self.client.connecte:
             self._demander_compte()
@@ -1130,8 +1140,7 @@ class Fenetre(QMainWindow):
         menu = self._menu()
         menu.setObjectName("choix")
         self._remplir_motifs(menu)
-        bouton = bouton or self.volet.motiver
-        menu.exec(bouton.mapToGlobal(QPoint(0, bouton.height() + 4)))
+        self._derouler(menu, bouton or self.volet.motiver)
         menu.deleteLater()
 
     def _remplir_motifs(self, menu):
@@ -1219,8 +1228,7 @@ class Fenetre(QMainWindow):
                 self._envoyer(m, message_motif(m, revid, boite.motif), dossier.avertissements)
 
         menu.addAction("&0   Autre motif…").triggered.connect(libre)
-        bouton = self.volet.message
-        menu.exec(bouton.mapToGlobal(QPoint(0, bouton.height() + 4)))
+        self._derouler(menu, self.volet.message)
         menu.deleteLater()
 
     def _accueillir(self):
@@ -1239,8 +1247,7 @@ class Fenetre(QMainWindow):
             message = message_accueil(m, p)
             menu.addAction(self._numeroter(i, message.titre)).triggered.connect(
                 lambda _=False, x=message: self._envoyer(m, x, accueil=True))
-        bouton = self.volet.accueillir if self.volet.accueillir.isVisible() else self.volet.message
-        menu.exec(bouton.mapToGlobal(QPoint(0, bouton.height() + 4)))
+        self._derouler(menu, self.volet.accueillir)
         menu.deleteLater()
 
     def _envoyer(self, m, message, recus=None, accueil=False):
@@ -1679,9 +1686,9 @@ class Fenetre(QMainWindow):
         """Sans modification choisie, rien d'inutile ne reste à l'écran."""
         if not visible:
             vider(self.puces)
+            self.volet.vider()
         self.segments_vue.setVisible(visible)
         self.barre_actions.setVisible(visible)
-        self.pile_volet.setCurrentIndex(1 if visible else 0)
         self._actualiser_commandes()
 
     def _recevoir_dossier(self, m, dossier):
@@ -1936,6 +1943,9 @@ class Fenetre(QMainWindow):
                              "Il faudra le ressaisir au prochain lancement.")
 
     def closeEvent(self, evenement):
+        self.reglages.disposition = self.atelier.etat()
+        self.reglages.fenetre = bytes(self.saveGeometry().toBase64()).decode()
+        self.reglages.enregistrer()
         for m in self.findChildren(QTimer):
             m.stop()
         # Une révocation demandée juste avant de fermer doit aller à son terme.

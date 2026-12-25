@@ -64,6 +64,16 @@ def feuille(c):
     QMainWindow {{ background: {c['fond']}; }}
     QDialog {{ background: {c['panneau']}; }}
     QFrame#panneau {{ background: {c['panneau']}; border-radius: 12px; }}
+    QMainWindow#atelier {{ background: transparent; }}
+    QMainWindow::separator {{ background: transparent; width: 8px; height: 8px; }}
+    QMainWindow::separator:hover {{ background: {c['trait']}; border-radius: 3px; }}
+    QFrame#titre_panneau {{ background: {c['panneau']}; border-top-left-radius: 12px;
+        border-top-right-radius: 12px; }}
+    QFrame#corps_panneau {{ background: {c['panneau']}; border-bottom-left-radius: 12px;
+        border-bottom-right-radius: 12px; }}
+    QFrame#titre_panneau[detache="true"] {{ border: 1px solid {c['trait']}; border-bottom: none; }}
+    QFrame#corps_panneau[detache="true"] {{ border: 1px solid {c['trait']}; border-top: none; }}
+    QRubberBand {{ background: {c['haut']}; border: 1px solid {c['focus']}; }}
     QFrame#carte {{ background: {c['carte']}; border-radius: 10px; }}
     QFrame#segments {{ background: {c['carte']}; border-radius: 9px; }}
     QFrame#avis {{ background: {c['moyen_fond']}; border-radius: 9px; }}

@@ -18,30 +18,21 @@ FILTRES = {
 
 
 class Console:
-    """`panneau` est le cadre à placer ; il ne se met à jour que s'il est visible."""
+    """`panneau` et `entete` sont à placer ; rien ne se met à jour s'il est masqué."""
 
-    def __init__(self, fermer):
-        self.panneau, v = cadre("panneau", (0, 8, 0, 8), 4)
-        self.panneau.setMinimumHeight(110)
+    def __init__(self):
+        self.panneau, v = cadre("transparent", (0, 0, 0, 8), 4)
+        self.panneau.setMinimumHeight(80)
         self.filtre = "tout"
         self._dernier = None  # dernière entrée lue
 
-        tete, h = cadre("transparent", (18, 0, 10, 0), 6, horizontal=True)
-        h.addWidget(etiquette("Console", "entete"))
-        h.addSpacing(8)
-        h.addWidget(Segments([("Tout", "tout"), ("Sans les requêtes", "evenements"),
-                              ("Alertes", "alertes")], self.filtre, self.filtrer))
-        h.addStretch(1)
+        filtres = Segments([("Tout", "tout"), ("Sans les requêtes", "evenements"),
+                            ("Alertes", "alertes")], self.filtre, self.filtrer)
         copier = Bouton("Copier", description="Copier la sélection, ou toute la console")
         copier.clicked.connect(self.copier)
-        h.addWidget(copier)
         effacer = Bouton("Effacer")
         effacer.clicked.connect(self.effacer)
-        h.addWidget(effacer)
-        croix = Bouton("", "fermer", description="Masquer la console (C)")
-        croix.clicked.connect(fermer)
-        h.addWidget(croix)
-        v.addWidget(tete)
+        self.entete = [etiquette("Console", "fort"), filtres, copier, effacer]
 
         self.texte = QPlainTextEdit(objectName="console")
         self.texte.setReadOnly(True)

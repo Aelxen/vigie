@@ -2,6 +2,13 @@
 
 Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2.0.0 pour un changement qui modifie les habitudes ou les réglages.
 
+## 1.1.0
+
+- **Panneaux séparés** : la colonne de droite devient cinq panneaux, Score, Agir, Compte, Contributions et Versions.
+- **Panneaux déplaçables**, avec la liste et la console : glisse-les par leur barre de titre, empile-les en onglets, détache-les sur un autre écran ou masque-les.
+- Menu **Affichage > Panneaux** pour les remontrer ou revenir à la disposition d'origine.
+- La disposition, la taille et la position de la fenêtre sont gardées d'une ouverture à l'autre.
+
 ## 1.0.0
 
 ### Nouveautés

@@ -559,7 +559,6 @@ class Annonce(QFrame):
         fermer.clicked.connect(self.hide)
         d.addWidget(fermer)
         self._action = None
-        self.reserve = 0  # hauteur de la console, à ne pas recouvrir
         self._minuterie = QTimer(self, singleShot=True)
         self._minuterie.timeout.connect(self.hide)
         self.hide()
@@ -588,7 +587,7 @@ class Annonce(QFrame):
         self.setFixedWidth(largeur)
         hauteur = self.layout().heightForWidth(largeur)
         self.setFixedHeight(max(52, hauteur))
-        self.move((zone.width() - largeur) // 2, zone.height() - self.reserve - self.height() - 84)
+        self.move((zone.width() - largeur) // 2, zone.height() - self.height() - 84)
 
 
 class Icone(QWidget):

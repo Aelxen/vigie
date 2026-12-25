@@ -75,7 +75,7 @@ Vigie démarre en mode **Essai** : elle décrit chaque action sans rien publier.
 
 ### Contributions du compte
 
-Le volet de droite montre les dernières modifications du compte affiché, et celles déjà annulées. Un clic en ouvre une dans un onglet, où toutes les actions sont possibles.
+Le panneau « Contributions » montre les dernières modifications du compte affiché, et celles déjà annulées. Un clic en ouvre une dans un onglet, où toutes les actions sont possibles.
 
 ### Surveillance
 
@@ -144,7 +144,7 @@ Le menu Vigie, « Configuration… » (Ctrl+,) permet d'ajouter les tiens. Ils s
 
 Un onglet garde une modification ouverte pendant que tu continues dans la liste. Le bouton « + » au bout de la barre ouvre la modification suivante de la liste dans un nouvel onglet et l'affiche ; celle que tu lisais reste dans son onglet. Pour garder la modification affichée, appuie sur O. Pour une autre ligne, clique avec le bouton du milieu, ou passe par son clic droit. La modification quitte alors la liste.
 
-L'onglet « Flux » suit la liste. Les actions et le volet de droite portent toujours sur l'onglet affiché. Espace, Ctrl+W, ou une action menée à bien ferment cet onglet ; ⌫ remet la dernière modification fermée dans la liste. Les onglets ne sont pas gardés à la fermeture de Vigie.
+L'onglet « Flux » suit la liste. Les actions et les panneaux portent toujours sur l'onglet affiché. Espace, Ctrl+W, ou une action menée à bien ferment cet onglet ; ⌫ remet la dernière modification fermée dans la liste. Les onglets ne sont pas gardés à la fermeture de Vigie.
 
 ## Menus et barre d'icônes
 
@@ -162,7 +162,7 @@ Chaque ligne de la liste porte trois icônes. Le survol de la ligne et l'aide (F
 
 Un compte est « nouveau » s'il a moins de 10 modifications ou moins de 4 jours. Ces seuils se règlent en haut de `vigie/genres.py`. Les administrateurs et les révocateurs ont l'icône des autopatrouillés, avec leur propre nom.
 
-« Création de page » vaut aussi pour les retouches du créateur, tant que personne d'autre n'a modifié la page. L'historique du volet de droite donne le statut de chaque compte.
+« Création de page » vaut aussi pour les retouches du créateur, tant que personne d'autre n'a modifié la page. Le panneau « Versions » donne le statut de chaque compte.
 
 Les pages de discussion des utilisateurs, modèles, modules et catégories gardent l'icône de leur espace.
 
@@ -181,9 +181,21 @@ Aucune source en temps réel ne donne les balises ni les scores : Vigie les dema
 
 Rien de ton compte n'est envoyé à XmlRcs ni à IRC.
 
+## Panneaux
+
+Le diff reste au centre. Autour, sept panneaux se placent où tu veux : Liste, Score, Agir, Compte, Contributions, Versions et Console.
+
+- **Déplacer** : fais glisser le panneau par sa barre de titre. Un cadre bleu montre où il se posera.
+- **Empiler** : dépose-le sur un autre panneau, ils se partagent la place avec des onglets.
+- **Détacher** : dépose-le hors des bords, ou clique sur la flèche de sa barre. Il devient une fenêtre à part, par exemple sur un deuxième écran. Les raccourcis y marchent aussi.
+- **Redimensionner** : tire sur l'espace entre deux panneaux.
+- **Masquer ou remontrer** : la croix du panneau, ou le menu Affichage > Panneaux.
+
+Vigie retrouve ta disposition à l'ouverture suivante. Affichage > Panneaux > Disposition d'origine remet tout en place.
+
 ## Console
 
-En bas de la fenêtre, la console montre ce que Vigie fait en arrière-plan : requêtes et leur durée, modifications reçues, scores, actions, connexions et mises à jour. « Sans les requêtes » et « Alertes » réduisent l'affichage, « Copier » prend la sélection ou toute la console.
+La console montre ce que Vigie fait en arrière-plan : requêtes et leur durée, modifications reçues, scores, actions, connexions et mises à jour. « Sans les requêtes » et « Alertes » réduisent l'affichage, « Copier » prend la sélection ou toute la console.
 
 Elle garde les 1 000 dernières lignes jusqu'à la fermeture, sans les écrire sur le disque. Les mots de passe, codes et jetons n'y figurent jamais.
 
@@ -202,7 +214,7 @@ Le score va de 0 à 100. C'est la moyenne de deux modèles de Wikimedia, ORES (�
 
 Lift Wing compare une version à la précédente : une page tout juste créée n'a que le score d'ORES.
 
-Le volet de droite détaille chaque score. Un score élevé signale une modification à regarder, il ne prouve pas un vandalisme.
+Le panneau « Score » détaille chaque score. Un score élevé signale une modification à regarder, il ne prouve pas un vandalisme.
 
 ## Fonctionnement
 
@@ -225,6 +237,7 @@ Réglages et journal d'erreurs : `%APPDATA%\Vigie` sous Windows, `~/.config/Vigi
 | `vigie/maj.py` | Mises à jour depuis GitHub |
 | `vigie/coffre.py` | Secrets dans le coffre du système |
 | `vigie/source.py` | Questions posées à l'API |
+| `vigie/panneaux.py`, `vigie/volet.py` | Panneaux déplaçables et leur contenu |
 | `vigie/journal.py`, `vigie/console.py` | Activité en arrière-plan et son affichage |
 | `vigie/direct.py` | Sources en temps réel |
 | `vigie/attente.py` | File des modifications à examiner |
@@ -238,7 +251,7 @@ Réglages et journal d'erreurs : `%APPDATA%\Vigie` sous Windows, `~/.config/Vigi
 | `installateur/` | Fabrication des installateurs, lancée par GitHub à chaque version |
 | `vigie/messages.py`, `vigie/configuration.py` | Messages de l'opérateur et leur fenêtre |
 | `vigie/dialogues.py` | Fenêtre d'authentification et autres dialogues |
-| `vigie/fenetre.py`, `volet.py`, `liste.py`, `composants.py`, `icones.py`, `theme.py`, `taches.py` | Interface |
+| `vigie/fenetre.py`, `liste.py`, `composants.py`, `icones.py`, `theme.py`, `taches.py` | Interface |
 | `vigie/demo.py` | Données de démonstration |
 
 Tests : `pip install pytest`, puis `python -m pytest`.
