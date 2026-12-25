@@ -281,9 +281,13 @@ def refus_brouillon(m, versions):
     return None
 
 
+def adresse_brouillon(nom, page):
+    return f"Utilisateur:{nom}/Brouillon/{page}"
+
+
 def titre_brouillon(client, page, nom):
-    """Premier titre libre parmi « Utilisateur:Nom/Page », « …/Page (2) », etc."""
-    base = f"Utilisateur:{nom}/{page}"
+    """Premier titre libre : le brouillon à ce titre, puis « … (2) », etc."""
+    base = adresse_brouillon(nom, page)
     for i in range(1, ESSAIS_TITRE + 1):
         titre = base if i == 1 else f"{base} ({i})"
         if not source.existe(client, titre):

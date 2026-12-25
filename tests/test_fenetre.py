@@ -371,7 +371,7 @@ def test_brouillon_en_essai(f, monkeypatch):
     accepter(monkeypatch, DialogueBrouillon, remplir)
     QTest.keyClick(f.vue, Qt.Key.Key_B, Qt.KeyboardModifier.ShiftModifier)
     attendre(lambda: f.annonce.isVisible())
-    assert f"Utilisateur:{m.auteur}/{m.page}" in f.annonce.texte.text()
+    assert f"Utilisateur:{m.auteur}/Brouillon/{m.page}" in f.annonce.texte.text()
 
 
 def test_supprimer_refuse_une_page_existante(f):

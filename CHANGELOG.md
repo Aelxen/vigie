@@ -2,6 +2,10 @@
 
 Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2.0.0 pour un changement qui modifie les habitudes ou les réglages.
 
+## 1.9.1
+
+- **Renvoi au brouillon** (Maj+B) : l'article va maintenant dans « Utilisateur:Créateur/Brouillon/Titre », et non plus dans « Utilisateur:Créateur/Titre ».
+
 ## 1.9.0
 
 - **Protection proposée au bon moment** : quand les modifications d'au moins trois comptes ont été annulées en cinq jours, le panneau « Agir » l'indique et propose de protéger la page, ou d'en demander la protection avec ce constat. Rien n'apparaît si la page est déjà protégée.

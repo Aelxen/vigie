@@ -138,7 +138,7 @@ Le panneau « Agir » signale une page souvent annulée : au moins trois comptes
 
 ### Renvoi au brouillon
 
-Maj+B renomme un article en « Utilisateur:Créateur/Titre », avec le motif que tu choisis. Si ce titre est pris, Vigie ajoute « (2) ».
+Maj+B renomme un article en « Utilisateur:Créateur/Brouillon/Titre », avec le motif que tu choisis. Si ce titre est pris, Vigie ajoute « (2) ».
 
 - L'article peut avoir été retouché par d'autres : seul compte celui qui l'a créé, d'après l'historique. Si l'historique dépasse 30 versions, Vigie refuse.
 - Une page créée par un compte temporaire ou une adresse IP n'est jamais renvoyée au brouillon.

@@ -158,7 +158,7 @@ def test_brouillon_par_un_admin(nouvelle, client):  # noqa: F811
     bilan = renvoyer_au_brouillon(client, renvoi(), DEPLACEUR | {"suppressredirect"}, essai=False)
     [envoi] = nouvelle.ecritures  # OrlodrimBot se charge du message
     assert (envoi["action"], envoi["from"]) == ("move", "Page = test")
-    assert envoi["to"] == bilan.page == "Utilisateur:Vandale/Page = test"
+    assert envoi["to"] == bilan.page == "Utilisateur:Vandale/Brouillon/Page = test"
     assert envoi["reason"] == "Non encyclopédique en l'état" and envoi["noredirect"] == "1"
 
 
@@ -177,7 +177,7 @@ def test_brouillon_sans_droit_sur_les_redirections(nouvelle, client):  # noqa: F
 
 
 def test_brouillon_au_titre_deja_pris(nouvelle, client):  # noqa: F811
-    nouvelle.existantes = {"Utilisateur:Vandale/Page = test"}
+    nouvelle.existantes = {"Utilisateur:Vandale/Brouillon/Page = test"}
     bilan = renvoyer_au_brouillon(client, renvoi(), DEPLACEUR, essai=True)
     assert "Page = test (2)" in bilan.texte and not nouvelle.ecritures
 

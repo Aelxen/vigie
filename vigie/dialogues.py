@@ -14,6 +14,7 @@ from .moderation import (
     AUCUN, DUREE_TEMPORAIRE, DUREES, DUREES_PROTECTION, MOTIFS_BLOCAGE, MOTIFS_BROUILLON,
     MOTIFS_CREATION, MOTIFS_PROTECTION, NIVEAUX, PAGE_PROTECTION, Critere, DemandeBlocage,
     DemandeProtection, critere_libre, criteres, decrire_protections, message_blocage, message_suppression, motif_complet,
+    adresse_brouillon,
 )
 
 ROBOTS = "https://fr.wikipedia.org/wiki/Special:BotPasswords"
@@ -537,7 +538,7 @@ class DialogueBrouillon(Dialogue):
         date = lire_date(versions[-1]["timestamp"])
         self.corps.addWidget(etiquette(
             f"Article créé par «\u00a0{nom}\u00a0» le {date:%d/%m/%Y}. Il devient "
-            f"«\u00a0Utilisateur:{nom}/{m.page}\u00a0».", None, True))
+            f"«\u00a0{adresse_brouillon(nom, m.page)}\u00a0».", None, True))
         autres = {v.get("user", AUTEUR_MASQUE) for v in versions} - {nom}
         if autres:
             s = "s" if len(autres) > 1 else ""

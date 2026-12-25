@@ -1,3 +1,3 @@
 """Vigie : surveillance des modifications récentes de Wikipédia en français."""
 
-VERSION = "1.9.0"
+VERSION = "1.9.1"
