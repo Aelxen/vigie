@@ -2,16 +2,6 @@
 cd /d "%~dp0"
 title Vigie
 
-rem Copie faite avec git : se met a jour, puis se relance car ce fichier a pu changer.
-rem Hors ligne ou avec des changements locaux, git ne touche a rien et Vigie s'ouvre.
-if not defined VIGIE_MAJ if exist ".git" (
-  set "VIGIE_MAJ=1"
-  set "GIT_TERMINAL_PROMPT=0"
-  echo Recherche d'une mise a jour...
-  git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=8 pull --ff-only --quiet >nul 2>&1
-  "%~f0" %*
-)
-
 fc requirements.txt ".venv\installe.txt" >nul 2>&1 && goto lancer
 
 set "PY="

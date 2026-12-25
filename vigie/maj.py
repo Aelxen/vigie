@@ -1,0 +1,83 @@
+"""Mises à jour depuis GitHub. Rien n'est installé sans l'accord de l'opérateur."""
+
+import logging
+import os
+import re
+import subprocess
+import sys
+import urllib.request
+from pathlib import Path
+
+from . import VERSION
+from .api import ErreurApi
+
+DEPOT = "https://github.com/Aelxen/vigie"
+FICHIER_VERSION = (
+    "https://api.github.com/repos/Aelxen/vigie/contents/vigie/__init__.py?ref=main"
+)
+RACINE = Path(__file__).resolve().parent.parent
+LANCEUR = "Lancer Vigie.bat"
+
+
+def _lire_version(texte):
+    m = re.search(r'^VERSION = "(\d+(?:\.\d+)*)"', texte, re.MULTILINE)
+    if not m:
+        raise ErreurApi("Numéro de version introuvable")
+    return m[1]
+
+
+def _rang(version):
+    return tuple(int(n) for n in version.split("."))
+
+
+def plus_recente(version, que=VERSION):
+    return _rang(version) > _rang(que)
+
+
+def derniere_version():
+    """Version publiée sur GitHub. Aucune information sur le compte n'est envoyée."""
+    requete = urllib.request.Request(FICHIER_VERSION, headers={
+        "User-Agent": f"Vigie/{VERSION}", "Accept": "application/vnd.github.raw",
+    })
+    try:
+        with urllib.request.urlopen(requete, timeout=10) as r:
+            return _lire_version(r.read(10_000).decode("utf-8", "replace"))
+    except OSError as e:
+        raise ErreurApi("GitHub ne répond pas") from e
+
+
+def installable():
+    """Seule une copie faite avec `git clone` peut se mettre à jour elle-même."""
+    return (RACINE / ".git").exists()
+
+
+def installer(version):
+    """Amène la copie à `version`, sans toucher aux changements locaux."""
+    try:
+        r = subprocess.run(
+            ["git", "-C", str(RACINE), "pull", "--ff-only", "--quiet"],
+            capture_output=True, timeout=120, stdin=subprocess.DEVNULL,
+            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except FileNotFoundError as e:
+        raise ErreurApi("Git est introuvable sur cet ordinateur") from e
+    except subprocess.TimeoutExpired as e:
+        raise ErreurApi("Le téléchargement n'a pas abouti") from e
+    if r.returncode:
+        logging.warning("git pull : %s", r.stderr.decode("utf-8", "replace"))
+        raise ErreurApi("Git a refusé la mise à jour, tes fichiers n'ont pas changé. "
+                        "Détails dans vigie.log")
+    if plus_recente(version, _lire_version((RACINE / "vigie" / "__init__.py").read_text("utf-8"))):
+        raise ErreurApi(f"Git n'a pas apporté la version {version}")
+
+
+def relancer():
+    """Ouvre la nouvelle version ; l'appelant ferme celle-ci."""
+    try:
+        if sys.platform == "win32":  # le lanceur installe aussi les nouveaux composants
+            os.startfile(RACINE / LANCEUR)
+        else:
+            subprocess.Popen([sys.executable, "-m", "vigie"], cwd=RACINE)
+    except OSError as e:  # la mise à jour est faite : il suffira de rouvrir Vigie
+        logging.warning("Relance impossible : %s", e)

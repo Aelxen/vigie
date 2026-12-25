@@ -186,24 +186,6 @@ class Client:
         self._agent = user_agent(compte)
         self.limiteur = Limiteur(BUDGET_CONNECTE)
 
-    def session(self):
-        """Témoins durables de la session, à garder d'un lancement à l'autre."""
-        return json.dumps([[c.name, c.value, c.domain, c.path, c.expires, c.secure]
-                           for c in self._temoins if c.expires], separators=(",", ":"))
-
-    def reprendre(self, compte, session):
-        """Rouvre une session gardée, ou échoue si Wikipédia ne la reconnaît plus."""
-        self.identifier(compte)
-        try:
-            for nom, valeur, domaine, chemin, expire, sur in json.loads(session):
-                self._temoins.set_cookie(http.cookiejar.Cookie(
-                    0, nom, valeur, None, False, domaine, True, domaine.startswith("."),
-                    chemin, True, sur, expire, False, None, None, {}))
-        except (ValueError, TypeError, AttributeError) as e:
-            raise ErreurApi("Session illisible", "session") from e
-        self._ouvrir(compte)
-        self.lire(action="query", meta="userinfo")
-
     def _authentifier(self, identifiant, mot_de_passe):
         self._ouvrir_session()
         self._jetons = {}

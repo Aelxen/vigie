@@ -18,7 +18,6 @@ def authentifier(client, reglages):
     executeur = Executeur()
     boite = Authentification(client, reglages, executeur)
     boite.setStyleSheet(feuille(accorder(reglages.theme)))
-    boite.reprendre()
     accepte = boite.exec() == QDialog.DialogCode.Accepted
     executeur.arreter()
     return boite if accepte else None

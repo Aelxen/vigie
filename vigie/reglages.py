@@ -15,6 +15,7 @@ def dossier():
 @dataclass
 class Reglages:
     utilisateur: str = ""  # « Compte » ou « Compte@robot »
+    memoriser: bool = True  # garder le nom, et le mot de passe dans le coffre
     theme: str = "systeme"
     source: str = "api"  # clé de direct.SOURCES
     par_risque: bool = True
@@ -40,10 +41,13 @@ class Reglages:
         return reglages
 
     def enregistrer(self):
+        donnees = asdict(self)
+        if not self.memoriser:
+            donnees["utilisateur"] = ""
         dossier().mkdir(parents=True, exist_ok=True)
         cible = dossier() / "reglages.json"
         provisoire = cible.with_suffix(".tmp")
         provisoire.write_text(
-            json.dumps(asdict(self), ensure_ascii=False, indent=2), "utf-8"
+            json.dumps(donnees, ensure_ascii=False, indent=2), "utf-8"
         )
         provisoire.replace(cible)

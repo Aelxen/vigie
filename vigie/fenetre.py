@@ -14,14 +14,14 @@ from PySide6.QtWidgets import (
     QMainWindow, QMenu, QSizePolicy, QSplitter, QStackedWidget, QTextBrowser, QVBoxLayout, QWidget,
 )
 
-from . import coffre, genres, source
+from . import VERSION, genres, maj, source
 from .actions import MOTIFS, Demande, executer
 from .api import LimiteAtteinte
 from .attente import FileAttente
 from .composants import Annonce, Bouton, Flot, Icone, Point, Puce, Segments, cadre, etiquette, vider
 from .dialogues import (
     ROBOTS, Authentification, DialogueBlocage, DialogueMotif, DialogueSignalement,
-    DialogueSuppression, confirmer,
+    DialogueSuppression, DialogueVersion, confirmer,
 )
 from .diff import en_html
 from .direct import SOURCES
@@ -136,6 +136,7 @@ class Fenetre(QMainWindow):
         return m
 
     def demarrer(self):
+        self.setFocus()  # sinon le premier bouton de l'en-tête paraît sélectionné
         self._regler_cadence()
         for m in (self.minuterie_flux, self.minuterie_fond, self.minuterie_relecture,
                   self.minuterie_affichage):
@@ -174,7 +175,10 @@ class Fenetre(QMainWindow):
         entete, h = cadre("transparent", (8, 4, 0, 4), 8, horizontal=True)
         h.addWidget(Icone("phare", 24))
         h.addWidget(etiquette("Vigie", "marque"))
-        h.addSpacing(16)
+        self.bouton_version = Bouton(VERSION, description=f"Vigie {VERSION} : voir les mises à jour")
+        self.bouton_version.clicked.connect(self._montrer_version)
+        h.addWidget(self.bouton_version)
+        h.addSpacing(8)
         self.point = Point()
         h.addWidget(self.point)
         self.etat = etiquette("Connexion…", "discret")
@@ -1187,7 +1191,7 @@ class Fenetre(QMainWindow):
         menu.deleteLater()
 
     def _deconnecter(self):
-        """Ferme la session sur cet ordinateur et efface ce qui permettait de la rouvrir.
+        """Ferme la session dans Vigie seulement.
 
         L'API de déconnexion n'est pas appelée : elle fermerait aussi la session du
         navigateur et des autres appareils.
@@ -1195,17 +1199,20 @@ class Fenetre(QMainWindow):
         if self._actions_encours:
             self.annonce.montrer("Une action est en cours. Réessaie dans un instant.")
             return
-        nom = self.reglages.utilisateur
-        coffre.oublier(nom)
-        self.client.identifier(nom.split("@")[0])
+        self.client.identifier(self.reglages.utilisateur.split("@")[0])
         self._compte_change()
-        if coffre.lire(nom):
-            self.annonce.montrer("Tu es déconnecté, mais Windows n'a pas pu effacer la session "
-                                 "gardée. Supprime « Vigie frwiki » dans le Gestionnaire "
-                                 "d'identification.", durable=True)
-        else:
-            self.annonce.montrer("Tu es déconnecté. Tu peux encore consulter.",
-                                 "Se connecter", self._demander_compte)
+        self.annonce.montrer("Tu es déconnecté. Tu peux encore consulter.",
+                             "Se connecter", self._demander_compte)
+
+    def _montrer_version(self):
+        if self.demo:
+            self.annonce.montrer("Démonstration : les mises à jour ne sont pas vérifiées.")
+            return
+        DialogueVersion(self, self.executeur, self._redemarrer).exec()
+
+    def _redemarrer(self):
+        maj.relancer()
+        self.close()
 
     def _demander_compte(self):
         if self.demo:
@@ -1225,8 +1232,8 @@ class Fenetre(QMainWindow):
             self._recharger()
 
     def signaler_non_gardee(self):
-        self.annonce.montrer("Connexion faite, mais Windows n'a pas pu la garder. "
-                             "Il faudra te reconnecter au prochain lancement.")
+        self.annonce.montrer("Connexion faite, mais Windows n'a pas pu garder ton mot de passe. "
+                             "Il faudra le ressaisir au prochain lancement.")
 
     def closeEvent(self, evenement):
         for m in self.findChildren(QTimer):

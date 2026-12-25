@@ -5,6 +5,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog
 
+from vigie import VERSION
 from vigie.actions import Bilan
 from vigie.api import ErreurApi, Etape, LimiteAtteinte
 from vigie.demo import ClientDemo
@@ -183,18 +184,12 @@ class ClientConnexion:
     def connecter(self, nom, secret):
         return self._noter("connecter", nom, secret)
 
-    def reprendre(self, nom, session):
-        return self._noter("reprendre", nom, session)
-
     def completer(self, valeurs):
         self.reponse = None
         return self._noter("completer", valeurs)
 
     def identifier(self, nom):
         self.appels.append(("identifier", nom))
-
-    def session(self):
-        return "session"
 
 
 @pytest.fixture
@@ -204,6 +199,7 @@ def connexion(app, tmp_path, monkeypatch):
     monkeypatch.setattr("vigie.coffre.lire", coffre.get)
     monkeypatch.setattr("vigie.coffre.garder", lambda n, s: coffre.update({n: s}) or True)
     monkeypatch.setattr("vigie.coffre.oublier", lambda n: coffre.pop(n, None))
+    monkeypatch.setattr("vigie.maj.derniere_version", lambda: "0.0.1")
     executeur = Executeur()
 
     def ouvrir(utilisateur=""):
@@ -215,7 +211,7 @@ def connexion(app, tmp_path, monkeypatch):
     executeur.arreter()
 
 
-def test_connexion_avec_code_garde_la_session_seule(connexion, monkeypatch):
+def test_connexion_avec_code_garde_le_mot_de_passe(connexion, monkeypatch, tmp_path):
     ouvrir, coffre = connexion
     monkeypatch.setattr(DialogueCode, "exec", lambda d: (
         next(iter(d._champs.values())).setText("123456"), QDialog.DialogCode.Accepted)[1])
@@ -227,7 +223,8 @@ def test_connexion_avec_code_garde_la_session_seule(connexion, monkeypatch):
     attendre(lambda: not d.isVisible())
     assert d.client.appels == [("connecter", "Exemple", "secret"),
                                ("completer", {"OATHToken": "123456"})]
-    assert coffre == {"Exemple": "session"}
+    assert coffre == {"Exemple": "secret"}
+    assert "secret" not in (tmp_path / "Vigie" / "reglages.json").read_text()
     assert Reglages.charger().utilisateur == "Exemple"
 
 
@@ -244,28 +241,45 @@ def test_connexion_refusee_reste_ouverte(connexion):
     assert d.isVisible() and d.message.text() == "Connexion refusée."
 
 
-def test_session_gardee_reprise_sans_rien_saisir(connexion):
+def test_prerempli_mais_attend_la_validation(connexion):
     ouvrir, coffre = connexion
-    coffre["Exemple"] = "gardée"
+    coffre["Exemple"] = "secret"
     d = ouvrir("Exemple")
-    d.reprendre()
+    QTest.qWait(100)
+    assert (d.saisie.text(), d.mot_de_passe.text()) == ("Exemple", "secret")
+    assert d.isVisible() and not d.client.appels
+    d.accept()
     attendre(lambda: not d.isVisible())
-    assert d.client.appels == [("reprendre", "Exemple", "gardée")]
-    assert coffre == {"Exemple": "gardée"}
+    assert d.client.appels == [("connecter", "Exemple", "secret")]
 
 
-def test_session_perimee_oubliee_mais_pas_sur_une_panne(connexion):
+def test_changer_de_nom_retire_le_mot_de_passe_prerempli(connexion):
     ouvrir, coffre = connexion
-    coffre["Exemple"] = "gardée"
+    coffre["Exemple"] = "secret"
+    d = ouvrir("Exemple")
+    QTest.keyClicks(d.saisie, "2")
+    assert d.saisie.text() == "Exemple2" and not d.mot_de_passe.text()
+
+
+def test_ne_plus_se_souvenir(connexion):
+    ouvrir, coffre = connexion
+    coffre["Exemple"] = "secret"
+    d = ouvrir("Exemple")
+    d.garder.setChecked(False)
+    d.accept()
+    attendre(lambda: not d.isVisible())
+    assert not coffre and d.reglages.utilisateur == "Exemple"
+    assert Reglages.charger().utilisateur == "" and not Reglages.charger().memoriser
+
+
+def test_une_panne_garde_le_mot_de_passe(connexion):
+    ouvrir, coffre = connexion
+    coffre["Exemple"] = "secret"
     d = ouvrir("Exemple")
     d.client.reponse = ErreurApi("Réseau injoignable")
-    d.reprendre()
-    attendre(lambda: d.accord.isEnabled())
-    assert "Exemple" in coffre
-    d.client.reponse = ErreurApi("Session expirée", "session")
     d.accept()
     attendre(lambda: d.accord.isEnabled())
-    assert not coffre and d.isVisible()
+    assert d.isVisible() and coffre
 
 
 def test_consulter_sans_connexion(connexion):
@@ -289,7 +303,7 @@ def test_deconnexion(f, connexion):
     assert f.client.connecte and coffre  # une action en cours va à son terme
     f._actions_encours = 0
     f._deconnecter()
-    assert not f.client.connecte and not coffre
+    assert not f.client.connecte and coffre  # la case décide, pas la déconnexion
     assert f.bouton_compte.text() == "Se connecter" and not f.segments_essai.isVisible()
     assert "déconnecté" in f.annonce.texte.text()
 
@@ -373,3 +387,33 @@ def test_sans_les_droits(f, monkeypatch):
     touche(f, Qt.Key.Key_B)
     attendre(lambda: f.annonce.isVisible())
     assert f.annonce.texte.text() == "Signalé." and "Vandalisme" in motifs[0]
+
+
+def test_mise_a_jour_seulement_si_acceptee(connexion, monkeypatch):
+    faits = []
+    monkeypatch.setattr("vigie.maj.derniere_version", lambda: "99.0")
+    monkeypatch.setattr("vigie.maj.installable", lambda: True)
+    monkeypatch.setattr("vigie.maj.relancer", lambda: faits.append("relance"))
+    d = connexion[0]()
+    attendre(lambda: d.version.choix.isVisible())
+    assert "99.0" in d.version.texte.text() and VERSION in d.version.texte.text()
+    d.version.refus.click()
+    assert not d.version.choix.isVisible() and not faits and d.isVisible()
+
+    def refuser(version):
+        raise ErreurApi("Git a refusé")
+
+    monkeypatch.setattr("vigie.maj.installer", refuser)
+    d.version.accord.click()
+    attendre(lambda: "refusé" in d.version.texte.text())
+    assert d.accord.isEnabled() and not faits
+    monkeypatch.setattr("vigie.maj.installer", faits.append)
+    d.version.accord.click()
+    attendre(lambda: not d.isVisible())
+    assert faits == ["99.0", "relance"] and d.result() == QDialog.DialogCode.Rejected
+
+
+def test_version_a_jour_et_toujours_visible(connexion, f):
+    d = connexion[0]()
+    attendre(lambda: "est à jour" in d.version.texte.text())
+    assert VERSION in d.version.texte.text() and f.bouton_version.text() == VERSION

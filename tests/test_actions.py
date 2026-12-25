@@ -159,18 +159,13 @@ def test_compte_normal_mauvais_mot_de_passe_et_cle(wiki):
         api.Client().connecter("Exemple", "mot de passe de test")
 
 
-def test_session_gardee_puis_expiree(wiki):
+def test_session_expiree(wiki):
     c = api.Client()
     c.connecter("Exemple", "mot de passe de test")
-    gardee = c.session()
-    assert "mot de passe" not in gardee
-    reprise = api.Client()
-    reprise.reprendre("Exemple", gardee)
-    assert reprise.connecte
     wiki.session = "autre"
     with pytest.raises(api.ErreurApi) as e:
-        api.Client().reprendre("Exemple", gardee)
-    assert e.value.code == "session"
+        c.lire(action="query", meta="userinfo")
+    assert e.value.code == "session" and not c.connecte
 
 
 def test_robot_rouvre_une_session_perdue(wiki, client):

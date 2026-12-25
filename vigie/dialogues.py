@@ -1,10 +1,12 @@
 """Boîtes de dialogue, dont la fenêtre d'authentification."""
 
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QCheckBox, QDialog, QHBoxLayout, QLineEdit, QVBoxLayout
+from PySide6.QtWidgets import (
+    QCheckBox, QDialog, QFrame, QHBoxLayout, QLineEdit, QVBoxLayout, QWidget,
+)
 
-from . import coffre
+from . import VERSION, coffre, maj
 from .actions import motif_libre
 from .composants import Bouton, Choix, Icone, cadre, etiquette
 from .modele import AUTEUR_MASQUE
@@ -112,8 +114,103 @@ class DialogueCode(Dialogue):
             super().accept()
 
 
+class CarteVersion(QFrame):
+    """Dit si GitHub propose une version plus récente, et l'installe si on l'accepte."""
+
+    change = Signal()  # la hauteur a pu changer
+
+    def __init__(self, executeur, redemarrer, occuper=lambda _: None):
+        super().__init__(objectName="carte")
+        self.executeur, self.redemarrer, self.occuper = executeur, redemarrer, occuper
+        self.derniere = None
+        d = QVBoxLayout(self)
+        d.setContentsMargins(14, 9, 10, 9)
+        d.setSpacing(8)
+        self.texte = etiquette("Recherche d'une mise à jour…", "discret", True)
+        d.addWidget(self.texte)
+        self.choix = QWidget(objectName="transparent")
+        rang = QHBoxLayout(self.choix)
+        rang.setContentsMargins(0, 0, 0, 0)
+        self.refus = Bouton("Plus tard")
+        self.refus.clicked.connect(self._reporter)
+        self.accord = Bouton("", genre="secondaire")
+        self.accord.clicked.connect(self._accepter)
+        rang.addWidget(self.accord)
+        rang.addWidget(self.refus)
+        rang.addStretch(1)
+        self.choix.hide()
+        d.addWidget(self.choix)
+        executeur.lancer(maj.derniere_version, self._recevoir, self._echouer)
+
+    def _dire(self, texte, nom="discret", choix=False):
+        self.texte.setObjectName(nom)
+        self.texte.style().polish(self.texte)
+        self.texte.setText(texte)
+        self.choix.setVisible(choix)
+        self.change.emit()
+
+    def _recevoir(self, version):
+        self.derniere = version
+        if not maj.plus_recente(version):
+            self._dire(f"Vigie est à jour (version {VERSION}).")
+            return
+        self.accord.changer(texte="Mettre à jour" if maj.installable() else "Voir sur GitHub")
+        self._dire(f"La version {version} est disponible. Tu utilises la {VERSION}.", "fort", True)
+
+    def _echouer(self, erreur):
+        self._dire(f"Mise à jour non vérifiée : {erreur}.")
+
+    def _reporter(self):
+        self._dire(f"La version {self.derniere} attendra le prochain lancement.")
+
+    def _accepter(self):
+        if not maj.installable():
+            QDesktopServices.openUrl(QUrl(maj.DEPOT))
+            return
+        version = self.derniere
+        self.occuper(True)
+        self._dire(f"Installation de la version {version}…")
+        self.executeur.lancer(lambda: maj.installer(version), lambda _: self.redemarrer(),
+                              self._installation_ratee, priorite=4)
+
+    def _installation_ratee(self, erreur):
+        self.occuper(False)
+        self._dire(f"{erreur}.", "eleve", True)
+
+
+class DialogueVersion(Dialogue):
+    """Version installée et mise à jour, depuis la fenêtre principale."""
+
+    def __init__(self, parent, executeur, redemarrer):
+        super().__init__(parent, "Version", f"Vigie {VERSION}")
+
+        def repartir():
+            self.accept()
+            redemarrer()
+
+        self.version = CarteVersion(executeur, repartir, self._occuper)
+        self.version.change.connect(self.ajuster)
+        self.corps.addWidget(self.version)
+        page = Bouton("Voir le code sur GitHub", "article")
+        page.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(maj.DEPOT)))
+        self.corps.addWidget(page, 0, Qt.AlignmentFlag.AlignLeft)
+        self.boutons("", "Fermer")
+        self.refus.hide()
+        self.occupee = False
+
+    def _occuper(self, occupee):
+        self.occupee = occupee
+        self.accord.setEnabled(not occupee)
+
+    def reject(self):
+        if not self.occupee:
+            super().reject()
+
+
 class Authentification(Dialogue):
-    """Connexion au compte. S'ouvre avant Vigie, puis à la demande.
+    """Connexion au compte. S'ouvre à chaque lancement, puis à la demande.
+
+    Le nom et le mot de passe gardés sont préremplis, mais rien ne part sans validation.
 
     La boîte ne se ferme qu'une fois la session ouverte ou la consultation choisie ;
     une erreur s'affiche sur place. Fermée au lancement, elle quitte Vigie.
@@ -123,27 +220,35 @@ class Authentification(Dialogue):
         super().__init__(parent, "Vigie : connexion", "Connecte-toi à Wikipédia")
         self.client, self.reglages, self.executeur = client, reglages, executeur
         self.occupee = False
-        self.non_gardee = False  # Windows a refusé d'enregistrer la session
+        self.non_gardee = False  # Windows a refusé d'enregistrer le mot de passe
         marque = QHBoxLayout()
         marque.setSpacing(8)
         marque.addWidget(Icone("phare", 28))
-        marque.addWidget(etiquette("Vigie", "marque"), 1)
+        marque.addWidget(etiquette("Vigie", "marque"))
+        marque.addWidget(etiquette(VERSION, "discret"), 1)
         self.corps.insertLayout(0, marque)
-        self.corps.insertSpacing(1, 6)
+        if parent is None:
+            self.version = CarteVersion(executeur, self._redemarrer, self._occuper)
+            self.version.change.connect(self.ajuster)
+            self.corps.insertWidget(1, self.version)
+        self.corps.insertSpacing(1, 4)
 
         self.saisie = self.champ("Nom d'utilisateur, ou Compte@robot", reglages.utilisateur)
         self.mot_de_passe = self.champ("Mot de passe")
         self.mot_de_passe.setEchoMode(QLineEdit.EchoMode.Password)
-        self.garder = QCheckBox("Rester connecté")
-        self.garder.setChecked(True)
+        self.prerempli = coffre.lire(self.nom()) or "" if self.nom() else ""
+        self.mot_de_passe.setText(self.prerempli)
+        self.saisie.textEdited.connect(self._changer_nom)
+        self.garder = QCheckBox("Se souvenir de mon nom et de mon mot de passe")
+        self.garder.setChecked(reglages.memoriser)
         self.corps.addWidget(self.garder)
         self.message = etiquette("", "discret", True)
         self.message.hide()
         self.corps.addWidget(self.message)
         carte, c = cadre("carte", (14, 10, 14, 11), 4)
         c.addWidget(etiquette(
-            "Compte normal : ton mot de passe part directement à fr.wikipedia.org. Vigie garde "
-            "la session, jamais ce mot de passe.", "petit", True))
+            "Ton mot de passe part directement à fr.wikipedia.org. Si Vigie s'en souvient, il "
+            "reste dans le Gestionnaire d'identification de Windows.", "petit", True))
         c.addWidget(etiquette(
             "Mot de passe de robot : il limite Vigie aux droits que tu coches.", "petit", True))
         c.addWidget(etiquette(
@@ -168,31 +273,28 @@ class Authentification(Dialogue):
         texte = self.mot_de_passe.text()
         return texte.strip() if "@" in self.nom() else texte
 
-    def reprendre(self):
-        """Rouvre la session gardée, s'il y en a une."""
-        if self.nom() and coffre.lire(self.nom()):
-            self.accept()
+    def _changer_nom(self):
+        """Le mot de passe prérempli ne doit pas partir avec le nom d'un autre compte."""
+        if self.prerempli and self.mot_de_passe.text() == self.prerempli:
+            self.mot_de_passe.clear()
+        self.prerempli = ""
 
     def accept(self):
         if self.occupee:
             return
-        nom, saisi = self.nom(), self.secret()
+        nom, secret = self.nom(), self.secret()
         if not nom:
             self._dire("Écris ton nom d'utilisateur.", "eleve")
             self.saisie.setFocus()
             return
-        garde = None if saisi else coffre.lire(nom)
-        if not saisi and not garde:
+        if not secret:
             self._dire("Écris ton mot de passe.", "eleve")
             self.mot_de_passe.setFocus()
             return
         self._occuper(True)
-        self._dire("Connexion en cours…" if saisi else f"Reprise de ta session, {nom}…")
-        if garde and "@" not in nom:
-            ouvrir = lambda: self.client.reprendre(nom, garde)  # noqa: E731
-        else:
-            ouvrir = lambda: self.client.connecter(nom, saisi or garde)  # noqa: E731
-        self.executeur.lancer(ouvrir, self._suivre, self._echouer, priorite=4)
+        self._dire("Connexion en cours…")
+        self.executeur.lancer(lambda: self.client.connecter(nom, secret),
+                              self._suivre, self._echouer, priorite=4)
 
     def _suivre(self, etape):
         if etape is None:
@@ -208,20 +310,12 @@ class Authentification(Dialogue):
             self._dire("Connexion annulée : le code n'a pas été saisi.")
 
     def _reussir(self):
-        nom, saisi = self.nom(), self.secret()
-        if saisi:
-            self._oublier_ancien(nom)
-            if self.garder.isChecked():
-                # Pour un compte normal, on garde la session, jamais le mot de passe.
-                self.non_gardee = not coffre.garder(
-                    nom, saisi if "@" in nom else self.client.session())
-        if not self.garder.isChecked():
-            coffre.oublier(nom)
+        nom = self.nom()
+        if self.garder.isChecked():
+            self.non_gardee = not coffre.garder(nom, self.secret())
         self._enregistrer(nom)
 
     def _echouer(self, erreur):
-        if erreur.code == "session":
-            coffre.oublier(self.nom())
         self._occuper(False)
         self._dire(f"{erreur}.", "eleve")
         self.mot_de_passe.selectAll()
@@ -229,21 +323,26 @@ class Authentification(Dialogue):
 
     def consulter(self):
         nom = self.nom()
-        self._oublier_ancien(nom)
-        if not self.garder.isChecked():
-            coffre.oublier(nom)
         self.client.identifier(nom.split("@")[0])
         self._enregistrer(nom)
 
-    def _oublier_ancien(self, nom):
-        if self.reglages.utilisateur not in ("", nom):
-            coffre.oublier(self.reglages.utilisateur)
-
     def _enregistrer(self, nom):
-        self.reglages.utilisateur = nom
-        self.reglages.enregistrer()
+        """Retient le compte utilisé, et oublie ce que l'opérateur ne veut plus garder."""
+        r = self.reglages
+        if r.utilisateur not in ("", nom):
+            coffre.oublier(r.utilisateur)
+        r.memoriser = self.garder.isChecked()
+        if not r.memoriser and nom:
+            coffre.oublier(nom)
+        r.utilisateur = nom
+        r.enregistrer()
         self.occupee = False
         super().accept()
+
+    def _redemarrer(self):
+        maj.relancer()
+        self.occupee = False
+        self.reject()
 
     def reject(self):
         # Ouverte depuis Vigie, elle attend la réponse : la session est en jeu.

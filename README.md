@@ -8,20 +8,17 @@ Surveillance des modifications récentes de Wikipédia en français. Elle trie l
 2. Double-clique sur `Lancer Vigie.bat`. Le premier lancement installe l'interface dans le dossier de Vigie.
 3. Connecte-toi dans la fenêtre d'authentification, ou choisis « Consulter sans connexion ».
 
-Si tu as copié Vigie avec `git clone`, `Lancer Vigie.bat` récupère la dernière version avant de s'ouvrir. Tes changements locaux ne sont jamais écrasés. Avec le zip, remplace le dossier à la main.
+À l'ouverture, Vigie dit si une version plus récente existe sur GitHub. Si tu l'acceptes, une copie faite avec `git clone` s'installe et redémarre seule, sans écraser tes changements locaux. Avec le zip, remplace le dossier à la main. Le numéro de version s'affiche en haut à gauche : clique dessus pour vérifier de nouveau.
 
 `Essayer la demonstration.bat` ouvre Vigie avec des pages et des comptes inventés, sans contacter Wikipédia.
 
 ## Connexion
 
-La fenêtre d'authentification s'affiche avant Vigie. Si tu es resté connecté, elle rouvre ta session et se ferme seule. La fermer sans rien choisir quitte Vigie. Pour changer de compte ou te déconnecter, clique sur ton nom en haut à droite. La déconnexion efface la session gardée par Vigie, sans toucher à celle de ton navigateur.
+La fenêtre d'authentification s'affiche à chaque ouverture et attend ta validation. Coche « Se souvenir de mon nom et de mon mot de passe » pour les retrouver préremplis. La fermer sans rien choisir quitte Vigie. Pour changer de compte ou te déconnecter, clique sur ton nom en haut à droite. La déconnexion ne touche pas à la session de ton navigateur.
 
-| Identifiant | Ce que Vigie garde si tu coches « Rester connecté » |
-| --- | --- |
-| Compte normal, avec double authentification si besoin | La session, jamais le mot de passe |
-| Mot de passe de robot, sous la forme `Compte@robot` | Ce mot de passe |
+Deux identifiants sont possibles : ton compte normal, avec double authentification si besoin, ou un mot de passe de robot, sous la forme `Compte@robot`.
 
-Ces secrets vont dans le Gestionnaire d'identification de Windows. Les clés de sécurité ne sont pas prises en charge : utilise alors un mot de passe de robot.
+Le mot de passe est gardé dans le Gestionnaire d'identification de Windows, jamais dans un fichier. Les clés de sécurité ne sont pas prises en charge : utilise alors un mot de passe de robot.
 
 Un mot de passe de robot se crée sur [Spécial:BotPasswords](https://fr.wikipedia.org/wiki/Special:BotPasswords). Coche « Modifier des pages existantes », « Créer, modifier et déplacer des pages » et « Révoquer des modifications sur des pages ». Pour un compte administrateur, ajoute « Supprimer les pages, les révisions et les entrées du journal » et « Bloquer et débloquer des utilisateurs ».
 
@@ -134,6 +131,7 @@ Réglages et journal d'erreurs : `%APPDATA%\Vigie`.
 | `vigie/api.py` | Requêtes, connexion, limites de débit |
 | `vigie/actions.py` | Révocation, annulation et messages |
 | `vigie/moderation.py` | Suppression, blocage et signalement |
+| `vigie/maj.py` | Mises à jour depuis GitHub |
 | `vigie/coffre.py` | Secrets dans le Gestionnaire d'identification de Windows |
 | `vigie/source.py` | Questions posées à l'API |
 | `vigie/direct.py` | Sources en temps réel |

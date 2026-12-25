@@ -1,7 +1,7 @@
 """Secrets de connexion dans le Gestionnaire d'identification de Windows.
 
-On y garde un mot de passe de robot, ou les témoins de session d'un compte normal.
-Le mot de passe habituel n'est jamais enregistré.
+Le mot de passe n'y entre qu'avec l'accord de l'opérateur, et ne va nulle part ailleurs :
+ni dans les réglages, ni dans le journal.
 """
 
 import logging
@@ -28,7 +28,11 @@ def lire(identifiant):
         if not morceau:
             break
         morceaux.append(morceau)
-    return "".join(morceaux) or None
+    secret = "".join(morceaux)
+    if secret.startswith('[["'):  # session gardée par une version antérieure à la 0.7
+        oublier(identifiant)
+        return None
+    return secret or None
 
 
 def garder(identifiant, secret):
