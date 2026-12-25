@@ -2,6 +2,10 @@
 
 Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2.0.0 pour un changement qui modifie les habitudes ou les réglages.
 
+## 1.5.1
+
+- Version sans nouveauté, publiée pour essayer la mise à jour automatique depuis la 1.5.0.
+
 ## 1.5.0
 
 - **Mise à jour automatique partout** : si tu l'acceptes, Vigie télécharge la nouvelle version, vérifie le fichier, l'installe et se rouvre. Cela ne marchait que pour les copies faites avec `git clone` ; les versions installées et les copies en zip renvoyaient vers GitHub.
