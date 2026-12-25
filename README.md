@@ -126,3 +126,7 @@ Réglages et journal d'erreurs : `%APPDATA%\Vigie`.
 | `vigie/demo.py` | Données de démonstration |
 
 Tests : `pip install pytest`, puis `python -m pytest`.
+
+## Licence
+
+Vigie est distribué sous la [licence publique générale GNU, version 3](LICENSE).
