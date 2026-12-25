@@ -40,7 +40,7 @@ def actives(f):
 
 
 def test_icones_grisees_selon_la_situation(f):
-    assert actives(f) == {"suivante"}
+    assert actives(f) == {"suivante", "recharger"}
     navigation = {"suivante", "onglet", "diff", "article", "historique", "recharger", "contributions",
                   "discussion", "ignorer", "bloquer"}
     ouvrir(f, "Rivière Aubrette")

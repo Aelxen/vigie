@@ -99,6 +99,19 @@ def test_annulee_ailleurs_disparait_a_la_relecture(horloge):
     assert not f.modifications
 
 
+def test_page_supprimee_sauf_si_recreee():
+    f = FileAttente()
+    ancienne, recreee, gardee = mod(1, "P", "A"), mod(3, "P", "B"), mod(2, "Q", "C")
+    f.ajouter([ancienne, gardee])
+    f.mettre_de_cote(gardee)
+    suppression = datetime.now(timezone.utc)
+    recreee.date = suppression + timedelta(seconds=5)
+    f.ajouter([recreee])
+    f.noter_suppressions([("P", suppression), ("Q", suppression)])
+    assert list(f.modifications) == [3] and ancienne.supprimee and not recreee.supprimee
+    assert gardee.supprimee and 2 in f.de_cote  # l'onglet reste, avec un avis
+
+
 def test_rien_ne_s_affiche_pour_disparaitre_aussitot(horloge):
     f = FileAttente()
     f.ajouter([mod(1, "P", "A"), mod(2, "Q", "B"), mod(3, "R", "C")])
@@ -218,12 +231,28 @@ def test_flux_suit_la_pagination_et_recouvre():
     ligne = {"rcid": 1, "revid": 2, "timestamp": "2026-12-24T23:08:26Z", "type": "edit",
              "oresscores": [], "title": "T", "user": "~2026-1", "temp": True}
     c = Faux({"query": {"recentchanges": [ligne]}, "continue": {"rccontinue": "x"}},
-             {"query": {"recentchanges": [{**ligne, "rcid": 3, "revid": 0}]}})
+             {"query": {"recentchanges": [
+                 {**ligne, "rcid": 3, "revid": 0},
+                 {"type": "log", "logtype": "delete", "logaction": "delete", "title": "Supprimée",
+                  "revid": 0, "timestamp": "2026-12-24T23:00:20Z"},
+                 {"type": "log", "logtype": "delete", "logaction": "restore", "title": "Rétablie",
+                  "revid": 0, "timestamp": "2026-12-24T23:00:20Z"}]}})
     depuis = datetime(2026, 12, 24, 23, 0, 20, tzinfo=timezone.utc)
-    [m] = source.modifications_recentes(c, depuis)
+    [m], suppressions = source.modifications_recentes(c, depuis)
+    assert suppressions == [("Supprimée", depuis)]
     assert m.temporaire and m.ores is None
     assert c.appels[0]["rcend"] == "2026-12-24T23:00:05Z"
     assert c.appels[1]["rccontinue"] == "x"
+
+
+def test_version_supprimee_vue_par_un_administrateur():
+    # Forme de la réponse quand le compte a le droit « deletedhistory » : pas de badrevids.
+    vivante = {"title": "A", "revisions": [{"revid": 1, "tags": [], "size": 5}]}
+    c = Faux({"query": {"pages": [vivante, {"title": "B", "missing": True}]}},
+             {"continue": {}, "query": {"pages": [vivante]}})
+    versions, disparues = source.relire(c, [1, 2])
+    assert [v["revid"] for v in versions] == [1] and disparues == [2]
+    assert source.relire(c, [1, 2])[1] == []  # réponse partielle
 
 
 # --- types --------------------------------------------------------------------

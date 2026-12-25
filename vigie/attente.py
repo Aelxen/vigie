@@ -157,9 +157,18 @@ class FileAttente:
             elif m.est_retour:  # source sans balises : on ne l'apprend qu'ici
                 self._retirer_annulees(m)
         for revid in disparues:
-            m = self.modifications.get(revid)
+            m = self.trouver(revid)
             if m and self._presente_depuis(m) > DELAI_REPLICATION:
+                m.supprimee = True
                 self.retirer(revid)
+
+    def noter_suppressions(self, suppressions):
+        """Retire les pages supprimées ; une page recréée depuis reste."""
+        for page, date in suppressions:
+            for m in [*self.modifications.values(), *self.de_cote.values()]:
+                if m.page == page and m.date <= date:
+                    m.supprimee = True
+                    self.retirer(m.revid)
 
     def risque(self, m):
         if m.revid not in self.modifications:

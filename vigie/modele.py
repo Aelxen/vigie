@@ -74,6 +74,7 @@ class Modification:
     balises: frozenset = field(default_factory=frozenset)
     ores: float | None = None
     revocation: float | None = None
+    supprimee: bool = False  # la page n'existe plus
     recouverte: bool = False  # un autre compte a modifié la page depuis
 
     @classmethod

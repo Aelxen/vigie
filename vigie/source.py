@@ -3,8 +3,9 @@
 from dataclasses import dataclass
 from datetime import timedelta
 
+from .api import ErreurApi
 from .diff import analyser, page_creee
-from .modele import AUTEUR_MASQUE, Auteur, Avertissements, Modification, Serie, lire_ores
+from .modele import AUTEUR_MASQUE, Auteur, Avertissements, Modification, Serie, lire_date, lire_ores
 
 PROPS_RC = "title|ids|sizes|flags|user|userid|comment|timestamp|tags|oresscores"
 PAGES_MAX = 5
@@ -21,9 +22,9 @@ class Dossier:
 
 
 def modifications_recentes(client, depuis=None):
-    """Modifications depuis `depuis`, ou les 200 dernières."""
+    """Modifications depuis `depuis`, ou les 200 dernières, et suppressions (page, date)."""
     parametres = dict(
-        action="query", list="recentchanges", rctype="edit|new", rcprop=PROPS_RC,
+        action="query", list="recentchanges", rctype="edit|new|log", rcprop=PROPS_RC + "|loginfo",
         rclimit="200",
     )
     if depuis:
@@ -37,7 +38,12 @@ def modifications_recentes(client, depuis=None):
             break
         parametres |= reponse["continue"]
     # Une ligne dont la version est masquée n'a rien à montrer.
-    return [Modification.depuis_api(e) for e in entrees if e.get("revid")]
+    modifications = [Modification.depuis_api(e) for e in entrees
+                     if e.get("type") != "log" and e.get("revid")]
+    suppressions = [(e["title"], lire_date(e["timestamp"])) for e in entrees
+                    if e.get("logtype") == "delete" and e.get("logaction") == "delete"
+                    and e.get("title")]
+    return modifications, suppressions
 
 
 def creations_recentes(client):
@@ -90,11 +96,11 @@ def relire(client, revids):
         for page in q.get("pages", [])
         for v in page.get("revisions", [])
     ]
-    absents = q.get("badrevids", {})
-    disparus = [
-        int(v["revid"]) for v in (absents.values() if isinstance(absents, dict) else absents)
-    ]
-    return versions, disparus
+    if "continue" in reponse:  # réponse partielle : on ne peut rien conclure des absentes
+        return versions, []
+    # L'API ne range pas les versions supprimées dans « badrevids » pour qui peut les
+    # consulter, comme un administrateur : seule leur absence les trahit.
+    return versions, sorted(set(revids) - {v["revid"] for v in versions})
 
 
 def historique(client, m, fond=False):
@@ -132,8 +138,11 @@ def diff(client, avant, apres, fond=False):
         fond=fond, action="query", prop="revisions", revids=apres, rvprop="content",
         rvslots="main",
     )
-    version = reponse["query"]["pages"][0]["revisions"][0]
-    return page_creee(version["slots"]["main"].get("content", ""))
+    pages = reponse["query"].get("pages")
+    versions = pages[0].get("revisions") if pages else None
+    if not versions:
+        raise ErreurApi("Cette version n'existe plus")
+    return page_creee(versions[0]["slots"]["main"].get("content", ""))
 
 
 def dossier(client, m, fond=False):

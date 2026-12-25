@@ -67,7 +67,7 @@ Sans le droit de blocage, B prépare une demande sur [Wikipédia:Vandalisme en c
 | Ctrl+Tab, Ctrl+W | Onglet suivant, fermer l'onglet |
 | I | Ignorer ce compte jusqu'à la fermeture |
 | V | Diff côte à côte ou sur une colonne |
-| F5 | Recharger la modification affichée |
+| F5 | Actualiser la liste et la modification affichée |
 | P | Mettre le flux en pause ou le reprendre |
 | C | Afficher ou masquer la console |
 | D, A, H | Ouvrir le diff, l'article ou l'historique dans le navigateur |
@@ -142,7 +142,7 @@ Le volet de droite détaille chaque score. Un score élevé signale une modifica
 
 - La liste est vide à chaque ouverture : elle ne montre que les modifications publiées depuis.
 - Les modifications successives d'un même compte sont réunies dans un seul diff.
-- Une modification annulée par quelqu'un d'autre quitte la liste.
+- Une modification annulée par quelqu'un d'autre quitte la liste, comme une page supprimée. Vigie le vérifie d'elle-même, F5 le fait tout de suite.
 - Une modification quitte la liste au bout de deux heures.
 
 Réglages et journal d'erreurs : `%APPDATA%\Vigie`.

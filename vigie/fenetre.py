@@ -60,7 +60,7 @@ RACCOURCIS = [
     ("B", "Bloquer le compte, ou le signaler aux administrateurs"),
     ("I", "Ignorer ce compte jusqu'à la fermeture"),
     ("V", "Diff côte à côte ou sur une colonne"),
-    ("F5", "Recharger la modification affichée"),
+    ("F5", "Actualiser la liste et la modification affichée"),
     ("P", "Mettre le flux en pause ou le reprendre"),
     ("C", "Afficher ou masquer la console"),
     ("D", "Ouvrir le diff dans le navigateur"),
@@ -259,7 +259,7 @@ class Fenetre(QMainWindow):
             ("revoquer", "Révoquer", self._action("R"), "R", "retour"),
             ("avertir", "Révoquer et avertir", self._action("E"), "E", "avertir"),
             ("motiver", "Avec un motif", self._motiver_sous_icone, "M", "message"),
-            ("recharger", "Recharger", self._recharger, "F5", "recharger"),
+            ("recharger", "Actualiser", self._actualiser, "F5", "recharger"),
             ("diff", "Ouvrir le diff", self._action("D"), "D", "comparer"),
             ("article", "Ouvrir la page", self._action("A"), "A", "article"),
             ("historique", "Ouvrir l'historique", self._action("H"), "H", "historique"),
@@ -380,7 +380,7 @@ class Fenetre(QMainWindow):
     def _actualiser_commandes(self):
         """Grise ce qui est impossible pour la modification affichée et les droits du compte."""
         m, dossier, operateur = self.courante, self.dossier_affiche, self.operateur
-        serie = dossier.serie if m and dossier else None
+        serie = dossier.serie if m and dossier and not m.supprimee else None
         agir = bool(m and operateur and self.client.connecte)
         retour = choisir_action(operateur.droits, serie).action if agir and serie else Action.AUCUNE
         possible = retour is not Action.AUCUNE
@@ -399,7 +399,7 @@ class Fenetre(QMainWindow):
             supprimer=agir and serie and serie.base == 0,
             bloquer=agir and compte and m.auteur != operateur.nom,
             contributions=compte, discussion=compte,
-            **dict.fromkeys(("ignorer", "diff", "article", "historique", "recharger"), m))
+            **dict.fromkeys(("ignorer", "diff", "article", "historique"), m))
         self.menu_motifs.menuAction().setEnabled(possible)
         c.nommer("suivante", "Fermer et passer à la suite" if self.onglet else "Suivante")
         self.bouton_suivante.changer("Fermer" if self.onglet else "Suivante",
@@ -578,7 +578,7 @@ class Fenetre(QMainWindow):
         lier("P", lambda: self.bouton_pause.click())
         lier("C", self._basculer_console)
         lier("F1", self._aide)
-        lier("F5", self._recharger, True)
+        lier("F5", self._actualiser)
         lier("O", lambda: self._garder_onglet(self.courante), True)
         lier("Ctrl+W", self._fermer_affiche)
         lier("Ctrl+Tab", lambda: self.barre_onglets.decaler(1))
@@ -781,10 +781,10 @@ class Fenetre(QMainWindow):
         depuis = self.depuis
         self.executeur.lancer(
             lambda: source.modifications_recentes(self.client, depuis),
-            self._recevoir_flux, self._flux_en_echec, priorite=2,
+            lambda r: self._recevoir_flux(*r), self._flux_en_echec, priorite=2,
         )
 
-    def _recevoir_flux(self, entrees):
+    def _recevoir_flux(self, entrees, suppressions=()):
         self._flux_occupe = False
         recentes = [m for m in entrees if self.depuis and m.date > self.depuis]
         if self.direct_actif and not self._recues and len(recentes) >= 5:
@@ -799,6 +799,7 @@ class Fenetre(QMainWindow):
         if entrees:
             self.depuis = max([m.date for m in entrees] + ([self.depuis] if self.depuis else []))
         nouvelles = self.file.ajouter(entrees)
+        self.file.noter_suppressions(suppressions)
         for m in nouvelles:
             journal.noter("Flux", f"« {m.page} » par {m.auteur}, {ecart(m.ecart)}")
         self.a_noter += [m.revid for m in nouvelles]
@@ -907,14 +908,26 @@ class Fenetre(QMainWindow):
             self.a_noter.append(revid)
 
     def _relire(self):
-        """Retire ce qui a été annulé ailleurs, en commençant par le plus risqué."""
+        """Retire ce qui a été annulé ou supprimé ailleurs, le plus risqué d'abord."""
         if self.pause:
             return
-        revids = [*self.file.de_cote, *(m.revid for m in self.file.visibles())][:50]
-        if revids:
+        # Sans connexion, le budget de requêtes ne permet qu'un lot par minute.
+        self._relire_lots(None if self.client.connecte else 50)
+
+    def _relire_lots(self, limite=None):
+        revids = [*self.file.de_cote, *(m.revid for m in self.file.visibles())][:limite]
+        for i in range(0, len(revids), 50):
+            lot = revids[i:i + 50]
             self.executeur.lancer(
-                lambda: source.relire(self.client, revids), self._recevoir_relecture
+                lambda lot=lot: source.relire(self.client, lot), self._recevoir_relecture
             )
+
+    def _actualiser(self):
+        """F5 : relit le flux, la liste entière et la modification affichée."""
+        self._lire_flux()
+        self._relire_lots()
+        if self.courante and not self.courante.supprimee:
+            self._recharger()
 
     def _recevoir_relecture(self, resultat):
         self.file.actualiser(*resultat)
@@ -974,6 +987,9 @@ class Fenetre(QMainWindow):
             self._demander_compte()
             return
         if not dossier or time.monotonic() - self._diff_visible_depuis < DELAI_LECTURE:
+            return
+        if m.supprimee:
+            self.annonce.montrer("Cette page n'existe plus.")
             return
         if not dossier.serie:
             self.annonce.montrer("Modification trop ancienne : passe par l'historique.")
@@ -1093,6 +1109,9 @@ class Fenetre(QMainWindow):
         m, dossier = self.courante, self.dossier_affiche
         if not self._autorise("delete") or not m or not dossier:
             return
+        if m.supprimee:
+            self.annonce.montrer("Cette page n'existe plus.")
+            return
         if not dossier.serie or dossier.serie.base != 0:
             self.annonce.montrer("S ne sert qu'aux pages créées par le compte affiché.")
             return
@@ -1196,6 +1215,10 @@ class Fenetre(QMainWindow):
         """Prévient si la modification affichée a été dépassée entre-temps."""
         m = self.courante
         if not m or m.revid in self.file.modifications or m in self.parcours:
+            return
+        if m.supprimee:
+            self._avertir("Cette page vient d'être supprimée.")
+            self._afficher_fiche()  # sans les boutons qui n'ont plus d'objet
             return
         if self.file.suite(m):
             self._avertir("Ce compte vient de modifier encore la page. F5 affiche la suite.")
@@ -1393,7 +1416,9 @@ class Fenetre(QMainWindow):
         if serie and serie.nombre > 1:
             n = f"{serie.nombre}" if serie.complete else f"{serie.nombre} ou plus"
             self.puces.addWidget(Puce(f"{n} modifications réunies", "moyen"))
-        if serie and serie.annulee:
+        if m.supprimee:
+            self._avertir("Cette page vient d'être supprimée.")
+        elif serie and serie.annulee:
             self._avertir("Cette modification est déjà annulée.")
         elif serie and not serie.au_sommet:
             self._avertir("Un autre compte a modifié la page depuis. "
@@ -1495,7 +1520,7 @@ class Fenetre(QMainWindow):
         m = self.courante
         if m:
             self.volet.montrer(m, self.file.risque(m), self.file.auteurs,
-                               self.dossier_affiche, self.operateur, self.client.connecte)
+                               None if m.supprimee else self.dossier_affiche, self.operateur, self.client.connecte)
 
     # --- navigateur et boîtes de dialogue -------------------------------------
 

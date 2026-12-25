@@ -1,4 +1,5 @@
 import time
+from datetime import datetime, timezone
 
 import pytest
 from PySide6.QtCore import Qt, QTimer
@@ -456,3 +457,25 @@ def test_une_creation_n_est_pas_envoyee_a_lift_wing(f):
     m = next(x for x in f.file.modifications.values() if not x.parent)
     f.a_noter = [m.revid]
     assert f._prochain_score() is None and not f.a_noter
+
+
+def test_page_supprimee_ailleurs(f):
+    f._montrer(next(m for m in f.modele.lignes if m.page == "Rivière Aubrette"))
+    m = f.courante
+    attendre(lambda: f.dossier_affiche)
+    f._recevoir_flux([], [(m.page, datetime.now(timezone.utc))])
+    assert m not in f.modele.lignes and "supprimée" in f.avis.text()
+    assert not f.icones["revoquer"].isEnabled() and not f.volet.revenir.isVisible()
+    f._diff_visible_depuis = 0
+    encours = f._actions_encours
+    f._agir()
+    assert f._actions_encours == encours and "n'existe plus" in f.annonce.texte.text()
+
+
+def test_f5_relit_toute_la_liste(f, monkeypatch):
+    lots = []
+    monkeypatch.setattr("vigie.source.relire", lambda _, revids: (lots.append(revids), ([], []))[1])
+    f._montrer(None)
+    QTest.keyClick(f, Qt.Key.Key_F5)
+    attendre(lambda: lots)
+    assert set(lots[0]) == {m.revid for m in f.modele.lignes}
