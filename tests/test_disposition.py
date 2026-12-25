@@ -29,6 +29,8 @@ def test_double_clic_sur_l_en_tete(f, monkeypatch):  # noqa: F811
     bascules = []
     monkeypatch.setattr(f._poignee, "basculer", lambda: bascules.append(1))
     menus = f.barre_menus
+    # Sur un petit écran, les menus remplissent la barre : on lui donne de la place.
+    menus.resize(menus.sizeHint().width() + 300, menus.height())
     vide = QPoint(menus.width() - 4, menus.height() // 2)
     assert menus.actionAt(vide) is None
     QTest.mouseDClick(menus, Qt.MouseButton.LeftButton, pos=vide)
