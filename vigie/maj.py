@@ -16,7 +16,7 @@ FICHIER_VERSION = (
     "https://api.github.com/repos/Aelxen/vigie/contents/vigie/__init__.py?ref=main"
 )
 RACINE = Path(__file__).resolve().parent.parent
-LANCEUR = "Lancer Vigie.bat"
+LANCEUR = "Vigie.pyw"
 
 
 def _lire_version(texte):
@@ -74,10 +74,7 @@ def installer(version):
 
 def relancer():
     """Ouvre la nouvelle version ; l'appelant ferme celle-ci."""
-    try:
-        if sys.platform == "win32":  # le lanceur installe aussi les nouveaux composants
-            os.startfile(RACINE / LANCEUR)
-        else:
-            subprocess.Popen([sys.executable, "-m", "vigie"], cwd=RACINE)
+    try:  # le démarrage installe aussi les nouveaux composants
+        subprocess.Popen([sys.executable, str(RACINE / LANCEUR)], cwd=RACINE)
     except OSError as e:  # la mise à jour est faite : il suffira de rouvrir Vigie
         logging.warning("Relance impossible : %s", e)

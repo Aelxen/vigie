@@ -1,7 +1,10 @@
 import argparse
 import logging
+import os
 import sys
+from pathlib import Path
 
+from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication, QDialog
 
 from .api import Client
@@ -21,6 +24,13 @@ def authentifier(client, reglages):
     accepte = boite.exec() == QDialog.DialogCode.Accepted
     executeur.arreter()
     return boite if accepte else None
+
+
+def annoncer_ouverture():
+    """Dit à Vigie.pyw de fermer sa fenêtre de démarrage."""
+    temoin = os.environ.pop("VIGIE_TEMOIN", None)
+    if temoin:
+        Path(temoin).unlink(missing_ok=True)
 
 
 def main():
@@ -47,6 +57,7 @@ def main():
     app.setWindowIcon(icone_application())
     # Fermer la fenêtre d'authentification ne doit pas mettre fin au programme.
     app.setQuitOnLastWindowClosed(False)
+    QTimer.singleShot(0, annoncer_ouverture)  # dès que la première fenêtre s'affiche
     boite = None
     if not arguments.demo:
         boite = authentifier(client, reglages)

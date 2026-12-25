@@ -5,12 +5,12 @@ Surveillance des modifications récentes de Wikipédia en français. Elle trie l
 ## Lancer
 
 1. Installe [Python](https://www.python.org/downloads/) 3.10 ou plus récent s'il manque.
-2. Double-clique sur `Lancer Vigie.bat`. Le premier lancement installe l'interface dans le dossier de Vigie.
+2. Double-clique sur `Vigie.pyw`. Une fenêtre montre l'avancement. Le premier lancement installe l'interface dans le dossier de Vigie. Si Windows ne sait pas ouvrir ce fichier, Python manque.
 3. Connecte-toi dans la fenêtre d'authentification, ou choisis « Consulter sans connexion ».
 
 À l'ouverture, Vigie dit si une version plus récente existe sur GitHub. Si tu l'acceptes, une copie faite avec `git clone` s'installe et redémarre seule, sans écraser tes changements locaux. Avec le zip, remplace le dossier à la main. Le numéro de version s'affiche en haut à gauche : clique dessus pour vérifier de nouveau.
 
-`Essayer la demonstration.bat` ouvre Vigie avec des pages et des comptes inventés, sans contacter Wikipédia.
+`Essayer la demonstration.pyw` ouvre Vigie avec des pages et des comptes inventés, sans contacter Wikipédia.
 
 ## Connexion
 
@@ -131,6 +131,7 @@ Réglages et journal d'erreurs : `%APPDATA%\Vigie`.
 | `vigie/api.py` | Requêtes, connexion, limites de débit |
 | `vigie/actions.py` | Révocation, annulation et messages |
 | `vigie/moderation.py` | Suppression, blocage et signalement |
+| `Vigie.pyw` | Démarrage : installation des composants et fenêtre d'avancement |
 | `vigie/maj.py` | Mises à jour depuis GitHub |
 | `vigie/coffre.py` | Secrets dans le Gestionnaire d'identification de Windows |
 | `vigie/source.py` | Questions posées à l'API |
