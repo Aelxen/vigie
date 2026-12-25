@@ -1,4 +1,4 @@
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QRect, Qt
 from PySide6.QtWidgets import QMenu
 
 from vigie.demo import ClientDemo
@@ -70,3 +70,36 @@ def test_menu_des_motifs_sans_le_panneau_agir(f):  # noqa: F811
     f.atelier.panneaux["retour"].close()
     f._derouler(menu, f.volet.motiver)
     assert f.texte.rect().contains(f.texte.mapFromGlobal(menu.point))
+
+
+def test_panneaux_cote_a_cote_sans_chevauchement(f):  # noqa: F811
+    p = f.atelier.panneaux
+    f.resize(1050, 700)
+    f.atelier.addDockWidget(Zone.BottomDockWidgetArea, p["contributions"])
+    f.atelier.splitDockWidget(p["console"], p["contributions"], Qt.Orientation.Horizontal)
+    attendre(lambda: p["console"].geometry().right() < p["contributions"].x())
+    assert p["contributions"].geometry().right() < p["score"].x()
+
+
+def test_fenetre_elargie_si_les_panneaux_le_demandent(f, monkeypatch):  # noqa: F811
+    class Ecran:
+        def availableGeometry(self):
+            return QRect(0, 0, 1920, 1080)
+
+    monkeypatch.setattr(f, "screen", Ecran)
+    p = f.atelier.panneaux
+    f.resize(1050, 700)
+    for nom in ("contributions", "versions"):
+        f.atelier.addDockWidget(Zone.BottomDockWidgetArea, p[nom])
+        f.atelier.splitDockWidget(p["console"], p[nom], Qt.Orientation.Horizontal)
+    attendre(lambda: f.width() >= f.minimumWidth() > 1050)
+
+
+def test_barre_de_la_console_se_replie(f):  # noqa: F811
+    _, filtres, copier, effacer = f.console.entete
+    f.resize(1400, 860)
+    attendre(lambda: effacer.isVisible())
+    f.resize(1050, 700)
+    attendre(lambda: not effacer.isVisible())
+    f.resize(1400, 860)
+    attendre(lambda: filtres.isVisible() and copier.isVisible() and effacer.isVisible())

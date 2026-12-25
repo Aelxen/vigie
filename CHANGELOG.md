@@ -2,6 +2,11 @@
 
 Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2.0.0 pour un changement qui modifie les habitudes ou les réglages.
 
+## 1.1.1
+
+- Les panneaux placés côte à côte ne se recouvrent plus et ne coupent plus leur contenu. La barre de la console se replie si la place manque.
+- README illustré, et guide complet dans `docs/guide.md`.
+
 ## 1.1.0
 
 - **Panneaux séparés** : la colonne de droite devient cinq panneaux, Score, Agir, Compte, Contributions et Versions.

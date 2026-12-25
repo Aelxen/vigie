@@ -1,6 +1,6 @@
 """Panneaux déplaçables autour du diff : déplacer, détacher, empiler, masquer."""
 
-from PySide6.QtCore import QByteArray, Qt, Signal
+from PySide6.QtCore import QByteArray, QSize, Qt, Signal
 from PySide6.QtWidgets import (
     QDockWidget, QFrame, QHBoxLayout, QMainWindow, QScrollArea, QStackedWidget, QTabWidget,
     QVBoxLayout, QWidget,
@@ -15,8 +15,9 @@ Zone = Qt.DockWidgetArea
 class Fiche(QStackedWidget):
     """Contenu d'un panneau, ou une phrase tant qu'il n'a rien à montrer."""
 
-    def __init__(self, invite):
+    def __init__(self, invite, largeur):
         super().__init__(objectName="transparent")
+        self.setMinimumWidth(largeur)  # en dessous, le contenu serait coupé
         self.invite = invite
         self.vide = etiquette(invite, "discret", True)
         self.vide.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -42,17 +43,20 @@ class Fiche(QStackedWidget):
 
 
 class _Titre(QFrame):
-    """Barre par laquelle le panneau se saisit. Un double-clic le détache."""
+    """Barre par laquelle le panneau se saisit. Un double-clic le détache.
 
-    def __init__(self, panneau, contenu):
+    Faute de place, les `repliables` disparaissent, le dernier d'abord.
+    """
+
+    def __init__(self, panneau, contenu, repliables):
         super().__init__(objectName="titre_panneau")
+        self.repliables = repliables
         self.setCursor(Qt.CursorShape.SizeAllCursor)
         h = QHBoxLayout(self)
         h.setContentsMargins(16, 6, 6, 4)
-        h.setSpacing(2)
+        h.setSpacing(4)
         for w in contenu:
             h.addWidget(w)
-            h.addSpacing(4)
         h.addStretch(1)
         self.detacher = Bouton("", "detacher")
         self.detacher.clicked.connect(lambda: panneau.setFloating(not panneau.isFloating()))
@@ -67,6 +71,19 @@ class _Titre(QFrame):
         panneau.topLevelChanged.connect(self._accorder)
         self._accorder(False)
 
+    def minimumSizeHint(self):
+        taille = super().minimumSizeHint()
+        visibles = [w for w in self.repliables if not w.isHidden()]
+        ecart = self.layout().spacing()
+        return taille - QSize(sum(w.minimumSizeHint().width() + ecart for w in visibles), 0)
+
+    def resizeEvent(self, evenement):
+        super().resizeEvent(evenement)
+        reste = self.width() - self.minimumSizeHint().width()
+        for w in self.repliables:
+            reste -= w.minimumSizeHint().width() + self.layout().spacing()
+            w.setVisible(reste >= 0)
+
     def _accorder(self, detache):
         self.detacher.changer(icone="rattacher" if detache else "detacher")
         texte = "Remettre dans la fenêtre" if detache else "Détacher dans sa propre fenêtre"
@@ -75,7 +92,7 @@ class _Titre(QFrame):
 
 
 class Panneau(QDockWidget):
-    def __init__(self, nom, titre, contenu, parent, entete=()):
+    def __init__(self, nom, titre, contenu, parent, entete=(), repliables=()):
         """`entete` : ce qui remplace le titre dans la barre du panneau."""
         super().__init__(titre, parent)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)  # coins arrondis
@@ -85,7 +102,7 @@ class Panneau(QDockWidget):
         v.setContentsMargins(0, 0, 0, 0)
         v.addWidget(contenu)
         self.setWidget(cadre)
-        self.setTitleBarWidget(_Titre(self, entete or [etiquette(titre, "fort")]))
+        self.setTitleBarWidget(_Titre(self, entete or [etiquette(titre, "fort")], repliables))
         self.topLevelChanged.connect(self._border)
 
     def _border(self, detache):
@@ -116,8 +133,8 @@ class Atelier(QMainWindow):
         self.setCentralWidget(centre)
         self.panneaux = {}
 
-    def ajouter(self, nom, titre, contenu, entete=()):
-        p = self.panneaux[nom] = Panneau(nom, titre, contenu, self, entete)
+    def ajouter(self, nom, titre, contenu, entete=(), repliables=()):
+        p = self.panneaux[nom] = Panneau(nom, titre, contenu, self, entete, repliables)
         p.toggleViewAction().toggled.connect(lambda _: self.change.emit())
         p.topLevelChanged.connect(lambda _: self.change.emit())
         p.dockLocationChanged.connect(lambda _: self.change.emit())

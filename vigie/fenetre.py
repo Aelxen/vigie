@@ -230,7 +230,8 @@ class Fenetre(QMainWindow):
         a.ajouter("liste", "Liste", liste, entete_liste)
         for nom, titre in FICHES:
             a.ajouter(nom, titre, self.volet.fiches[nom])
-        a.ajouter("console", "Console", self.console.panneau, self.console.entete)
+        a.ajouter("console", "Console", self.console.panneau, self.console.entete,
+                  self.console.entete[1:])
         a.change.connect(self._panneaux_changes)
         v.addWidget(a, 1)
         self.setCentralWidget(corps)
@@ -249,6 +250,12 @@ class Fenetre(QMainWindow):
         self.bouton_console.setChecked(visible)
         if visible:
             self.console.redessiner()
+        QTimer.singleShot(0, self._ajuster_largeur)
+
+    def _ajuster_largeur(self):
+        """Des panneaux côte à côte demandent parfois une fenêtre plus large."""
+        voulue = self.atelier.minimumSizeHint().width() + 20
+        self.setMinimumWidth(max(1050, min(voulue, self.screen().availableGeometry().width())))
 
     def _remplir_panneaux(self, menu):
         for p in self.atelier.panneaux.values():

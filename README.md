@@ -1,261 +1,93 @@
+<div align="center">
+
+<img src="vigie/vigie.png" width="96" alt="">
+
 # Vigie
 
-Surveillance des modifications récentes de Wikipédia en français. Elle trie les modifications par risque, montre leur diff, et permet de revenir dessus puis d'avertir leur auteur.
+**Surveiller les modifications récentes de Wikipédia en français et réagir vite au vandalisme.**
+
+[Télécharger](https://github.com/Aelxen/vigie/releases/latest) · [Guide complet](docs/guide.md) · [Nouveautés](CHANGELOG.md)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/fenetre-sombre.png">
+  <img src="docs/images/fenetre-clair.png" alt="Fenêtre de Vigie : la liste triée par risque à gauche, le diff au centre, le score et les actions à droite">
+</picture>
+
+</div>
+
+## Pourquoi Vigie
+
+Huggle existe depuis 2008 et rend toujours service, mais son interface a vieilli et il est conçu pour tous les wikis. Vigie est pensée d'abord pour Wikipédia en français : ses modèles, ses pages de demande et ses usages. Son code et son interface sont originaux.
+
+## Ce qu'elle fait
+
+- **Trier par risque.** Chaque modification reçoit un score de 0 à 100, tiré des modèles ORES et Lift Wing de Wikimedia. Un score élevé signale une modification à regarder, il ne prouve pas un vandalisme.
+- **Agir en une touche.** Révoquer, avertir, accueillir, signaler, avec les modèles de frwiki ou tes propres messages.
+- **S'adapter à tes droits.** Révocation ou annulation, suppression ou demande de suppression, blocage ou signalement.
+- **Suivre un compte ou une page.** Leurs modifications passent en haut de la liste.
+- **Essayer sans risque.** Au départ, le mode Essai décrit chaque action sans rien publier. Le mode Réel, en haut à droite, publie tout de suite.
 
 ## Installer
 
-Les installateurs sont sur la [page des versions](https://github.com/Aelxen/vigie/releases/latest). Ils contiennent tout, y compris Python.
+Télécharge le fichier de ton système sur la [page des versions](https://github.com/Aelxen/vigie/releases/latest). Python est inclus.
 
-- **Windows** : ouvre `Vigie-…-windows.exe`. Il n'est pas signé : Windows peut afficher « Windows a protégé votre ordinateur ». Clique alors sur « Informations complémentaires », puis « Exécuter quand même ».
-- **Debian 12, Ubuntu 22.04, Mint 21 ou plus récents** : `sudo apt install ./vigie_…_amd64.deb`.
+| Système | Installation |
+| --- | --- |
+| **Windows** | Ouvre `Vigie-…-windows.exe` |
+| **Debian 12, Ubuntu 22.04, Mint 21** ou plus récents | `sudo apt install ./vigie_…_amd64.deb` |
 
-Vigie signale les nouvelles versions et ouvre cette page ; l'installateur remplace l'ancienne version sans toucher à tes réglages. Tu peux aussi lancer Vigie depuis son code, comme ci-dessous : les mises à jour s'installent alors toutes seules.
+L'installateur Windows n'est pas signé. Si « Windows a protégé votre ordinateur » s'affiche, clique sur « Informations complémentaires », puis « Exécuter quand même ».
 
-## Lancer le code sous Windows
+Vigie signale les nouvelles versions à l'ouverture. Tu peux aussi la [lancer depuis son code](docs/guide.md#lancer-le-code-sous-windows).
 
-1. Installe [Python](https://www.python.org/downloads/) 3.10 ou plus récent s'il manque.
-2. Double-clique sur `Vigie.pyw`. Une fenêtre montre l'avancement. Le premier lancement installe l'interface dans le dossier de Vigie. Si Windows ne sait pas ouvrir ce fichier, Python manque.
-3. Connecte-toi dans la fenêtre d'authentification, ou choisis « Consulter sans connexion ».
+## Se connecter
 
-## Lancer le code sous Linux
+<img src="docs/images/connexion.png" width="420" align="right" alt="Fenêtre de connexion, avec le nom, le mot de passe et le choix de consulter sans connexion">
 
-Il faut Python 3.10 ou plus récent et un bureau X11 ou Wayland. Sous Debian, Ubuntu ou Mint :
+Utilise ton compte normal, avec double authentification si besoin, ou un [mot de passe de robot](https://fr.wikipedia.org/wiki/Special:BotPasswords).
 
-```sh
-sudo apt install git python3-venv python3-tk libxcb-cursor0
-git clone https://github.com/Aelxen/vigie.git
-cd vigie
-./vigie.sh
-```
+Ton mot de passe part directement à fr.wikipedia.org. Si tu choisis de le garder, il reste dans le coffre du système : Gestionnaire d'identification de Windows ou trousseau de clés sous Linux.
 
-`python3-tk` sert à la fenêtre d'avancement ; sans lui, l'avancement s'écrit dans le terminal. `./vigie.sh --menu` ajoute Vigie au menu des applications. Si tu déplaces le dossier, relance cette commande.
+Sans connexion, tu peux consulter les modifications, mais pas agir.
 
-## Mises à jour et démonstration
+Les droits à cocher pour un mot de passe de robot sont [dans le guide](docs/guide.md#connexion).
 
-À l'ouverture, Vigie dit si une version plus récente existe sur GitHub. La proposition reste visible dans la fenêtre principale jusqu'à ta réponse. Si tu l'acceptes, une copie faite avec `git clone` s'installe et redémarre seule, sans écraser tes changements locaux. Avec le zip, remplace le dossier à la main. Le numéro de version s'affiche en haut à gauche : clique dessus pour vérifier de nouveau.
+<br clear="both">
 
-`Essayer la demonstration.pyw` ouvre Vigie avec des pages et des comptes inventés, sans contacter Wikipédia. Sous Linux, lance `./vigie.sh --demo`.
-
-## Connexion
-
-La fenêtre d'authentification s'affiche à chaque ouverture et attend ta validation. Coche « Se souvenir de mon nom et de mon mot de passe » pour les retrouver préremplis. La fermer sans rien choisir quitte Vigie. Pour changer de compte ou te déconnecter, clique sur ton nom en haut à droite. La déconnexion ne touche pas à la session de ton navigateur.
-
-Deux identifiants sont possibles : ton compte normal, avec double authentification si besoin, ou un mot de passe de robot, sous la forme `Compte@robot`.
-
-Le mot de passe est gardé dans le Gestionnaire d'identification de Windows ou, sous Linux, dans le trousseau de clés du bureau (GNOME, KDE…). Vigie ne l'écrit jamais elle-même dans un fichier. Sans trousseau, elle le redemande à chaque ouverture. Les clés de sécurité ne sont pas prises en charge : utilise alors un mot de passe de robot.
-
-Un mot de passe de robot se crée sur [Spécial:BotPasswords](https://fr.wikipedia.org/wiki/Special:BotPasswords). Coche « Modifier des pages existantes », « Créer, modifier et déplacer des pages » et « Révoquer des modifications sur des pages ». Pour un compte administrateur, ajoute « Supprimer les pages, les révisions et les entrées du journal » et « Bloquer et débloquer des utilisateurs ».
-
-L'adresse de ta page utilisateur accompagne chaque requête, car Wikimedia limite à 10 requêtes par minute les outils sans contact. Sans nom, Vigie fonctionne au ralenti.
-
-## Agir
-
-Vigie démarre en mode **Essai** : elle décrit chaque action sans rien publier. Le mode **Réel**, en haut à droite, publie tout de suite.
+## Les touches à connaître
 
 | Touche | Effet |
 | --- | --- |
-| R | Révoquer, ou annuler si la révocation est impossible |
-| E | Faire de même, puis avertir pour vandalisme |
-| M | Choisir un motif, puis laisser {{Maladresse}} ou un de tes messages |
-| L | Avertir sans révoquer, par exemple si quelqu'un a déjà annulé |
+| Espace | Passer à la suivante |
+| R | Révoquer ou annuler |
+| E | Révoquer et avertir |
+| M | Révoquer avec un motif |
+| L | Avertir sans révoquer |
 | N | Accueillir un nouveau compte |
 | S | Supprimer une nouvelle page, ou demander sa suppression |
-| B | Bloquer le compte, ou le signaler aux administrateurs |
-
-- La révocation demande le droit `rollback` et une page que personne d'autre n'a modifiée depuis. Sinon, Vigie annule toutes les modifications successives du compte.
-- E dépose {{Avertissement vandalisme}}, puis {{Dernier avertissement vandalisme}} si le compte a déjà été averti depuis moins de sept jours. Après un dernier avertissement, Vigie propose de bloquer ou de signaler le compte.
-- Si la page a changé depuis l'affichage du diff, rien n'est publié et la modification revient dans la liste.
-- Une confirmation est demandée pour un compte de confiance ou pour ta propre modification.
-
-### Messages
-
-- « Aperçu avant chaque message », dans le menu Modification, montre chaque message tel que frwiki l'affichera avant de l'envoyer, et signale les modèles introuvables. Il vaut pour E, M, L et N. Les fenêtres de suppression et de blocage ont un bouton « Voir le message ».
-- N dépose {{Bienvenue nouveau}}, ou {{Bienvenue IP méritante}} pour un compte temporaire. Rien ne part si le compte a déjà une page de discussion.
-- L n'envoie rien si le compte a reçu un autre message depuis l'affichage.
-
-### Contributions du compte
-
-Le panneau « Contributions » montre les dernières modifications du compte affiché, et celles déjà annulées. Un clic en ouvre une dans un onglet, où toutes les actions sont possibles.
-
-### Surveillance
-
-Maj+U suit le compte affiché, Maj+A suit la page. Leurs modifications passent en haut de la liste, malgré les filtres, avec une icône en forme d'œil. Ctrl+L montre la liste des suivis. Ils sont gardés dans `suivis.json`, à côté des réglages. Vigie ne voit que les modifications publiées pendant qu'elle est ouverte.
-
-### Journal de tes actions
-
-Ctrl+J montre ce que tu as fait depuis l'ouverture, échecs compris, avec un accès direct à chaque page. Il s'efface à la fermeture.
-
-### Nouvelles pages
-
-Le bouton « Filtres » permet de n'afficher que les nouvelles pages. S ouvre le choix du motif, repris des critères de suppression immédiate de frwiki.
-
-- Avec le droit de suppression, Vigie supprime la page.
-- Sans ce droit, Vigie pose {{Suppression Immédiate}} et inscrit la page sur [Wikipédia:Demande de suppression immédiate](https://fr.wikipedia.org/wiki/Wikipédia:Demande_de_suppression_immédiate).
-- S ne vaut que pour une page créée par le compte affiché, et rien ne part si elle a changé depuis son affichage.
-- Pour les motifs G1, G2, G3, G11 et A11, Vigie propose de prévenir le créateur.
-
-### Blocage
-
-B ouvre le choix de la durée et du motif. Pour un compte temporaire, 3 mois et « Vandalisme » sont proposés ; pour un compte enregistré, tout est à choisir. La création de compte est bloquée et le blocage automatique activé, comme d'habitude sur frwiki. Le message laissé est {{Bloqué}} ou {{Compte bloqué indéfiniment}}.
-
-Sans le droit de blocage, B prépare une demande sur [Wikipédia:Vandalisme en cours](https://fr.wikipedia.org/wiki/Wikipédia:Vandalisme_en_cours).
-
-### Tes messages et tes motifs
-
-Le menu Vigie, « Configuration… » (Ctrl+,) permet d'ajouter les tiens. Ils sont proposés à la suite de ceux de frwiki. La fenêtre montre aussi les messages fournis par Vigie, en lecture seule ; « Copier pour modifier » en fait une version à toi.
-
-| Genre | Où il apparaît | Ce qu'il contient |
-| --- | --- | --- |
-| Avertissement | Touche M | Message à l'auteur, et motif ajouté au résumé si tu veux |
-| Suppression | Touche S | Motif du journal, et message au créateur si tu veux |
-| Blocage | Touche B | Motif du journal, et message à la place de {{Bloqué}} si tu veux |
-| Accueil | Touche N | Message au nouveau compte, et résumé si tu veux |
-| Signalement | Touche B, sans le droit de blocage | Motif de la demande |
-
-- Un message est du wikicode : un texte, ou un modèle comme `{{subst:Mon modèle|1=$page}}`.
-- Vigie remplace `$page`, `$compte`, `$version` (numéro de la modification) et `$duree` (blocage), et ajoute la signature s'il n'y en a pas.
-- Un avertissement personnel ne compte pas dans les niveaux de la touche E, sauf si son modèle porte le marqueur de niveau de frwiki.
-- Ils sont gardés dans `messages.json`, à côté des réglages.
-
-## Autres raccourcis
-
-| Touche | Effet |
-| --- | --- |
-| Espace | Marquer comme vue et passer à la suivante |
-| Retour arrière | Revenir à la précédente |
-| ↑ ↓ | Parcourir la liste sans marquer |
-| Ctrl+T | Ouvrir la suivante de la liste dans un nouvel onglet |
-| O | Garder la modification dans un onglet |
-| Ctrl+Tab, Ctrl+W | Onglet suivant, fermer l'onglet |
-| I | Ignorer ce compte jusqu'à la fermeture |
-| V | Diff côte à côte ou sur une colonne |
-| F5 | Actualiser la liste et la modification affichée |
-| P | Mettre le flux en pause ou le reprendre |
-| C | Afficher ou masquer la console |
-| D, A, H | Ouvrir le diff, l'article ou l'historique dans le navigateur |
-| U, T | Ouvrir les contributions ou la discussion du compte |
-| Maj+U, Maj+A | Suivre le compte ou la page |
-| Ctrl+L | Comptes et pages suivis |
-| Ctrl+J | Journal de tes actions |
-| Ctrl+, | Configuration : tes messages et tes motifs |
+| B | Bloquer le compte, ou le signaler |
 | F1 | Aide |
 
-## Onglets
+Toutes les autres sont [dans le guide](docs/guide.md#autres-raccourcis).
 
-Un onglet garde une modification ouverte pendant que tu continues dans la liste. Le bouton « + » au bout de la barre ouvre la modification suivante de la liste dans un nouvel onglet et l'affiche ; celle que tu lisais reste dans son onglet. Pour garder la modification affichée, appuie sur O. Pour une autre ligne, clique avec le bouton du milieu, ou passe par son clic droit. La modification quitte alors la liste.
+## Range la fenêtre à ta façon
 
-L'onglet « Flux » suit la liste. Les actions et les panneaux portent toujours sur l'onglet affiché. Espace, Ctrl+W, ou une action menée à bien ferment cet onglet ; ⌫ remet la dernière modification fermée dans la liste. Les onglets ne sont pas gardés à la fermeture de Vigie.
+Glisse chaque panneau par sa barre de titre pour le déplacer, l'empiler avec un autre ou le détacher sur un deuxième écran. Vigie retrouve ta disposition à l'ouverture suivante.
 
-## Menus et barre d'icônes
+![Vigie en thème sombre, avec les versions sous la liste et les contributions à côté de la console](docs/images/panneaux.png)
 
-Les menus et la barre d'icônes, en haut de la fenêtre, donnent accès aux mêmes actions que les touches. Le survol d'une icône affiche son nom et sa touche. Une action impossible pour la modification affichée, ou faute de droits, est grisée.
+## Ajoute tes messages
 
-## Icônes de la liste
+Avertissements, motifs de suppression et de blocage, accueil, signalements : la configuration montre les messages fournis et te laisse ajouter les tiens.
 
-Chaque ligne de la liste porte trois icônes. Le survol de la ligne et l'aide (F1) donnent leur nom.
+<p align="center"><img src="docs/images/configuration.png" width="700" alt="Fenêtre de configuration des messages et des motifs"></p>
 
-| Ordre | Types |
-| --- | --- |
-| Contribution | Modification, création de page |
-| Espace de noms | Principal, utilisateur, modèle ou module, catégorie, page de discussion, autre |
-| Contributeur | Compte temporaire, nouveau compte, autopatrouillé, robot, compte enregistré |
+## Participer
 
-Un compte est « nouveau » s'il a moins de 10 modifications ou moins de 4 jours. Ces seuils se règlent en haut de `vigie/genres.py`. Les administrateurs et les révocateurs ont l'icône des autopatrouillés, avec leur propre nom.
+Vigie est jeune. Un bug, une idée ? [Ouvre un ticket](https://github.com/Aelxen/vigie/issues). L'organisation du code et les tests sont décrits [dans le guide](docs/guide.md#code).
 
-« Création de page » vaut aussi pour les retouches du créateur, tant que personne d'autre n'a modifié la page. Le panneau « Versions » donne le statut de chaque compte.
-
-Les pages de discussion des utilisateurs, modèles, modules et catégories gardent l'icône de leur espace.
-
-## Source du flux
-
-Le bouton à côté de la pause, ou le menu File, choisit d'où viennent les modifications.
-
-| Source | Particularité |
-| --- | --- |
-| API | Choix par défaut, relue toutes les 4 secondes |
-| EventStreams | Temps réel de Wikimedia. Reçoit tous les wikis, soit environ 35 Ko/s |
-| XmlRcs | Temps réel, serveur de Huggle. Connexion non chiffrée |
-| IRC | Temps réel, salon `#fr.wikipedia` d'irc.wikimedia.org. Connexion non chiffrée |
-
-Aucune source en temps réel ne donne les balises ni les scores : Vigie les demande à l'API quelques secondes après. Elle relit aussi l'API chaque minute pour rattraper un oubli. Si la source tombe ou se tait, l'API prend le relais et Vigie retente la connexion.
-
-Rien de ton compte n'est envoyé à XmlRcs ni à IRC.
-
-## Panneaux
-
-Le diff reste au centre. Autour, sept panneaux se placent où tu veux : Liste, Score, Agir, Compte, Contributions, Versions et Console.
-
-- **Déplacer** : fais glisser le panneau par sa barre de titre. Un cadre bleu montre où il se posera.
-- **Empiler** : dépose-le sur un autre panneau, ils se partagent la place avec des onglets.
-- **Détacher** : dépose-le hors des bords, ou clique sur la flèche de sa barre. Il devient une fenêtre à part, par exemple sur un deuxième écran. Les raccourcis y marchent aussi.
-- **Redimensionner** : tire sur l'espace entre deux panneaux.
-- **Masquer ou remontrer** : la croix du panneau, ou le menu Affichage > Panneaux.
-
-Vigie retrouve ta disposition à l'ouverture suivante. Affichage > Panneaux > Disposition d'origine remet tout en place.
-
-## Console
-
-La console montre ce que Vigie fait en arrière-plan : requêtes et leur durée, modifications reçues, scores, actions, connexions et mises à jour. « Sans les requêtes » et « Alertes » réduisent l'affichage, « Copier » prend la sélection ou toute la console.
-
-Elle garde les 1 000 dernières lignes jusqu'à la fermeture, sans les écrire sur le disque. Les mots de passe, codes et jetons n'y figurent jamais.
-
-## Score
-
-Le score va de 0 à 100. C'est la moyenne de deux modèles de Wikimedia, ORES (« damaging », entraîné pour frwiki) et Lift Wing (« revert risk »), corrigée par quelques règles :
-
-| Situation | Points |
-| --- | --- |
-| Page blanchie ou contenu remplacé | +15 |
-| Plus de la moitié de la page retirée | +10 |
-| Section ou références supprimées, selon les balises de frwiki | +5 |
-| Retour à une version antérieure | −15 |
-| Compte de plus de 1 000 modifications | −10 |
-| Compte de confiance (autopatrouillé, révocateur, administrateur) | −30 |
-
-Lift Wing compare une version à la précédente : une page tout juste créée n'a que le score d'ORES.
-
-Le panneau « Score » détaille chaque score. Un score élevé signale une modification à regarder, il ne prouve pas un vandalisme.
-
-## Fonctionnement
-
-- La liste est vide à chaque ouverture : elle ne montre que les modifications publiées depuis.
-- Les modifications successives d'un même compte sont réunies dans un seul diff.
-- Une modification annulée par quelqu'un d'autre quitte la liste, comme une page supprimée. Vigie le vérifie d'elle-même, F5 le fait tout de suite.
-- Une modification quitte la liste au bout de deux heures.
-
-Réglages et journal d'erreurs : `%APPDATA%\Vigie` sous Windows, `~/.config/Vigie` sous Linux.
-
-## Code
-
-| Fichier | Rôle |
-| --- | --- |
-| `vigie/api.py` | Requêtes, connexion, limites de débit |
-| `vigie/actions.py` | Révocation, annulation et messages |
-| `vigie/moderation.py` | Suppression, blocage et signalement |
-| `Vigie.pyw` | Démarrage : installation des composants et fenêtre d'avancement |
-| `vigie.sh` | Lancement sous Linux et ajout au menu |
-| `vigie/maj.py` | Mises à jour depuis GitHub |
-| `vigie/coffre.py` | Secrets dans le coffre du système |
-| `vigie/source.py` | Questions posées à l'API |
-| `vigie/panneaux.py`, `vigie/volet.py` | Panneaux déplaçables et leur contenu |
-| `vigie/journal.py`, `vigie/console.py` | Activité en arrière-plan et son affichage |
-| `vigie/direct.py` | Sources en temps réel |
-| `vigie/attente.py` | File des modifications à examiner |
-| `vigie/commandes.py` | Commandes communes aux menus et à la barre d'icônes |
-| `vigie/genres.py` | Types de contribution, d'espace et de contributeur |
-| `vigie/risque.py` | Calcul du score |
-| `vigie/droits.py` | Choix entre révocation et annulation |
-| `vigie/diff.py` | Lecture et affichage des diffs |
-| `vigie/outils.py` | Aperçu, journal des actions et suivis |
-| `vigie/suivis.py` | Comptes et pages suivis |
-| `installateur/` | Fabrication des installateurs, lancée par GitHub à chaque version |
-| `vigie/messages.py`, `vigie/configuration.py` | Messages de l'opérateur et leur fenêtre |
-| `vigie/dialogues.py` | Fenêtre d'authentification et autres dialogues |
-| `vigie/fenetre.py`, `liste.py`, `composants.py`, `icones.py`, `theme.py`, `taches.py` | Interface |
-| `vigie/demo.py` | Données de démonstration |
-
-Tests : `pip install pytest`, puis `python -m pytest`.
+Les captures viennent de la démonstration : les pages et les comptes sont inventés.
 
 ## Licence
 
-Vigie est distribué sous la [licence publique générale GNU, version 3](LICENSE).
+[Licence publique générale GNU, version 3](LICENSE).

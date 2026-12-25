@@ -85,12 +85,12 @@ class Volet(QObject):
     def __init__(self, actions):
         """`actions` : touche -> fonction, pour les boutons."""
         super().__init__()
-        self.fiches = {nom: Fiche(invite) for nom, invite in (
-            ("score", "Le score s'affichera ici."),
-            ("retour", "Le retour possible s'affichera ici."),
-            ("compte", "Le compte s'affichera ici."),
-            ("contributions", "Contributions du compte en attente."),
-            ("versions", "Dernières versions en attente."))}
+        self.fiches = {nom: Fiche(invite, largeur) for nom, invite, largeur in (
+            ("score", "Le score s'affichera ici.", 240),
+            ("retour", "Le retour possible s'affichera ici.", 240),
+            ("compte", "Le compte s'affichera ici.", 318),
+            ("contributions", "Contributions du compte en attente.", 250),
+            ("versions", "Dernières versions en attente.", 240))}
         d = self.fiches["score"].corps
         haut = QHBoxLayout()
         haut.setSpacing(14)
