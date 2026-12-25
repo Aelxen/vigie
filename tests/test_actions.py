@@ -28,7 +28,7 @@ class Wiki:
         self.versions = [self.version(12, 11, "Vandale"), self.version(11, 10, "Vandale"),
                          self.version(10, 9, "Sage")]
         self.code_demande, self.panne = None, None
-        self.contenus = {}
+        self.contenus, self.existantes = {}, set()
         self.jeton_valide = "bon+\\"
 
     @staticmethod
@@ -70,6 +70,8 @@ class Wiki:
         if p.get("titles", "").startswith("Discussion"):
             return {"query": {"pages": [{"revisions": [
                 {"slots": {"main": {"content": self.discussion}}}]}]}}, None
+        if p.get("prop") == "info":
+            return {"query": {"pages": [{"missing": p["titles"] not in self.existantes}]}}, None
         if p.get("rvprop") == "content":
             return {"query": {"pages": [{"revisions": [
                 {"slots": {"main": {"content": self.contenus.get(p["titles"], "")}}}]}]}}, None

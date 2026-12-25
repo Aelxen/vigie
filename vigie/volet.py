@@ -12,6 +12,7 @@ from .actions import message_vandalisme
 from .droits import Action, choisir_action
 from .liste import NIVEAUX, ecart, il_y_a, nombre
 from .modele import AUTEUR_MASQUE, lire_date
+from .moderation import refus_brouillon
 from .panneaux import Fiche
 from .theme import couleurs
 
@@ -181,7 +182,9 @@ class Volet(QObject):
         self.avertir = Bouton("", touche="E", genre="secondaire")
         self.motiver = Bouton("Avec un motif", touche="M", genre="secondaire")
         self.supprimer = Bouton("", "corbeille", touche="S", genre="secondaire", teinte="eleve")
-        for b in (self.revenir, self.avertir, self.motiver, self.supprimer):
+        self.brouillon = Bouton("Renvoyer au brouillon", "brouillon", touche="Maj+B",
+                                genre="secondaire", teinte="orange")
+        for b in (self.revenir, self.avertir, self.motiver, self.brouillon, self.supprimer):
             b.clicked.connect(lambda _=False, t=b.touche: actions[t]())
             corps_retour.addWidget(b)
         self.suite = etiquette("", "petit", True)
@@ -290,6 +293,8 @@ class Volet(QObject):
         droits = operateur.droits if operateur else ()
         creee = connecte and bool(operateur) and bool(serie) and serie.base == 0
         self.supprimer.setVisible(creee)
+        self.brouillon.setVisible(connecte and "move" in droits
+                                  and refus_brouillon(m, versions) is None)
         self.supprimer.changer(
             texte="Supprimer la page" if "delete" in droits else "Demander la suppression")
         self.bloquer.setVisible(connecte and bool(operateur) and m.auteur not in (

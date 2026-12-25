@@ -123,6 +123,13 @@ def contenu(client, titre, fond=False):
     return versions[0]["slots"]["main"].get("content", "") if versions else ""
 
 
+def existe(client, titre):
+    page = client.lire(action="query", prop="info", titles=titre)["query"]["pages"][0]
+    if page.get("invalid"):
+        raise ErreurApi(f"Le titre «\u00a0{titre}\u00a0» n'est pas valable")
+    return not page.get("missing")
+
+
 def contributions(client, nom, temporaire=False):
     """Dernières modifications du compte, tous espaces compris, de la plus récente."""
     reponse = client.lire(

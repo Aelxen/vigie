@@ -4,6 +4,7 @@ Les motifs reprennent les listes de frwiki : MediaWiki:Deletereason-dropdown,
 MediaWiki:Ipbreason-dropdown et {{Suppression Immédiate}}.
 """
 
+import ipaddress
 from dataclasses import dataclass
 
 from . import source
@@ -144,6 +145,10 @@ def message_suppression(m, critere, avertissements):
                    resume)
 
 
+class DemandeIncomplete(ErreurApi):
+    """Le bandeau de suppression est posé, mais la page n'est pas sur la liste."""
+
+
 def supprimer(client, demande, droits, essai):
     """Supprime la page, ou demande sa suppression sans le droit `delete`."""
     m, critere = demande.modification, demande.critere
@@ -171,22 +176,30 @@ def supprimer(client, demande, droits, essai):
         client.ecrire("delete", title=m.page, reason=critere.resume)
         fait = f"«\u00a0{m.page}\u00a0» est supprimée"
     else:
-        bandeau = f"{{{{Suppression Immédiate|raison={critere.raison}|utilisateur={demande.operateur}}}}}"
-        if m.espace == 10:  # sinon le bandeau s'afficherait partout où sert le modèle
-            bandeau = f"<noinclude>{bandeau}</noinclude>"
-        client.ecrire("edit", title=m.page, prependtext=bandeau + "\n", nocreate="1",
-                      summary=f"Demande de [[WP:SI|suppression immédiate]] : {critere.raison}")
-        fait = f"Suppression de «\u00a0{m.page}\u00a0» demandée"
         try:
-            client.ecrire(
-                "edit", title=PAGE_SUPPRESSION, section="new",
-                sectiontitle=f"{{{{a'|1={m.page}}}}}",
-                text=f"* '''Motif''' : {critere.raison}\n* '''Demandée''' par ~~~~",
-                summary=f"Demande de suppression de [[:{m.page}]]")
-        except ErreurApi as e:
-            return Bilan(f"Le bandeau est posé sur «\u00a0{m.page}\u00a0», mais la demande n'est "
-                         f"pas inscrite sur {PAGE_SUPPRESSION} : {e}.", incident=True)
+            _demander_suppression(client, m.page, m.espace, critere.raison, demande.operateur)
+        except DemandeIncomplete as e:
+            return Bilan(f"{e}.", incident=True)
+        fait = f"Suppression de «\u00a0{m.page}\u00a0» demandée"
     return _prevenir(client, m.auteur, message, fait, demande.avertissements)
+
+
+def _demander_suppression(client, page, espace, raison, operateur):
+    """Pose le bandeau, puis inscrit la page sur la liste des demandes."""
+    bandeau = f"{{{{Suppression Immédiate|raison={raison}|utilisateur={operateur}}}}}"
+    if espace == 10:  # sinon le bandeau s'afficherait partout où sert le modèle
+        bandeau = f"<noinclude>{bandeau}</noinclude>"
+    client.ecrire("edit", title=page, prependtext=bandeau + "\n", nocreate="1",
+                  summary=f"Demande de [[WP:SI|suppression immédiate]] : {raison}")
+    try:
+        client.ecrire(
+            "edit", title=PAGE_SUPPRESSION, section="new",
+            sectiontitle=f"{{{{a'|1={page}}}}}",
+            text=f"* '''Motif''' : {raison}\n* '''Demandée''' par ~~~~",
+            summary=f"Demande de suppression de [[:{page}]]")
+    except ErreurApi as e:
+        raise DemandeIncomplete(f"Le bandeau est posé sur «\u00a0{page}\u00a0», mais la demande "
+                                f"n'est pas inscrite sur {PAGE_SUPPRESSION} : {e}") from e
 
 
 def _verifier_demande_possible(client, m):
@@ -209,6 +222,110 @@ def _prevenir(client, nom, message, fait, vus):
     except ErreurApi as e:
         return Bilan(f"{fait}. Le message n'est pas parti : {e}.", incident=True)
     return Bilan(f"{fait}, message envoyé à {nom}.")
+
+
+# --- renvoi au brouillon ------------------------------------------------------
+
+MOTIFS_BROUILLON = [  # MediaWiki:Movepage-reason-dropdown, puis un motif courant du journal
+    ("Non encyclopédique en l'état", "Non encyclopédique en l'état"),
+    ("Admissibilité non démontrée par des sources",
+     "Ne fournit pas de preuve (sources) du respect des [[Wikipédia:Critères d'admissibilité des "
+     "articles|critères d'admissibilité de Wikipédia]] : déplacement au brouillon"),
+    ("Non publiable en l'état", "Non publiable en l'état"),
+]
+REDIRECTION = "R1 - Redirection inappropriée, peu pertinente, voire incongrue"
+ESSAIS_TITRE = 5
+
+
+@dataclass(frozen=True)
+class DemandeBrouillon:
+    modification: Modification
+    sommet: int  # dernière version de la page, telle qu'affichée à l'opérateur
+    createur: str
+    motif: str
+    operateur: str
+    redirection: bool = True  # demander la suppression de celle qui reste
+
+
+def _ephemere(nom):
+    """Compte temporaire ou adresse IP : personne ne retrouverait le brouillon."""
+    if nom.startswith("~2"):
+        return True
+    try:
+        ipaddress.ip_address(nom)
+    except ValueError:
+        return False
+    return True
+
+
+def createur(versions):
+    """Compte qui a créé la page, ou None si l'historique lu ne remonte pas jusque-là."""
+    if not versions or versions[-1].get("parentid") != 0:
+        return None
+    return versions[-1].get("user", AUTEUR_MASQUE)
+
+
+def refus_brouillon(m, versions):
+    """Pourquoi la page ne peut pas être renvoyée au brouillon, ou None si elle le peut."""
+    if m.espace != 0:
+        return "Seul un article peut être renvoyé au brouillon."
+    nom = createur(versions)
+    if nom is None:
+        return "L'historique est trop long pour retrouver le créateur de la page."
+    if nom == AUTEUR_MASQUE:
+        return "Le nom du créateur de la page est masqué."
+    if _ephemere(nom):
+        return "Page créée par un compte temporaire : pas de renvoi au brouillon."
+    return None
+
+
+def titre_brouillon(client, page, nom):
+    """Premier titre libre parmi « Utilisateur:Nom/Page », « …/Page (2) », etc."""
+    base = f"Utilisateur:{nom}/{page}"
+    for i in range(1, ESSAIS_TITRE + 1):
+        titre = base if i == 1 else f"{base} ({i})"
+        if not source.existe(client, titre):
+            return titre
+    raise ErreurApi(f"{nom} a déjà plusieurs brouillons à ce titre, rien n'a été publié")
+
+
+def renvoyer_au_brouillon(client, demande, droits, essai):
+    """Renomme l'article en sous-page de son créateur.
+
+    Aucun message : OrlodrimBot prévient déjà les créateurs de ces renommages.
+    """
+    m = demande.modification
+    versions = source.historique(client, m)
+    if not versions:
+        raise ErreurApi("La page n'existe plus")
+    if versions[0]["revid"] != demande.sommet or createur(versions) != demande.createur:
+        raise ErreurApi("La page a changé depuis son affichage, rien n'a été publié")
+    refus = refus_brouillon(m, versions)
+    if refus:
+        raise ErreurApi(refus.rstrip("."))
+    titre = titre_brouillon(client, m.page, demande.createur)
+    sans_trace = "suppressredirect" in droits
+    demander = demande.redirection and not sans_trace
+    if essai:
+        suite = ", puis demande de suppression de la redirection" if demander else ""
+        return Bilan(f"Essai, rien n'est publié. Renvoi de «\u00a0{m.page}\u00a0» vers "
+                     f"«\u00a0{titre}\u00a0»{suite}.")
+    options = {"noredirect": "1"} if sans_trace else {}
+    client.ecrire("move", **{"from": m.page, "to": titre}, reason=demande.motif, movetalk="1",
+                  **options)
+    fait = f"«\u00a0{m.page}\u00a0» est maintenant «\u00a0{titre}\u00a0»"
+    if sans_trace:
+        return Bilan(fait + ".", page=titre)
+    if not demander:
+        return Bilan(fait + ". Une redirection reste à l'ancien titre.", page=titre)
+    try:
+        _demander_suppression(client, m.page, 0, REDIRECTION, demande.operateur)
+    except DemandeIncomplete as e:
+        return Bilan(f"{fait}. {e}.", incident=True, page=titre)
+    except ErreurApi as e:
+        return Bilan(f"{fait}. La suppression de la redirection n'a pas pu être demandée : {e}.",
+                     incident=True, page=titre)
+    return Bilan(fait + ", suppression de la redirection demandée.", page=titre)
 
 
 # --- blocage ------------------------------------------------------------------

@@ -28,7 +28,7 @@ from .console import Console
 from .configuration import configurer
 from .dialogues import (
     ROBOTS, Authentification, DialogueBlocage, DialogueMotif, DialogueSignalement,
-    DialogueSuppression, DialogueVersion, confirmer,
+    DialogueBrouillon, DialogueSuppression, DialogueVersion, confirmer,
 )
 from .diff import en_html
 from .direct import SOURCES
@@ -37,7 +37,10 @@ from .icones import dessiner
 from .liste import DessinLigne, ModeleListe, ecart, il_y_a
 from .modele import AUTEUR_MASQUE, Auteur, Avertissements
 from .panneaux import Atelier
-from .moderation import DemandeSuppression, Signalement, bloquer, signaler, supprimer
+from .moderation import (
+    DemandeBrouillon, DemandeSuppression, Signalement, bloquer, createur, refus_brouillon,
+    renvoyer_au_brouillon, signaler, supprimer,
+)
 from .outils import Acte, DialogueActes, DialogueApercu, DialogueSuivis
 from .suivis import Suivis
 from .taches import Executeur
@@ -70,6 +73,7 @@ RACCOURCIS = [
     ("L", "Avertir sans révoquer"),
     ("N", "Accueillir un nouveau compte"),
     ("S", "Supprimer une nouvelle page, ou demander sa suppression"),
+    ("Maj+B", "Renvoyer un article au brouillon de son créateur"),
     ("B", "Bloquer le compte, ou le signaler aux administrateurs"),
     ("I", "Ignorer ce compte jusqu'à la fermeture"),
     ("V", "Diff côte à côte ou sur une colonne"),
@@ -223,7 +227,7 @@ class Fenetre(QMainWindow):
         liste, entete_liste = self._panneau_liste()
         self.panneau_diff = self._panneau_diff()
         self.panneau_diff.installEventFilter(self)
-        self.volet = Volet({t: self._action(t) for t in (*"UTREMSBLN", "connexion")})
+        self.volet = Volet({t: self._action(t) for t in (*"UTREMSBLN", "Maj+B", "connexion")})
         self.volet.contribution.connect(self._ouvrir_dans_onglet)
         self.console = Console()
         a = self.atelier = Atelier(self.panneau_diff)
@@ -332,6 +336,7 @@ class Fenetre(QMainWindow):
             ("article", "Ouvrir la page", self._action("A"), "A", "article"),
             ("historique", "Ouvrir l'historique", self._action("H"), "H", "historique"),
             ("supprimer", "Supprimer la page", self._action("S"), "S", "corbeille"),
+            ("brouillon", "Renvoyer au brouillon", self._action("Maj+B"), "Maj+B", "brouillon"),
             ("contributions", "Ouvrir ses contributions", self._action("U"), "U", "liste"),
             ("discussion", "Ouvrir sa discussion", self._action("T"), "T", "discussion"),
             ("ignorer", "Ignorer jusqu'à la fermeture", self._action("I"), "I", "ignorer"),
@@ -390,7 +395,7 @@ class Fenetre(QMainWindow):
              "suivis",
              *(() if self.demo else (sources,)))
         menu("&Modification", "revoquer", "avertir", motifs, None, "apercu", None, "diff", "recharger")
-        menu("&Page", "article", "historique", None, "suivre_page", "supprimer")
+        menu("&Page", "article", "historique", None, "suivre_page", "brouillon", "supprimer")
         menu("&Contributeur", "contributions", "discussion", None, "message", "accueillir", None,
              "suivre_compte", "ignorer", "bloquer")
         menu("&Affichage", "cote_a_cote", "console", "sombre", None,
@@ -402,7 +407,7 @@ class Fenetre(QMainWindow):
         barre, h = cadre("panneau", (8, 4, 8, 4), 2, horizontal=True)
         self.icones = {}
         for groupe in (("precedente", "suivante", "onglet"), ("revoquer", "avertir", "motiver"),
-                       ("discussion", "contributions", "ignorer", "bloquer"), ("supprimer",),
+                       ("discussion", "contributions", "ignorer", "bloquer"), ("brouillon", "supprimer"),
                        ("diff", "article", "historique", "recharger")):
             if self.icones:
                 h.addSpacing(6)
@@ -468,6 +473,8 @@ class Fenetre(QMainWindow):
             onglet=m and not self.onglet, fermer_onglet=self.onglet,
             revoquer=possible, avertir=possible, motiver=possible,
             supprimer=agir and serie and serie.base == 0,
+            brouillon=agir and dossier and not m.supprimee and self._peut("move")
+            and refus_brouillon(m, dossier.versions) is None,
             bloquer=agir and compte and m.auteur != operateur.nom,
             contributions=compte, discussion=compte, suivre_compte=compte, suivre_page=m,
             message=agir and compte and m.auteur != operateur.nom,
@@ -622,6 +629,7 @@ class Fenetre(QMainWindow):
             "L": self._choisir_message,
             "N": self._accueillir,
             "S": self._supprimer,
+            "Maj+B": self._renvoyer_au_brouillon,
             "B": lambda: self._bloquer(m()),
             "connexion": self._demander_compte,
         }[touche]
@@ -649,6 +657,7 @@ class Fenetre(QMainWindow):
         lier("Ctrl+L", self._montrer_suivis)
         lier("Shift+U", lambda: self._suivre("comptes"), True)
         lier("Shift+A", lambda: self._suivre("pages"), True)
+        lier("Shift+B", self._action("Maj+B"), True)
         for t in "DAHUTIREMLNSB":
             lier(t, self._action(t), True)
 
@@ -1100,7 +1109,7 @@ class Fenetre(QMainWindow):
 
     def _action_faite(self, m, bilan):
         self._actions_encours -= 1
-        self._noter_bilan(bilan, title=m.page, action="history")
+        self._noter_bilan(bilan, title=bilan.page or m.page, action="history")
         self.contributions.pop(m.auteur, None)
         if bilan.a_bloquer:
             bouton = "Bloquer" if self._peut("block") else "Signaler"
@@ -1369,7 +1378,7 @@ class Fenetre(QMainWindow):
             self._demander_compte()
             return False
         if "sysop" in self.operateur.groupes and not self._peut(droit):
-            nom = "supprimer" if droit == "delete" else "bloquer"
+            nom = {"delete": "supprimer", "block": "bloquer", "move": "renommer une page"}[droit]
             self.annonce.montrer(
                 f"Ton mot de passe de robot ne permet pas de {nom}. Coche ce droit puis "
                 "reconnecte-toi.", "Ouvrir", lambda: QDesktopServices.openUrl(QUrl(ROBOTS)),
@@ -1399,6 +1408,30 @@ class Fenetre(QMainWindow):
         if self.courante is m:
             self._suivante()
         self._publier(lambda: supprimer(self.client, demande, droits, essai),
+                      lambda bilan: self._action_faite(m, bilan),
+                      lambda erreur: self._action_en_echec(m, erreur))
+
+    def _renvoyer_au_brouillon(self):
+        m, dossier = self.courante, self.dossier_affiche
+        if not self._autorise("move") or not m or not dossier:
+            return
+        refus = ("Cette page n'existe plus." if m.supprimee
+                 else "Ton compte n'a pas le droit de renommer une page." if not self._peut("move")
+                 else refus_brouillon(m, dossier.versions))
+        if refus:
+            self.annonce.montrer(refus)
+            return
+        droits, essai = self.operateur.droits, self.demo or self.reglages.essai
+        nom = createur(dossier.versions)
+        boite = DialogueBrouillon(self, m, dossier.versions, nom, "suppressredirect" in droits,
+                                  essai)
+        if boite.exec() != QDialog.DialogCode.Accepted:
+            return
+        demande = DemandeBrouillon(m, dossier.versions[0]["revid"], nom, boite.motif(),
+                                   self.operateur.nom, boite.redirection.isChecked())
+        if self.courante is m:
+            self._suivante()
+        self._publier(lambda: renvoyer_au_brouillon(self.client, demande, droits, essai),
                       lambda bilan: self._action_faite(m, bilan),
                       lambda erreur: self._action_en_echec(m, erreur))
 

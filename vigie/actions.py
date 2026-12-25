@@ -91,6 +91,7 @@ class Bilan:
     revid: int | None = None
     a_bloquer: bool = False
     incident: bool = False  # le retour est fait, pas le message
+    page: str = ""  # nouveau titre, si l'action a renommé la page
 
 
 def resume_retour(action, auteur, serie, motif):

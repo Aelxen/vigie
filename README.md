@@ -65,6 +65,7 @@ Les droits à cocher pour un mot de passe de robot sont [dans le guide](docs/gui
 | L | Avertir sans révoquer |
 | N | Accueillir un nouveau compte |
 | S | Supprimer une nouvelle page, ou demander sa suppression |
+| Maj+B | Renvoyer un article au brouillon de son créateur |
 | B | Bloquer le compte, ou le signaler |
 | F1 | Aide |
 

@@ -48,6 +48,7 @@ Vigie démarre en mode **Essai** : elle décrit chaque action sans rien publier.
 | L | Avertir sans révoquer, par exemple si quelqu'un a déjà annulé |
 | N | Accueillir un nouveau compte |
 | S | Supprimer une nouvelle page, ou demander sa suppression |
+| Maj+B | Renvoyer un article au brouillon de son créateur |
 | B | Bloquer le compte, ou le signaler aux administrateurs |
 
 - La révocation demande le droit `rollback` et une page que personne d'autre n'a modifiée depuis. Sinon, Vigie annule toutes les modifications successives du compte.
@@ -81,6 +82,16 @@ Le bouton « Filtres » permet de n'afficher que les nouvelles pages. S ouvre le
 - Sans ce droit, Vigie pose {{Suppression Immédiate}} et inscrit la page sur [Wikipédia:Demande de suppression immédiate](https://fr.wikipedia.org/wiki/Wikipédia:Demande_de_suppression_immédiate).
 - S ne vaut que pour une page créée par le compte affiché, et rien ne part si elle a changé depuis son affichage.
 - Pour les motifs G1, G2, G3, G11 et A11, Vigie propose de prévenir le créateur.
+
+### Renvoi au brouillon
+
+Maj+B renomme un article en « Utilisateur:Créateur/Titre », avec le motif que tu choisis. Si ce titre est pris, Vigie ajoute « (2) ».
+
+- L'article peut avoir été retouché par d'autres : seul compte celui qui l'a créé, d'après l'historique. Si l'historique dépasse 30 versions, Vigie refuse.
+- Une page créée par un compte temporaire ou une adresse IP n'est jamais renvoyée au brouillon.
+- Un administrateur ne laisse pas de redirection. Sinon, elle reste, et Vigie propose de demander sa suppression.
+- Vigie n'envoie pas de message : OrlodrimBot prévient d'habitude le créateur en quelques minutes.
+- Les catégories de l'article restent actives dans le brouillon : pense à les désactiver.
 
 ### Blocage
 

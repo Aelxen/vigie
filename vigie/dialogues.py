@@ -7,12 +7,12 @@ from PySide6.QtWidgets import (
 )
 
 from . import VERSION, coffre, journal, maj
-from .actions import Message, motif_libre
+from .actions import Message, motif_libre, texte_libre
 from .composants import Bouton, Choix, Icone, cadre, etiquette
-from .modele import AUTEUR_MASQUE
+from .modele import AUTEUR_MASQUE, lire_date
 from .moderation import (
-    DUREE_TEMPORAIRE, DUREES, MOTIFS_BLOCAGE, Critere, DemandeBlocage, critere_libre, criteres,
-    message_blocage, message_suppression, motif_complet,
+    DUREE_TEMPORAIRE, DUREES, MOTIFS_BLOCAGE, MOTIFS_BROUILLON, Critere, DemandeBlocage,
+    critere_libre, criteres, message_blocage, message_suppression, motif_complet,
 )
 
 ROBOTS = "https://fr.wikipedia.org/wiki/Special:BotPasswords"
@@ -432,6 +432,59 @@ class DialogueSuppression(Dialogue):
 
     def accept(self):
         if self.critere():
+            super().accept()
+
+
+class DialogueBrouillon(Dialogue):
+    """Motif du renvoi d'un article dans l'espace de son créateur."""
+
+    def __init__(self, parent, m, versions, nom, sans_trace, essai):
+        super().__init__(parent, "Brouillon", f"Renvoyer «\u00a0{m.page}\u00a0» au brouillon")
+        date = lire_date(versions[-1]["timestamp"])
+        self.corps.addWidget(etiquette(
+            f"Article créé par {nom} le {date:%d/%m/%Y}. Il devient "
+            f"«\u00a0Utilisateur:{nom}/{m.page}\u00a0».", None, True))
+        autres = {v.get("user", AUTEUR_MASQUE) for v in versions} - {nom}
+        if autres:
+            s = "s" if len(autres) > 1 else ""
+            self.corps.addWidget(etiquette(
+                f"{len(autres)} autre{s} compte{s} {'ont' if s else 'a'} aussi modifié cette page.",
+                "eleve", True))
+        self.choix = Choix([*MOTIFS_BROUILLON, ("Autre motif…", "autre")], "Choisis un motif")
+        self.corps.addWidget(self.choix)
+        self.precision = self.champ("Précision, facultative")
+        self.redirection = QCheckBox("Demander la suppression de la redirection")
+        self.redirection.setChecked(True)
+        self.redirection.setVisible(not sans_trace)
+        self.corps.addWidget(self.redirection)
+        self.corps.addWidget(etiquette(
+            ("Aucune redirection n'est laissée. " if sans_trace else "")
+            + "Vigie n'envoie pas de message : OrlodrimBot prévient d'habitude le créateur en "
+            "quelques minutes.", "discret", True))
+        self.pied(essai)
+        self.boutons("Ne rien faire", "Renvoyer")
+        self.choix.currentIndexChanged.connect(self._changer)
+        self.precision.textChanged.connect(self._changer)
+        self._changer()
+
+    def motif(self):
+        """Résumé du renommage, ou None s'il manque ou ne convient pas."""
+        choisi, precision = self.choix.currentData(), self.precision.text()
+        try:
+            if choisi == "autre":
+                return texte_libre(precision)
+            return choisi and motif_complet(choisi, precision)
+        except ValueError:
+            return None
+
+    def _changer(self, *_):
+        libre = self.choix.currentData() == "autre"
+        self.precision.setPlaceholderText("Écris le motif" if libre else "Précision, facultative")
+        self.accord.setEnabled(bool(self.motif()))
+        self.ajuster()
+
+    def accept(self):
+        if self.motif():
             super().accept()
 
 

@@ -2,8 +2,9 @@
 
 Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2.0.0 pour un changement qui modifie les habitudes ou les réglages.
 
-## 1.1.1
+## 1.2.0
 
+- **Renvoyer au brouillon** (Maj+B) : un article devient une sous-page de son créateur, sauf si c'est un compte temporaire. Sans le droit d'effacer la redirection, Vigie peut demander sa suppression.
 - Les panneaux placés côte à côte ne se recouvrent plus et ne coupent plus leur contenu. La barre de la console se replie si la place manque.
 - README illustré, et guide complet dans `docs/guide.md`.
 

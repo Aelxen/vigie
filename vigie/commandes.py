@@ -14,7 +14,7 @@ TEINTES = {
     "onglet": "info", "nouvel_onglet": "info",
     "revoquer": "orange", "avertir": "eleve", "motiver": "violet",
     "discussion": "turquoise", "contributions": "turquoise", "ignorer": "moyen",
-    "bloquer": "eleve", "supprimer": "eleve",
+    "bloquer": "eleve", "supprimer": "eleve", "brouillon": "orange",
     "diff": "info", "article": "direct", "historique": "violet", "recharger": "direct",
 }
 

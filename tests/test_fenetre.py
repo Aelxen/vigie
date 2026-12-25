@@ -11,7 +11,7 @@ from vigie.actions import Bilan
 from vigie.api import ErreurApi, Etape, LimiteAtteinte
 from vigie.demo import ClientDemo
 from vigie.dialogues import (
-    Authentification, DialogueBlocage, DialogueCode, DialogueSignalement, DialogueSuppression, DialogueVersion,
+    Authentification, DialogueBlocage, DialogueBrouillon, DialogueCode, DialogueSignalement, DialogueSuppression, DialogueVersion,
 )
 from vigie.fenetre import Fenetre
 from vigie.reglages import Reglages
@@ -341,6 +341,31 @@ def test_filtre_nouvelles_pages_puis_suppression(f, monkeypatch):
     touche(f, Qt.Key.Key_S)
     attendre(lambda: f.annonce.isVisible())
     assert "Essai" in f.annonce.texte.text() and m.revid not in f.file.modifications
+
+
+def test_brouillon_en_essai(f, monkeypatch):
+    f._regler("articles_seuls", False)
+    f._regler("creations_seules", True)
+    m = pret(f)
+    assert m.espace != 0 and not f.volet.brouillon.isVisible()  # la scène crée un modèle ou autre
+    assert not f.commandes["brouillon"].isEnabled()
+    m.espace = 0
+    f._afficher_fiche()
+    f._actualiser_commandes()
+    assert f.volet.brouillon.isVisible() and f.commandes["brouillon"].isEnabled()
+
+    def remplir(d):
+        assert not d.accord.isEnabled() and d.redirection.isHidden()
+        d.choix.setCurrentIndex(1)
+        d.precision.setText("{{x}}")
+        assert not d.accord.isEnabled()
+        d.precision.setText("à retravailler")
+        assert d.motif().endswith(" : à retravailler")
+
+    accepter(monkeypatch, DialogueBrouillon, remplir)
+    QTest.keyClick(f.vue, Qt.Key.Key_B, Qt.KeyboardModifier.ShiftModifier)
+    attendre(lambda: f.annonce.isVisible())
+    assert f"Utilisateur:{m.auteur}/{m.page}" in f.annonce.texte.text()
 
 
 def test_supprimer_refuse_une_page_existante(f):

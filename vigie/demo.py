@@ -133,6 +133,8 @@ class ClientDemo:
             return {"query": {"userinfo": self._compte(OPERATEUR)}}
         if p.get("titles", "").startswith("Discussion utilisateur:"):
             return {"query": {"pages": [self._discussion(p["titles"])]}}
+        if p.get("prop") == "info":  # aucun brouillon n'existe encore
+            return {"query": {"pages": [{"title": p["titles"], "missing": True}]}}
         if "titles" in p:
             e = next(x for x in self.lignes if x["title"] == p["titles"])
             avant = _iso(self._debut - timedelta(days=3))
@@ -186,7 +188,7 @@ class ClientDemo:
             groupes.append("autopatrolled")
         if nom == OPERATEUR:
             groupes.append("sysop")
-            droits += ["rollback", "delete", "block"]
+            droits += ["rollback", "delete", "block", "move", "suppressredirect"]
         editions = 4200 if nom in CONFIANCE else 3 if nom == "Exemple-Nouveau" else 37
         return {"name": nom, "editcount": editions, "groups": groupes,
                 "rights": droits, "registration": "2024-03-02T10:00:00Z"}

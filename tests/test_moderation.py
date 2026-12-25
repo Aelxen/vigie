@@ -9,7 +9,8 @@ from vigie import api
 from vigie.modele import Avertissements, Modification
 from vigie.moderation import (
     CRITERES, DUREES, DemandeBlocage, DemandeSuppression, Signalement, bloquer, critere_libre,
-    criteres, motif_complet, signaler, supprimer,
+    DemandeBrouillon, createur, criteres, motif_complet, refus_brouillon, renvoyer_au_brouillon,
+    signaler, supprimer,
 )
 
 ADMIN = frozenset({"edit", "rollback", "delete", "block"})
@@ -141,3 +142,65 @@ def test_motifs():
     assert motif_complet("Vandalisme", "répété") == "Vandalisme : répété"
     with pytest.raises(ValueError):
         motif_complet("Vandalisme", "{{x}}")
+
+
+# --- renvoi au brouillon ------------------------------------------------------
+
+DEPLACEUR = {"edit", "move"}
+
+
+def renvoi(**k):
+    return DemandeBrouillon(demande().modification, 12, "Vandale", "Non encyclopédique en l'état",
+                            "Exemple", **k)
+
+
+def test_brouillon_par_un_admin(nouvelle, client):  # noqa: F811
+    bilan = renvoyer_au_brouillon(client, renvoi(), DEPLACEUR | {"suppressredirect"}, essai=False)
+    [envoi] = nouvelle.ecritures  # OrlodrimBot se charge du message
+    assert (envoi["action"], envoi["from"]) == ("move", "Page = test")
+    assert envoi["to"] == bilan.page == "Utilisateur:Vandale/Page = test"
+    assert envoi["reason"] == "Non encyclopédique en l'état" and envoi["noredirect"] == "1"
+
+
+def test_brouillon_sans_droit_sur_les_redirections(nouvelle, client):  # noqa: F811
+    renvoyer_au_brouillon(client, renvoi(), DEPLACEUR, essai=False)
+    deplacement, bandeau, liste = nouvelle.ecritures
+    assert "noredirect" not in deplacement
+    assert bandeau["title"] == "Page = test" and "R1 - Redirection" in bandeau["prependtext"]
+    assert liste["title"] == "Wikipédia:Demande de suppression immédiate"
+    nouvelle.ecritures.clear()
+    bilan = renvoyer_au_brouillon(client, renvoi(redirection=False), DEPLACEUR, essai=False)
+    assert len(nouvelle.ecritures) == 1 and "Une redirection reste" in bilan.texte
+    nouvelle.panne = "edit"
+    bilan = renvoyer_au_brouillon(client, renvoi(), DEPLACEUR, essai=False)
+    assert bilan.incident and "est maintenant" in bilan.texte
+
+
+def test_brouillon_au_titre_deja_pris(nouvelle, client):  # noqa: F811
+    nouvelle.existantes = {"Utilisateur:Vandale/Page = test"}
+    bilan = renvoyer_au_brouillon(client, renvoi(), DEPLACEUR, essai=True)
+    assert "Page = test (2)" in bilan.texte and not nouvelle.ecritures
+
+
+def test_brouillon_refuse_si_la_page_a_change(nouvelle, client):  # noqa: F811
+    nouvelle.versions.insert(0, nouvelle.version(15, 12, "Autre"))
+    with pytest.raises(api.ErreurApi, match="a changé"):
+        renvoyer_au_brouillon(client, renvoi(), DEPLACEUR, essai=False)
+    assert not nouvelle.ecritures
+
+
+@pytest.mark.parametrize("nom, attendu", [
+    ("Vandale", None), ("~2026-90001-12", "temporaire"), ("192.0.2.4", "temporaire"),
+    ("2001:DB8::1", "temporaire"), (None, "masqué"),
+])
+def test_qui_a_droit_a_un_brouillon(wiki, nom, attendu):  # noqa: F811
+    m = demande().modification
+    creation = wiki.version(11, 0, nom)
+    if nom is None:
+        del creation["user"]
+    # Une retouche d'un autre compte n'empêche pas le renvoi : seul le créateur compte.
+    versions = [wiki.version(12, 11, "~2026-1"), creation]
+    refus = refus_brouillon(m, versions)
+    assert refus is None if attendu is None else attendu in refus
+    assert "trop long" in refus_brouillon(m, versions[:1]) and createur(versions[:1]) is None
+    assert "article" in refus_brouillon(demande(espace=10).modification, versions)
