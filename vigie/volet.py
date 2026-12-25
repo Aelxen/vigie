@@ -17,6 +17,7 @@ GROUPES = {
     "autopatrolled": "Autopatrouillé", "bot": "Robot",
     "interface-admin": "Administrateur d'interface",
 }
+VERSIONS_MONTREES = 6
 ICONES_ACTION = {Action.REVOQUER: "retour", Action.ANNULER: "retour", Action.AUCUNE: "ignorer"}
 
 
@@ -120,11 +121,13 @@ class Volet(QScrollArea):
         v.addWidget(self.versions)
         v.addStretch(1)
 
-    def montrer(self, m, risque, auteur, dossier, operateur, connecte):
+    def montrer(self, m, risque, auteurs, dossier, operateur, connecte):
+        """`auteurs` : nom -> Auteur, pour les comptes déjà lus."""
+        auteur = auteurs.get(m.auteur)
         self.jauge.regler(risque.score, risque.niveau)
         self.niveau.setText(NIVEAUX[risque.niveau].capitalize())
         self.ores.regler(m.ores)
-        self.revocation.regler(m.revocation)
+        self.revocation.regler(m.revocation, "en attente" if m.parent else "non noté")
         vider(self.correctifs)
         for libelle, points in risque.correctifs:
             self.correctifs.addWidget(
@@ -201,15 +204,16 @@ class Volet(QScrollArea):
         self.versions.setVisible(bool(versions))
         if versions:
             lignes = []
-            for i, v in enumerate(versions[:6]):
+            for i, v in enumerate(versions[:VERSIONS_MONTREES]):
                 avant = versions[i + 1].get("size") if i + 1 < len(versions) else None
                 if v.get("parentid") == 0:
                     avant = 0
                 delta = "" if avant is None or "size" not in v else ecart(v["size"] - avant)
                 quand = f"il y a {il_y_a(lire_date(v['timestamp']))}"
-                resume = v.get("comment", "")
+                nom = v.get("user", AUTEUR_MASQUE)
+                statut = genres.statut(bool(v.get("temp")) or nom.startswith("~2"), bool(v.get("anon")), auteurs.get(nom))
                 lignes.append((
-                    v.get("user", AUTEUR_MASQUE), f"{quand} · {resume}" if resume else quand,
-                    delta, v["revid"] == m.revid,
+                    nom, None if statut is genres.ENREGISTRE else statut, quand,
+                    v.get("comment", ""), delta, v["revid"] == m.revid,
                 ))
             self.frise.regler(lignes)

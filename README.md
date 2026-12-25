@@ -80,9 +80,11 @@ Chaque ligne de la liste porte trois icônes. Le survol de la ligne et l'aide (F
 | --- | --- |
 | Contribution | Modification, création de page |
 | Espace de noms | Principal, utilisateur, modèle ou module, catégorie, page de discussion, autre |
-| Contributeur | Compte temporaire, nouveau compte, autopatrouillé, compte enregistré |
+| Contributeur | Compte temporaire, nouveau compte, autopatrouillé, robot, compte enregistré |
 
 Un compte est « nouveau » s'il a moins de 10 modifications ou moins de 4 jours. Ces seuils se règlent en haut de `vigie/genres.py`. Les administrateurs et les révocateurs ont l'icône des autopatrouillés, avec leur propre nom.
+
+« Création de page » vaut aussi pour les retouches du créateur, tant que personne d'autre n'a modifié la page. L'historique du volet de droite donne le statut de chaque compte.
 
 Les pages de discussion des utilisateurs, modèles, modules et catégories gardent l'icône de leur espace.
 
@@ -119,6 +121,8 @@ Le score va de 0 à 100. C'est la moyenne de deux modèles de Wikimedia, ORES (�
 | Retour à une version antérieure | −15 |
 | Compte de plus de 1 000 modifications | −10 |
 | Compte de confiance (autopatrouillé, révocateur, administrateur) | −30 |
+
+Lift Wing compare une version à la précédente : une page tout juste créée n'a que le score d'ORES.
 
 Le volet de droite détaille chaque score. Un score élevé signale une modification à regarder, il ne prouve pas un vandalisme.
 

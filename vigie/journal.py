@@ -73,8 +73,7 @@ def requete(origine, texte):
     try:
         yield
     except Exception as e:
-        # Une limite de débit passe toute seule, contrairement aux autres échecs.
-        finir(f"{texte} : {e or type(e).__name__}", "moyen" if hasattr(e, "attente") else "eleve")
+        finir(f"{texte} : {e or type(e).__name__}", getattr(e, "ton", "eleve"))
         raise
     finir(texte, "discret")
 
@@ -89,7 +88,8 @@ def decrire(p):
     action, titre = p.get("action"), p.get("title") or p.get("titles")
     if action == "query":
         if p.get("list") == "recentchanges":
-            return "lecture des modifications récentes"
+            return ("lecture des nouvelles pages" if p.get("rctype") == "new"
+                    else "lecture des modifications récentes")
         if p.get("list") == "users":
             return "lecture de " + _nombre(p.get("ususers", ""), "compte", "comptes")
         if p.get("meta") == "tokens":

@@ -109,6 +109,17 @@ def test_rien_ne_s_affiche_pour_disparaitre_aussitot(horloge):
     assert [m.revid for m in f.visibles()] == [3, 1]
 
 
+def test_creation_anterieure_a_l_ouverture():
+    f = FileAttente()
+    f.ajouter([mod(5, "P", "A"), mod(6, "Q", "B")])
+    f.noter_creations([("P", "A"), ("Q", "C"), ("R", "A")])
+    assert f.modifications[5].creation and not f.modifications[6].creation
+    f.ajouter([mod(7, "R", "A"), mod(8, "S", "A")])
+    assert f.modifications[7].creation and not f.modifications[8].creation
+    f.ajouter([mod(9, "R", "Z"), mod(10, "R", "A")])  # la série du créateur est rompue
+    assert not f.modifications[10].creation
+
+
 def test_tri_et_filtre_confiance():
     f = FileAttente()
     f.ajouter([mod(1, "P", "A", 0.2), mod(2, "Q", "B", 0.9), mod(3, "R", "C", 0.5)])

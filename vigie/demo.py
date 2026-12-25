@@ -120,7 +120,8 @@ class ClientDemo:
             ecoulees = int((maintenant - self._debut).total_seconds() // 25)
             while len(self.lignes) < min(len(SCENES) + ecoulees, 60):
                 self._publier(len(self.lignes), maintenant)
-            return {"query": {"recentchanges": self.lignes[::-1]}}
+            lignes = [e for e in self.lignes if e["type"] in p["rctype"].split("|")]
+            return {"query": {"recentchanges": lignes[::-1]}}
         if p.get("list") == "users":
             return {"query": {"users": [self._compte(n) for n in p["ususers"].split("|")]}}
         if p.get("meta") == "userinfo":

@@ -440,3 +440,19 @@ def test_proposition_gardee_dans_la_fenetre(f, monkeypatch):
     QTimer.singleShot(0, repondre)
     f._montrer_version()
     assert f.bouton_version.text() == VERSION
+
+
+def test_historique_corrige_la_creation_et_montre_les_statuts(f):
+    m = next(x for x in f.modele.lignes if x.page == "Rivière Aubrette")
+    m.creation = True  # supposée à tort
+    f._montrer(m)
+    attendre(lambda: f.dossier_affiche and "Exemple-Relecteur" in f.file.auteurs)
+    assert not m.creation
+    statuts = {nom: s and s.libelle for nom, s, *_ in f.volet.frise.versions}
+    assert statuts == {"~2026-90002-34": "Compte temporaire", "Exemple-Relecteur": "Autopatrouillé"}
+
+
+def test_une_creation_n_est_pas_envoyee_a_lift_wing(f):
+    m = next(x for x in f.file.modifications.values() if not x.parent)
+    f.a_noter = [m.revid]
+    assert f._prochain_score() is None and not f.a_noter

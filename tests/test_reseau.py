@@ -7,7 +7,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
-from vigie import api
+from vigie import api, journal
 
 LIFTWING_REEL = {  # réponse relevée le 24 décembre 2026
     "model_name": "revertrisk-language-agnostic", "model_version": "3", "wiki_db": "frwiki",
@@ -74,3 +74,12 @@ def test_erreur_de_l_api_affichable(serveur):
     reponse["corps"] = {"errors": [{"code": "nosuchrevid", "text": "Version introuvable."}]}
     with pytest.raises(api.ErreurApi, match="introuvable"):
         api.Client().lire(action="compare")
+
+
+def test_version_que_lift_wing_ne_note_pas(serveur):
+    _, reponse = serveur
+    reponse.update(code=422, corps={"detail": "Reason: ['parent_revision_missing']"})
+    journal.effacer()
+    with pytest.raises(api.ScoreIndisponible):
+        api.Client().score_revocation(1)
+    assert journal.depuis()[-1].ton == "discret"

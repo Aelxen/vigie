@@ -19,6 +19,7 @@ class FileAttente:
         self.ignores = set()
         self._connus = {}  # revid -> date, pour ne pas reprendre une ligne déjà lue
         self._risques = {}
+        self.createurs = {}  # page récente -> compte qui l'a créée et reste seul à la modifier
         self._arrivees = {}  # revid -> instant d'entrée dans la file
 
     def ajouter(self, entrees):
@@ -28,6 +29,7 @@ class FileAttente:
             if m.revid in self._connus:
                 continue
             self._connus[m.revid] = m.date
+            self._reperer_creation(m)
             self._recouvrir(m)
             if m.robot or m.deja_annulee or m.auteur in self.ignores:
                 continue
@@ -36,6 +38,22 @@ class FileAttente:
             nouvelles.append(m)
         self._elaguer()
         return [m for m in nouvelles if m.revid in self.modifications]
+
+    def _reperer_creation(self, m):
+        """Une retouche du créateur se lit avec la création : le diff les réunit."""
+        if m.creation:
+            self.createurs[m.page] = m.auteur
+        elif self.createurs.get(m.page) == m.auteur:
+            m.creation = True
+        else:
+            self.createurs.pop(m.page, None)
+
+    def noter_creations(self, creations):
+        """Ajoute des pages créées avant l'ouverture de Vigie."""
+        self.createurs = dict(creations) | self.createurs
+        for m in self.modifications.values():
+            if self.createurs.get(m.page) == m.auteur:
+                m.creation = True
 
     def passer(self, entrees):
         """Tient des modifications pour déjà lues, sans les proposer."""

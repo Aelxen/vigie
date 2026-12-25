@@ -40,6 +40,16 @@ def modifications_recentes(client, depuis=None):
     return [Modification.depuis_api(e) for e in entrees if e.get("revid")]
 
 
+def creations_recentes(client):
+    """Couples (page, compte) des dernières pages créées, de la plus ancienne à la plus récente."""
+    reponse = client.lire(
+        fond=True, action="query", list="recentchanges", rctype="new", rcprop="title|user",
+        rclimit="500",
+    )
+    return [(e["title"], e["user"]) for e in reversed(reponse["query"]["recentchanges"])
+            if e.get("title") and e.get("user")]
+
+
 def auteurs(client, noms):
     reponse = client.lire(
         fond=True, action="query", list="users", ususers="|".join(noms),

@@ -40,6 +40,8 @@ RESERVE_INTERACTIF = 0.25
 class ErreurApi(Exception):
     """Échec d'une requête, avec un message affichable."""
 
+    ton = "eleve"  # couleur dans la console
+
     def __init__(self, message, code=""):
         super().__init__(message)
         self.code = code
@@ -48,9 +50,17 @@ class ErreurApi(Exception):
 class LimiteAtteinte(ErreurApi):
     """Le budget de requêtes est épuisé pour `attente` secondes."""
 
+    ton = "moyen"
+
     def __init__(self, message, attente):
         super().__init__(message, "limite")
         self.attente = attente
+
+
+class ScoreIndisponible(ErreurApi):
+    """Lift Wing ne sait pas noter cette version : ce n'est pas une panne."""
+
+    ton = "discret"
 
 
 @dataclass(frozen=True)
@@ -315,6 +325,8 @@ class Client:
                 raise LimiteAtteinte(
                     f"Wikimedia demande de ralentir, reprise dans {secondes} s", secondes
                 ) from e
+            if e.code == 422 and limiteur is self._limiteur_scores:
+                raise ScoreIndisponible("aucun score pour cette version") from e
             raise ErreurApi(f"Le serveur a répondu HTTP {e.code}") from e
         except (OSError, EOFError) as e:
             if requete.data and requete.full_url == API:

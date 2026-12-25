@@ -33,7 +33,7 @@ from .modele import AUTEUR_MASQUE, Auteur
 from .moderation import DemandeSuppression, Signalement, bloquer, signaler, supprimer
 from .taches import Executeur
 from .theme import CLAIR, accorder, feuille
-from .volet import Volet
+from .volet import VERSIONS_MONTREES, Volet
 
 WIKI = "https://fr.wikipedia.org"
 DELAI_LECTURE = 0.6  # une touche tapée trop tôt visait la modification précédente
@@ -151,6 +151,17 @@ class Fenetre(QMainWindow):
         self._charger_operateur()
         self._ouvrir_source()
         self._lire_flux()
+        self._lire_creations()
+
+    def _lire_creations(self):
+        """Sans elles, la retouche d'une page créée avant l'ouverture passe pour ordinaire."""
+        def recevoir(creations):
+            self.file.noter_creations(creations)
+            self._actualiser_liste()
+
+        self.executeur.lancer(
+            lambda: source.creations_recentes(self.client), recevoir,
+            lambda _: QTimer.singleShot(30_000, self._lire_creations), priorite=1)
 
     def _regler_cadence(self):
         if self.direct_actif:  # l'API ne sert plus qu'à rattraper les oublis
@@ -657,7 +668,7 @@ class Fenetre(QMainWindow):
         candidats = []
         for revid in self.a_noter:
             m = self.file.modifications.get(revid)
-            if m is None:
+            if m is None or not m.parent:  # Lift Wing compare à la version précédente
                 continue
             auteur = self.file.auteurs.get(m.auteur)
             if auteur is None and m.auteur != AUTEUR_MASQUE:
@@ -674,13 +685,16 @@ class Fenetre(QMainWindow):
 
     def _recevoir_auteurs(self, noms, comptes):
         self._auteurs_occupe = False
+        self._noter_auteurs(noms, comptes)
+        if self.client.identifie:
+            self._travail_de_fond()
+
+    def _noter_auteurs(self, noms, comptes):
         recus = {a.nom for a in comptes}
         # Sans réponse (adresse IP, compte renommé) : noté pour ne plus demander.
         self.file.noter_auteurs([*comptes, *(Auteur(n) for n in noms if n not in recus)])
         self._actualiser_liste()
         self._afficher_fiche()
-        if self.client.identifie:
-            self._travail_de_fond()
 
     def _recevoir_score(self, revid, probabilite):
         self._scores_encours -= 1
@@ -1049,15 +1063,7 @@ class Fenetre(QMainWindow):
         self._montrer_details(True)
         self.titre.setText(m.page)
         self.sous_titre.setText(m.commentaire or "Sans résumé de modification")
-        vider(self.puces)
-        for genre in (genres.contribution(m), genres.espace(m)):
-            self.puces.addWidget(Puce(genre.libelle, genre.ton, genre.icone))
-        self.puces.addWidget(Puce(f"il y a {il_y_a(m.date)}"))
-        self.puces.addWidget(Puce(f"{ecart(m.ecart)} octets"))
-        if m.mineure:
-            self.puces.addWidget(Puce("Mineure"))
-        for balise in sorted(m.balises):
-            self.puces.addWidget(Puce(balise))
+        self._poser_puces(m)
         self._afficher_fiche()
         garde = self.dossiers.get(m.revid)
         if garde and time.monotonic() - garde[0] < FRAICHEUR:
@@ -1070,6 +1076,17 @@ class Fenetre(QMainWindow):
             lambda e: self._dossier_en_echec(m, e),
             priorite=3,
         )
+
+    def _poser_puces(self, m):
+        vider(self.puces)
+        for genre in (genres.contribution(m), genres.espace(m)):
+            self.puces.addWidget(Puce(genre.libelle, genre.ton, genre.icone))
+        self.puces.addWidget(Puce(f"il y a {il_y_a(m.date)}"))
+        self.puces.addWidget(Puce(f"{ecart(m.ecart)} octets"))
+        if m.mineure:
+            self.puces.addWidget(Puce("Mineure"))
+        for balise in sorted(m.balises):
+            self.puces.addWidget(Puce(balise))
 
     def _montrer_details(self, visible):
         """Sans modification choisie, rien d'inutile ne reste à l'écran."""
@@ -1085,8 +1102,10 @@ class Fenetre(QMainWindow):
             return
         self.dossier_affiche = dossier
         self._diff_visible_depuis = time.monotonic()
+        self._poser_puces(m)
         self._afficher_diff()
         self._afficher_fiche()
+        self._lire_statuts(dossier)
         self.texte.verticalScrollBar().setValue(0)
         serie = dossier.serie
         if serie and serie.nombre > 1:
@@ -1098,6 +1117,17 @@ class Fenetre(QMainWindow):
             self._avertir("Un autre compte a modifié la page depuis. "
                           "Le diff montre seulement les modifications de ce compte.")
         self._precharger()
+
+    def _lire_statuts(self, dossier):
+        """Lit les comptes de l'historique affiché, pour y montrer leur statut."""
+        noms = sorted({
+            v["user"] for v in dossier.versions[:VERSIONS_MONTREES]
+            if v.get("user") and not v.get("temp") and not v.get("anon")
+            and v["user"] not in self.file.auteurs
+        })
+        if noms:
+            self.executeur.lancer(lambda: source.auteurs(self.client, noms),
+                                  lambda comptes: self._noter_auteurs(noms, comptes), priorite=2)
 
     def _dossier_en_echec(self, m, erreur):
         if self.courante is not m:
@@ -1115,6 +1145,9 @@ class Fenetre(QMainWindow):
 
     def _garder(self, m, dossier):
         self.dossiers[m.revid] = (time.monotonic(), dossier)
+        if dossier.serie and m.creation != (dossier.serie.base == 0):
+            m.creation = not m.creation  # l'historique fait foi
+            QTimer.singleShot(0, self._actualiser_liste)
         while len(self.dossiers) > 30:
             self.dossiers.pop(next(iter(self.dossiers)))
 
@@ -1174,7 +1207,7 @@ class Fenetre(QMainWindow):
     def _afficher_fiche(self):
         m = self.courante
         if m:
-            self.volet.montrer(m, self.file.risque(m), self.file.auteurs.get(m.auteur),
+            self.volet.montrer(m, self.file.risque(m), self.file.auteurs,
                                self.dossier_affiche, self.operateur, self.client.connecte)
 
     # --- navigateur et boîtes de dialogue -------------------------------------

@@ -225,17 +225,18 @@ class Mesure(QWidget):
 
     def __init__(self, libelle, description):
         super().__init__()
-        self.libelle, self.valeur = libelle, None
+        self.libelle, self.valeur, self.absence = libelle, None, ""
         self.setToolTip(description)
         self.setFixedHeight(32)
 
-    def regler(self, valeur):
-        self.valeur = valeur
+    def regler(self, valeur, absence="en attente"):
+        """`absence` : texte montré quand `valeur` vaut None."""
+        self.valeur, self.absence = valeur, absence
         self.setAccessibleName(f"{self.libelle} : {self._texte()}")
         self.update()
 
     def _texte(self):
-        return "en attente" if self.valeur is None else f"{round(100 * self.valeur)}\u00a0%"
+        return self.absence if self.valeur is None else f"{round(100 * self.valeur)}\u00a0%"
 
     def paintEvent(self, _):
         c, p = couleurs(), QPainter(self)
@@ -394,44 +395,64 @@ def vider(disposition):
 class Frise(QWidget):
     """Dernières versions de la page, reliées par un fil vertical."""
 
-    PAS = 44
-
     def __init__(self):
         super().__init__()
         self.versions = []
 
     def regler(self, versions):
-        """`versions` : quadruplets (nom, détail, écart, est la version étudiée)."""
+        """`versions` : (nom, statut ou None, date, résumé, écart, est la version étudiée)."""
         self.versions = versions
-        self.setFixedHeight(self.PAS * len(versions))
-        self.setAccessibleName("; ".join(f"{n}, {d}, {e}" for n, d, e, _ in versions))
+        self.setFixedHeight(sum(map(self._hauteur, versions)))
+        self.setAccessibleName("; ".join(
+            ", ".join(filter(None, (nom, statut and statut.libelle, quand, resume, ecart)))
+            for nom, statut, quand, resume, ecart, _ in versions))
         self.update()
+
+    @staticmethod
+    def _hauteur(version):
+        return 62 if version[3] else 44
 
     def paintEvent(self, _):
         c, p = couleurs(), QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         gauche, centre = Qt.AlignmentFlag.AlignLeft, Qt.AlignmentFlag.AlignVCenter
-        for i, (nom, detail, ecart, etudiee) in enumerate(self.versions):
-            y = i * self.PAS
+        petite = _police(self.font(), -1)
+        mesure = QFontMetricsF(petite)
+        largeur = self.width() - 22
+        y = 0
+        for i, version in enumerate(self.versions):
+            nom, statut, quand, resume, ecart, etudiee = version
+            hauteur = self._hauteur(version)
             if i + 1 < len(self.versions):
                 p.setPen(QPen(QColor(c["trait"]), 2))
-                p.drawLine(QPointF(6, y + 18), QPointF(6, y + self.PAS + 5))
+                p.drawLine(QPointF(6, y + 18), QPointF(6, y + hauteur + 5))
             p.setPen(QPen(QColor(c["texte"] if etudiee else c["discret"]), 2))
             p.setBrush(QColor(c["texte"] if etudiee else c["panneau"]))
             p.drawEllipse(QPointF(6, y + 12), 4, 4)
-            petite = _police(self.font(), -1)
-            le = QFontMetricsF(petite).horizontalAdvance(ecart) + 8
+            le = mesure.horizontalAdvance(ecart) + 8
             fonte = _police(self.font(), 0, QFont.Weight.DemiBold if etudiee else None)
             p.setFont(fonte)
             p.setPen(QColor(c["texte"]))
-            largeur = self.width() - 22
             nom = QFontMetricsF(fonte).elidedText(nom, Qt.TextElideMode.ElideRight, largeur - le)
             p.drawText(QRectF(22, y + 2, largeur, 20), gauche | centre, nom)
             p.setFont(petite)
             p.setPen(QColor(c["discret"]))
             p.drawText(QRectF(22, y + 2, largeur, 20), Qt.AlignmentFlag.AlignRight | centre, ecart)
-            detail = QFontMetricsF(petite).elidedText(detail, Qt.TextElideMode.ElideRight, largeur)
-            p.drawText(QRectF(22, y + 20, largeur, 18), gauche | centre, detail)
+            x = 22.0
+            if statut:
+                teinte = c[statut.ton] if statut.ton != "neutre" else c["discret"]
+                dessiner(p, statut.icone, QRectF(x, y + 22, 14, 14), teinte, 2)
+                x += 18
+                p.setPen(QColor(teinte))
+                p.drawText(QRectF(x, y + 20, largeur, 18), gauche | centre, statut.libelle)
+                x += mesure.horizontalAdvance(statut.libelle)
+                p.setPen(QColor(c["discret"]))
+                quand = f" · {quand}"
+            p.drawText(QRectF(x, y + 20, self.width() - x, 18), gauche | centre, quand)
+            if resume:
+                resume = mesure.elidedText(resume, Qt.TextElideMode.ElideRight, largeur)
+                p.drawText(QRectF(22, y + 38, largeur, 18), gauche | centre, resume)
+            y += hauteur
 
 
 class Point(QWidget):

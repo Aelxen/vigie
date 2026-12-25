@@ -35,11 +35,12 @@ NOUVEAU = Genre("nouveau", "Nouveau compte", "info")
 AUTOPATROUILLE = Genre("confiance", "Autopatrouillé", "faible")
 ADMINISTRATEUR = Genre("confiance", "Administrateur", "faible")
 REVOCATEUR = Genre("confiance", "Révocateur", "faible")
+ROBOT = Genre("robot", "Robot", "info")
 ENREGISTRE = Genre("compte", "Compte enregistré")
 ADRESSE_IP = Genre("temporaire", "Adresse IP", "moyen")
 
 LEGENDE = [
-    ("Contributeur", [TEMPORAIRE, NOUVEAU, AUTOPATROUILLE, ENREGISTRE]),
+    ("Contributeur", [TEMPORAIRE, NOUVEAU, AUTOPATROUILLE, ROBOT, ENREGISTRE]),
     ("Contribution", [MODIFICATION, CREATION]),
     ("Espace de noms", [ARTICLE, UTILISATEUR, Genre("accolades", "Espace modèle ou module"),
                         CATEGORIE, DISCUSSION, AUTRE]),
@@ -56,13 +57,17 @@ def espace(m):
 
 def contributeur(m, auteur=None):
     """`auteur` vaut None tant que le compte n'a pas été lu."""
-    if m.temporaire:
+    return statut(m.temporaire, m.anonyme, auteur)
+
+
+def statut(temporaire, anonyme, auteur):
+    if temporaire:
         return TEMPORAIRE
-    if m.anonyme:
+    if anonyme:
         return ADRESSE_IP
     if auteur is None:
         return ENREGISTRE
-    for groupe, genre in (("sysop", ADMINISTRATEUR), ("autopatrolled", AUTOPATROUILLE),
+    for groupe, genre in (("sysop", ADMINISTRATEUR), ("bot", ROBOT), ("autopatrolled", AUTOPATROUILLE),
                           ("rollbacker", REVOCATEUR)):
         if groupe in auteur.groupes:
             return genre
