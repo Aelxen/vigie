@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
     QMainWindow, QMenu, QMenuBar, QSizePolicy, QStackedWidget, QTextBrowser, QVBoxLayout, QWidget,
 )
 
-from . import VERSION, coffre, genres, journal, maj, messages, source
+from . import VERSION, coffre, genres, journal, maj, messages, plantage, source
 from .actions import (
     MOTIFS, Demande, Envoi, Motif, envoyer, executer, marquer_relues, message_accueil,
     message_motif, message_prevu, message_vandalisme,
@@ -42,7 +42,7 @@ from .moderation import (
     DemandeBrouillon, DemandeSuppression, Signalement, bloquer, createur, refus_brouillon,
     renvoyer_au_brouillon, signaler, supprimer,
 )
-from .outils import Acte, DialogueActes, DialogueApercu, DialogueSuivis
+from .outils import Acte, DialogueActes, DialogueApercu, DialogueProbleme, DialogueSuivis
 from .suivis import Suivis
 from .taches import Executeur
 from .theme import CLAIR, accorder, feuille
@@ -361,6 +361,8 @@ class Fenetre(QMainWindow):
             ("bloquer", "Bloquer", self._action("B"), "B", "bloquer"),
             ("accueil", "Page d'attente…", self._personnaliser_accueil, "", None),
             ("aide", "Raccourcis et icônes", self._aide, "F1", None),
+            ("probleme", "Signaler un problème…",
+             lambda: self._signaler_probleme(plantage.composer()), "", None),
             ("code", "Code source sur GitHub",
              lambda: QDesktopServices.openUrl(QUrl(maj.DEPOT)), "", None),
         ):
@@ -420,7 +422,7 @@ class Fenetre(QMainWindow):
              "suivre_compte", "ignorer", "bloquer")
         menu("&Affichage", "cote_a_cote", "console", "libelles", "sombre", None,
              a_remplir("Panneaux", self._remplir_panneaux), "accueil")
-        menu("A&ide", "aide", "code")
+        menu("A&ide", "aide", "probleme", "code")
         return barre
 
     def _barre_outils(self):
@@ -2073,6 +2075,14 @@ class Fenetre(QMainWindow):
         self._compte_change()
         self.annonce.montrer("Tu es déconnecté. Tu peux encore consulter.",
                              "Se connecter", self._demander_compte)
+
+    def signaler_plantage(self, rapport):
+        self.annonce.montrer("Vigie s'est arrêtée brutalement la dernière fois.", "Voir",
+                             lambda: self._signaler_probleme(rapport), durable=True)
+
+    def _signaler_probleme(self, rapport):
+        DialogueProbleme(self, rapport, lambda: QDesktopServices.openUrl(
+            QUrl.fromEncoded(plantage.adresse_ticket(rapport).encode()))).exec()
 
     def _montrer_version(self):
         if self.demo:

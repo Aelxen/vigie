@@ -2,6 +2,11 @@
 
 Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2.0.0 pour un changement qui modifie les habitudes ou les réglages.
 
+## 1.7.0
+
+- **Plantages sans fuite** : le système ne copie plus la mémoire de Vigie quand elle plante. Ces copies (`.crash` sous Ubuntu, `.dmp` sous Windows) pouvaient contenir le mot de passe et la session. Si tu en as gardé d'une version plus ancienne, supprime-les et ne les partage pas.
+- **Rapport lisible** : après un plantage, Vigie propose un court rapport en texte, sans compte, mot de passe ni chemin personnel. Tu le relis, puis tu peux ouvrir un ticket prérempli. Il est aussi dans Aide > « Signaler un problème… ».
+
 ## 1.6.4
 
 - Fermer Vigie après avoir ouvert une boîte de dialogue ne peut plus la faire planter.

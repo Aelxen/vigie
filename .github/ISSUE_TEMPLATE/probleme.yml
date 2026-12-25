@@ -1,0 +1,27 @@
+name: Signaler un problème
+description: Vigie plante, se bloque ou se trompe
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Ne joins jamais de fichier `.crash`, `.dmp` ou `core`.** Il contient la mémoire de Vigie, donc peut-être ton mot de passe et ta session. Si tu en as déjà publié un, supprime-le et change ton mot de passe.
+  - type: textarea
+    id: description
+    attributes:
+      label: Que s'est-il passé ?
+      description: Ce que tu faisais, ce que tu attendais, ce que tu as vu.
+    validations:
+      required: true
+  - type: textarea
+    id: rapport
+    attributes:
+      label: Rapport de Vigie
+      description: Rempli par Vigie, ou à copier depuis Aide > « Signaler un problème… ».
+      render: text
+  - type: checkboxes
+    id: verification
+    attributes:
+      label: Avant d'envoyer
+      options:
+        - label: Je n'ai joint aucun fichier `.crash`, `.dmp` ou `core`, et aucun mot de passe.
+          required: true

@@ -14,6 +14,7 @@ Tout ce que fait Vigie, en détail. Pour l'installer, voir le [README](../README
 - [Panneaux](#panneaux)
 - [Page d'attente](#page-dattente)
 - [Console](#console)
+- [Plantages](#plantages)
 - [Score](#score)
 - [Fonctionnement](#fonctionnement)
 - [Lancer le code sous Windows](#lancer-le-code-sous-windows)
@@ -226,6 +227,12 @@ La console montre ce que Vigie fait en arrière-plan : requêtes et leur durée,
 
 Elle garde les 1 000 dernières lignes jusqu'à la fermeture, sans les écrire sur le disque. Les mots de passe, codes et jetons n'y figurent jamais.
 
+## Plantages
+
+Le système ne copie pas la mémoire de Vigie si elle plante, car le mot de passe et la session s'y trouvent. À la place, Vigie note l'endroit du code où elle s'est arrêtée. Au lancement suivant, « Voir » montre le rapport : versions, système et fonctions en cours. Il ne contient ni compte, ni page, ni chemin personnel. « Ouvrir un ticket » le recopie sur GitHub, et rien n'est publié avant que tu ne l'envoies.
+
+`vigie.log`, dans le dossier des réglages, et la console ne contiennent ni mot de passe ni jeton, mais citent des comptes et des pages.
+
 ## Score
 
 Le score va de 0 à 100. C'est la moyenne de deux modèles de Wikimedia, ORES (« damaging », entraîné pour frwiki) et Lift Wing (« revert risk »), corrigée par quelques règles :
@@ -291,6 +298,7 @@ cd vigie
 | `vigie/moderation.py` | Suppression, blocage et signalement |
 | `Vigie.pyw` | Démarrage : installation des composants et fenêtre d'avancement |
 | `vigie.sh` | Lancement sous Linux et ajout au menu |
+| `vigie/plantage.py` | Rapport de plantage, sans copie de la mémoire |
 | `vigie/maj.py` | Mises à jour depuis GitHub |
 | `vigie/coffre.py` | Secrets dans le coffre du système |
 | `vigie/source.py` | Questions posées à l'API |

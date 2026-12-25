@@ -9,7 +9,7 @@ from pathlib import Path
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication, QDialog
 
-from . import VERSION, journal, maj
+from . import VERSION, journal, maj, plantage
 from .api import API, Client
 from .demo import ClientDemo
 from .dialogues import Authentification
@@ -61,6 +61,7 @@ def quitter(code):
     sortie ordinaire figerait Vigie jusqu'à 30 secondes, puis arrêterait Python sous des
     fils encore actifs, ce qui peut planter.
     """
+    plantage.oublier()
     logging.shutdown()
     for flux in (sys.stdout, sys.stderr):
         if flux:  # absents d'une application Windows sans console
@@ -77,6 +78,7 @@ def main():
     if arguments.diagnostic:
         return diagnostiquer()
 
+    plantage.proteger()
     dossier().mkdir(parents=True, exist_ok=True)
     logging.basicConfig(
         filename=dossier() / "vigie.log", filemode="w", level=logging.WARNING, encoding="utf-8",
@@ -99,6 +101,7 @@ def main():
     # Fermer la fenêtre d'authentification ne doit pas mettre fin au programme.
     app.setQuitOnLastWindowClosed(False)
     QTimer.singleShot(0, annoncer_ouverture)  # dès que la première fenêtre s'affiche
+    plantage.surveiller(dossier())
     boite = None
     if not arguments.demo:
         boite = authentifier(client, reglages)
@@ -110,6 +113,9 @@ def main():
     fenetre.demarrer()
     if boite and boite.non_gardee:
         fenetre.signaler_non_gardee()
+    rapport = plantage.reprendre(dossier())
+    if rapport:
+        fenetre.signaler_plantage(rapport)
     quitter(app.exec())
 
 

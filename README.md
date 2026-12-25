@@ -85,6 +85,12 @@ Avertissements, motifs de suppression et de blocage, accueil, signalements : la 
 
 <p align="center"><img src="docs/images/configuration.png" width="700" alt="Fenêtre de configuration des messages et des motifs"></p>
 
+## Signaler un problème
+
+Aide > « Signaler un problème… » prépare un rapport sans donnée personnelle, puis ouvre un [ticket](https://github.com/Aelxen/vigie/issues). Après un plantage, Vigie le propose au lancement suivant.
+
+**Ne partage jamais de fichier `.crash`, `.dmp` ou `core`** : il contient la mémoire de Vigie, donc peut-être ton mot de passe. Vigie n'en crée plus depuis la 1.7.0.
+
 ## Participer
 
 Vigie est jeune. Un bug, une idée ? [Ouvre un ticket](https://github.com/Aelxen/vigie/issues). L'organisation du code et les tests sont décrits [dans le guide](docs/guide.md#code).

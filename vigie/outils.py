@@ -4,7 +4,10 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem, QTextBrowser
+from PySide6.QtWidgets import (
+    QApplication, QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit,
+    QTextBrowser,
+)
 
 from . import source
 from .composants import Bouton, Segments, etiquette
@@ -52,6 +55,35 @@ class DialogueApercu(Dialogue):
         if self.envoyer:
             self.accord.changer(texte="Envoyer quand même")
         self.ajuster()
+
+
+class DialogueProbleme(Dialogue):
+    """Montre le rapport en entier avant tout envoi."""
+
+    def __init__(self, parent, rapport, ouvrir):
+        super().__init__(parent, "Signaler un problème", "Signaler un problème")
+        self.setFixedWidth(620)
+        self.rapport = rapport
+        self.corps.addWidget(etiquette(
+            "Ce rapport ne contient ni mot de passe, ni session, ni nom de compte. Relis-le, "
+            "puis ouvre un ticket : rien n'est publié avant que tu ne l'envoies sur GitHub.",
+            "discret", True))
+        texte = QPlainTextEdit(rapport, objectName="message")
+        texte.setReadOnly(True)
+        texte.setFixedHeight(260)
+        self.corps.addWidget(texte)
+        self.corps.addWidget(etiquette(
+            "Ne joins jamais de fichier .crash, .dmp ou core : il contient la mémoire de "
+            "Vigie, donc ton mot de passe et ta session.", "fort", True))
+        self.copie = Bouton("Copier le rapport", "article")
+        self.copie.clicked.connect(self._copier)
+        self.corps.addWidget(self.copie, 0, Qt.AlignmentFlag.AlignLeft)
+        self.boutons("Fermer", "Ouvrir un ticket")
+        self.accord.clicked.connect(ouvrir)
+
+    def _copier(self):
+        QApplication.clipboard().setText(self.rapport)
+        self.copie.changer(texte="Copié")
 
 
 @dataclass(frozen=True)

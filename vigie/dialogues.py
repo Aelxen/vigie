@@ -377,6 +377,8 @@ class Authentification(Dialogue):
         r.utilisateur = nom
         r.enregistrer()
         self.occupee = False
+        self.mot_de_passe.clear()  # la fenêtre principale garde un lien vers cette boîte
+        self.prerempli = ""
         super().accept()
 
     def _redemarrer(self):
