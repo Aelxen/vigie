@@ -123,7 +123,9 @@ class Bouton(QAbstractButton):
         fond, encre = None, c["texte"] if actif else c["discret"]
         if not actif and (self.empile or not self.text()):  # une icône seule doit paraître éteinte
             p.setOpacity(0.45)
-        if self.genre == "plein":
+        if self.genre == "plein" and not actif:
+            fond = c["haut"]
+        elif self.genre == "plein":
             fond, encre = c["primaire"], c["sur_primaire"]
         elif self.genre == "inverse":  # sur le fond contrasté d'une annonce
             fond, encre = c["bulle_survol"] if survol else None, c["sur_bulle"]

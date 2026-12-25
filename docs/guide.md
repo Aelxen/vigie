@@ -294,6 +294,7 @@ cd vigie
 | Fichier | Rôle |
 | --- | --- |
 | `vigie/api.py` | Requêtes, connexion, limites de débit |
+| `vigie/oauth.py` | Connexion par le navigateur (OAuth 2.0), proposée une fois l'identifiant de l'application renseigné |
 | `vigie/actions.py` | Révocation, annulation et messages |
 | `vigie/moderation.py` | Suppression, blocage et signalement |
 | `Vigie.pyw` | Démarrage : installation des composants et fenêtre d'avancement |

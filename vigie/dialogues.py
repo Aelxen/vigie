@@ -6,7 +6,7 @@ from PySide6.QtWidgets import (
     QDialog, QFrame, QHBoxLayout, QLineEdit, QVBoxLayout, QWidget,
 )
 
-from . import VERSION, coffre, journal, maj
+from . import VERSION, coffre, journal, maj, oauth
 from .actions import Message, motif_libre, texte_libre
 from .composants import Bouton, Case, Choix, Icone, cadre, etiquette
 from .modele import AUTEUR_MASQUE, lire_date
@@ -275,6 +275,17 @@ class Authentification(Dialogue):
             self.corps.insertWidget(1, self.version)
         self.corps.insertSpacing(1, 4)
 
+        self.demande = None  # autorisation attendue du navigateur
+        self.navigateur = Bouton("Se connecter avec le navigateur", "compte", genre="plein")
+        self.navigateur.clicked.connect(self._autoriser)
+        self.par_navigateur = bool(oauth.APPLICATION)
+        if self.par_navigateur:
+            self.corps.addWidget(self.navigateur)
+            self.corps.addWidget(etiquette(
+                "La page de Wikimedia te demande ton accord. Vigie ne voit pas ton mot de passe, "
+                "et les clés de sécurité fonctionnent.", "petit", True))
+            self.corps.addSpacing(4)
+            self.corps.addWidget(etiquette("Ou avec un mot de passe", "discret"))
         self.saisie = self.champ("Nom d'utilisateur, ou Compte@robot", reglages.utilisateur)
         self.mot_de_passe = self.champ("Mot de passe")
         self.mot_de_passe.setEchoMode(QLineEdit.EchoMode.Password)
@@ -302,8 +313,13 @@ class Authentification(Dialogue):
         self.corps.addWidget(page, 0, Qt.AlignmentFlag.AlignLeft)
         self.boutons("Consulter sans connexion", "Se connecter")
         self.refus.clicked.disconnect()
-        self.refus.clicked.connect(self.consulter)
-        (self.mot_de_passe if self.nom() else self.saisie).setFocus()
+        self.refus.clicked.connect(self._refuser)
+        if self.par_navigateur:
+            self.accord.genre = "secondaire"  # un seul bouton principal
+        if self.par_navigateur and not self.prerempli:
+            self.navigateur.setFocus()
+        else:
+            (self.mot_de_passe if self.nom() else self.saisie).setFocus()
 
     def nom(self):
         """Nom normalisé comme le fait MediaWiki : espaces simples, initiale capitale."""
@@ -338,6 +354,38 @@ class Authentification(Dialogue):
         self.executeur.lancer(lambda: self.client.connecter(nom, secret),
                               self._suivre, self._echouer, priorite=4)
 
+    def _autoriser(self):
+        """Ouvre la page d'autorisation, puis attend la réponse sans bloquer la boîte."""
+        if self.occupee:
+            return
+        try:
+            self.demande = demande = oauth.Demande()
+        except oauth.Refus as e:
+            self._dire(f"{e}.", "eleve")
+            return
+        self._occuper(True)
+        self.refus.changer(texte="Annuler")
+        self.refus.setEnabled(True)
+        self.refus.setFocus()
+        self._dire("Donne ton accord dans la page qui s'ouvre, puis reviens ici.")
+        if not QDesktopServices.openUrl(QUrl.fromEncoded(demande.adresse.encode())):
+            demande.annuler()
+        self.executeur.lancer(lambda: self.client.connecter_navigateur(demande),
+                              self._reussir_navigateur, self._echouer, priorite=4)
+
+    def _reussir_navigateur(self, _):
+        self.demande = None
+        nom, garde = self.client.utilisateur, self.reglages.utilisateur
+        # Un mot de passe déjà gardé pour ce compte reste proposé la prochaine fois.
+        self._enregistrer(garde if garde.split("@")[0] == nom else nom)
+
+    def _refuser(self):
+        if self.demande:
+            self.refus.setEnabled(False)
+            self.demande.annuler()
+        else:
+            self.consulter()
+
     def _suivre(self, etape):
         if etape is None:
             self._reussir()
@@ -361,6 +409,10 @@ class Authentification(Dialogue):
         self._occuper(False)
         journal.noter("Compte", erreur, "eleve")
         self._dire(f"{erreur}.", "eleve")
+        if self.demande:
+            self.demande = None
+            self.refus.changer(texte="Consulter sans connexion")
+            return
         self.mot_de_passe.selectAll()
         self.mot_de_passe.setFocus()
 
@@ -392,11 +444,14 @@ class Authentification(Dialogue):
     def reject(self):
         # Ouverte depuis Vigie, elle attend la réponse : la session est en jeu.
         if not (self.occupee and self.parent()):
+            if self.demande:
+                self.demande.annuler()
             super().reject()
 
     def _occuper(self, occupee):
         self.occupee = occupee
-        for w in (self.saisie, self.mot_de_passe, self.garder, self.refus, self.accord):
+        for w in (self.navigateur, self.saisie, self.mot_de_passe, self.garder, self.refus,
+                  self.accord):
             w.setEnabled(not occupee)
 
     def _dire(self, texte, couleur="discret"):

@@ -75,6 +75,7 @@ def _table(avant, apres):
 
 class ClientDemo:
     identifie = connecte = True
+    expiree = par_navigateur = False
     utilisateur = OPERATEUR
 
     def __init__(self):

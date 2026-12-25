@@ -987,6 +987,13 @@ class Fenetre(QMainWindow):
             self.liste_vide.setText(f"{erreur}.\nVigie réessaie automatiquement.")
 
     def _completer(self):
+        if self.client.par_navigateur:
+            self.client.verifier_echeance()
+        if self.client.expiree:
+            self.client.expiree = False
+            self._compte_change()
+            self.annonce.montrer("Ta connexion a expiré. Tu peux encore consulter.",
+                                 "Se connecter", self._demander_compte, durable=True)
         if not self.pause:
             self._completer_direct()
         # En mode ralenti, les comptes sont demandés une fois par lecture du flux.
@@ -1117,6 +1124,8 @@ class Fenetre(QMainWindow):
                 self.segments_essai.setVisible(not self.demo)
                 if "edit" not in compte.droits:
                     self.annonce.montrer(
+                        "Cette connexion par le navigateur ne permet pas de modifier."
+                        if self.client.par_navigateur else
                         "Ce mot de passe de robot ne permet pas de modifier. Coche ses droits "
                         "sur Spécial:BotPasswords.", durable=True)
             self._afficher_fiche()
@@ -1495,6 +1504,12 @@ class Fenetre(QMainWindow):
             return False
         if "sysop" in self.operateur.groupes and not self._peut(droit):
             nom = {"delete": "supprimer", "block": "bloquer", "move": "renommer une page"}[droit]
+            if self.client.par_navigateur:
+                self.annonce.montrer(
+                    f"La connexion par le navigateur ne permet pas de {nom}. Connecte-toi avec "
+                    "ton mot de passe pour cette action.",
+                    "Changer de compte", self._demander_compte, durable=True)
+                return False
             self.annonce.montrer(
                 f"Ton mot de passe de robot ne permet pas de {nom}. Coche ce droit puis "
                 "reconnecte-toi.", "Ouvrir", lambda: QDesktopServices.openUrl(QUrl(ROBOTS)),

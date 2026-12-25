@@ -1,7 +1,8 @@
 """Accès à l'API de Wikipédia et aux scores de Lift Wing.
 
 `lire` et `ecrire` n'acceptent chacun que les modules d'API de leur liste.
-L'écriture exige une session ouverte, avec le compte ou un mot de passe de robot.
+L'écriture exige une session ouverte : par le navigateur, avec le compte ou avec un mot
+de passe de robot.
 """
 
 import gzip
@@ -15,7 +16,7 @@ import urllib.request
 from collections import deque
 from dataclasses import dataclass
 
-from . import VERSION, journal
+from . import VERSION, journal, oauth
 
 API = "https://fr.wikipedia.org/w/api.php"
 LIFTWING = (
@@ -129,6 +130,10 @@ class Client:
         self.utilisateur = utilisateur
         self.identifie = bool(utilisateur)
         self.connecte = False
+        self.expiree = False  # session perdue, sans moyen de la rouvrir
+        self.par_navigateur = False
+        self._porteur = None  # jeton OAuth, jamais écrit ni affiché
+        self._echeance = None
         self._identifiants = None
         self._jetons = {}
         self._agent = user_agent(utilisateur)
@@ -159,6 +164,32 @@ class Client:
         self._identifiants = (identifiant, mot_de_passe)
         self._ouvrir(self.utilisateur)
         return None
+
+    def connecter_navigateur(self, demande):
+        """Ouvre une session avec l'accord donné dans le navigateur (`oauth.Demande`)."""
+        self.identifier("")
+        try:
+            requete = demande.attendre()
+        except oauth.Refus as e:
+            raise ErreurApi(str(e), "connexion") from e
+        debut = time.monotonic()
+        with journal.requete("Wikimedia", "demande d'un jeton OAuth"):
+            reponse = self._envoyer(requete, False, self.limiteur)
+        jeton = reponse.get("access_token")
+        if not isinstance(jeton, str) or not jeton:
+            raise ErreurApi("Wikimedia n'a pas donné d'accès, réessaie", "connexion")
+        self._porteur = jeton
+        compte = self._appeler({"action": "query", "meta": "userinfo"})["query"]["userinfo"]
+        if compte.get("anon") or not compte.get("id"):
+            self._porteur = None
+            raise ErreurApi("Wikipédia n'a pas reconnu ton compte, réessaie", "connexion")
+        try:
+            # Une minute de marge : mieux vaut prévenir avant qu'une action soit refusée.
+            self._echeance = debut + float(reponse["expires_in"]) - 60
+        except (KeyError, TypeError, ValueError):
+            pass
+        self.par_navigateur = True
+        self._ouvrir(compte["name"])
 
     def completer(self, valeurs):
         """Répond à une Etape. Renvoie l'étape suivante, ou None si c'est fini."""
@@ -259,14 +290,24 @@ class Client:
         """Fait refuser la requête si la session n'est plus celle du compte."""
         return {**parametres, "assertuser": self.utilisateur} if self.connecte else parametres
 
+    def verifier_echeance(self):
+        """Ferme la session quand son jeton arrive à terme."""
+        if self._echeance and time.monotonic() >= self._echeance:
+            self._perdre()
+
+    def _perdre(self):
+        self.connecte, self.expiree = False, True
+        self._porteur = self._echeance = None
+
     def _avec_session(self, requete):
+        self.verifier_echeance()
         try:
             return requete()
         except ErreurApi as e:
-            if e.code not in SESSION_PERDUE:
+            if e.code not in SESSION_PERDUE and not e.code.startswith("mwoauth-"):
                 raise
             if not self._identifiants:
-                self.connecte = False
+                self._perdre()
                 raise ErreurApi("Ta session a expiré, reconnecte-toi", "session") from e
         self._reconnecter()
         return requete()
@@ -313,6 +354,9 @@ class Client:
             )
         requete.add_header("User-Agent", self._agent)
         requete.add_header("Accept-Encoding", "gzip")
+        if self._porteur and requete.full_url.partition("?")[0] == API:
+            # Seulement pour frwiki, et jamais transmis en cas de redirection.
+            requete.add_unredirected_header("Authorization", f"Bearer {self._porteur}")
         try:
             with self._session.open(requete, timeout=30) as r:
                 contenu = r.read()
@@ -330,7 +374,8 @@ class Client:
                 ) from e
             if e.code == 422 and limiteur is self._limiteur_scores:
                 raise ScoreIndisponible("aucun score pour cette version") from e
-            raise ErreurApi(f"Le serveur a répondu HTTP {e.code}") from e
+            raise ErreurApi(f"Le serveur a répondu HTTP {e.code}",
+                            "mwoauth-refus" if e.code == 401 and self._porteur else "") from e
         except (OSError, EOFError) as e:
             if requete.data and requete.full_url == API:
                 raise ErreurApi("Réponse perdue, vérifie l'historique de la page") from e
