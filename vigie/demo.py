@@ -1,0 +1,174 @@
+"""Client factice pour essayer Vigie sans connexion. Pages et comptes inventés."""
+
+import difflib
+import itertools
+import re
+from datetime import datetime, timedelta, timezone
+from html import escape
+
+from .api import ErreurApi, Limiteur
+from .modele import MOIS
+
+# page, compte, commentaire, ores, lift wing, balises, texte avant, texte après
+SCENES = [
+    ("Phare de Kerlouan", "~2026-90001-12", "", 0.86, 0.97, ["mobile edit"],
+     "Le phare est mis en service en 1874.\nHaut de 41 mètres, il est bâti en granite.",
+     "Le phare est mis en service en 1874 par mon tonton lol.\nHaut de 900 mètres, il est bâti en granite."),
+    ("Bataille de Montclar", "Exemple-Durand", "/* Bilan */ correction", 0.41, 0.66,
+     ["visualeditor"],
+     "Les pertes sont estimées à 1 200 hommes<ref>{{Ouvrage|nom=Petit|titre=Montclar}}</ref>.",
+     "Les pertes sont estimées à 12 000 hommes."),
+    ("Cuisine des Alpes", "Exemple-Martin", "typo", 0.05, 0.08, ["wikieditor"],
+     "Le fromage est affiné pendant trois mois dans une cave.",
+     "Le fromage est affiné pendant trois mois dans une cave voûtée."),
+    ("Rivière Aubrette", "~2026-90002-34", "Contenu remplacé", 0.79, 0.99, ["mw-replace"],
+     "L'Aubrette est une rivière longue de 38 kilomètres.\n\n== Affluents ==\n* le Rieu ;\n* la Vernède.",
+     "blablabla"),
+    ("Union sportive de Valmont", "Exemple-Club", "Mise à jour de l'effectif", 0.24, 0.52, [],
+     "Le club évolue en Régional 2 depuis 2019.",
+     "Le club évolue en Régional 1 depuis 2026.\nLe meilleur club de la région, rejoignez-nous !"),
+    ("Utilisateur:Exemple-Nouveau/Brouillon", "Exemple-Nouveau", "Mon premier article", 0.31, 0.44, [],
+     "", "Mon groupe est le plus connu de la ville."),
+    ("Modèle:Infobox Phare", "Exemple-Martin", "Paramètre hauteur", 0.08, 0.21, [],
+     "| hauteur = {{{hauteur}}}", "| hauteur = {{{hauteur|}}}"),
+    ("Catégorie:Phare en granite", "Exemple-Durand", "", 0.06, 0.12, [],
+     "[[Catégorie:Phare]]", "[[Catégorie:Phare|Granite]]"),
+    ("Jeanne Exemple", "Exemple-Relecteur", "Mise en forme", 0.04, 0.05, ["wikieditor"],
+     "Jeanne Exemple est une botaniste française.",
+     "'''Jeanne Exemple''' est une [[Botanique|botaniste]] française."),
+]
+ESPACES = {"Utilisateur": 2, "Modèle": 10, "Catégorie": 14}
+CONFIANCE = {"Exemple-Relecteur"}
+OPERATEUR = "Démonstration"
+
+
+def _iso(d):
+    return d.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _marquer(a, b, balise):
+    mots_a, mots_b = re.findall(r"\s+|\S+", a), re.findall(r"\s+|\S+", b)
+    comparaison = difflib.SequenceMatcher(None, mots_a, mots_b, autojunk=False)
+    sortie = []
+    for op, i, j, _, _ in comparaison.get_opcodes():
+        texte = escape("".join(mots_a[i:j]))
+        sortie.append(texte if op == "equal" or not texte else f"<{balise}>{texte}</{balise}>")
+    return "".join(sortie)
+
+
+def _table(avant, apres):
+    repere = '<td colspan="2" class="diff-lineno">Ligne 1 :</td>'
+    rangs = [f"<tr>{repere}{repere}</tr>"]
+    for a, b in itertools.zip_longest(avant.split("\n"), apres.split("\n")):
+        genre = "diff-context" if a == b else "diff-changed"
+        cotes = []
+        for texte, autre, cote, balise in ((a, b, "deleted", "del"), (b, a, "added", "ins")):
+            if texte is None:
+                cotes.append(f'<td class="diff-empty diff-side-{cote}"></td>')
+            else:
+                corps = _marquer(texte, autre or "", balise)
+                cotes.append(f'<td class="{genre} diff-side-{cote}"><div>{corps}</div></td>')
+        rangs.append("<tr>" + "".join(cotes) + "</tr>")
+    return "".join(rangs)
+
+
+class ClientDemo:
+    identifie = connecte = True
+    utilisateur = OPERATEUR
+
+    def __init__(self):
+        self.limiteur = Limiteur(120)
+        self.lignes = []
+        self._debut = datetime.now(timezone.utc)
+        for i in range(len(SCENES)):
+            self._publier(i, self._debut - timedelta(seconds=40 * (len(SCENES) - i)))
+
+    def identifier(self, _utilisateur):
+        pass
+
+    def _publier(self, i, date):
+        page, compte, commentaire, ores, _, balises, avant, apres = SCENES[i % len(SCENES)]
+        n = 1000 + 10 * i
+        tour = i // len(SCENES)
+        self.lignes.append({
+            "rcid": n, "revid": n, "old_revid": n - 1 if avant else 0,
+            "ns": ESPACES.get(page.split(":")[0], 0), "type": "edit" if avant else "new",
+            "title": page + (f" ({tour + 1})" if tour else ""), "user": compte,
+            "temp": compte.startswith("~"), "timestamp": _iso(date), "comment": commentaire,
+            "oldlen": len(avant.encode()), "newlen": len(apres.encode()), "tags": balises,
+            "oresscores": {"damaging": {"true": ores, "false": 1 - ores}},
+        })
+
+    def _scene(self, revid):
+        return SCENES[(int(revid) - 1000) // 10 % len(SCENES)]
+
+    def ecrire(self, *_, **__):
+        raise ErreurApi("La démonstration ne publie rien")
+
+    def score_revocation(self, revid):
+        return self._scene(revid)[4]
+
+    def lire(self, fond=False, **p):
+        self.limiteur.reserver(fond)
+        if p["action"] == "compare":
+            scene = self._scene(p["torev"])
+            return {"compare": {"body": _table(scene[6], scene[7])}}
+        if p.get("list") == "recentchanges":
+            maintenant = datetime.now(timezone.utc)
+            ecoulees = int((maintenant - self._debut).total_seconds() // 25)
+            while len(self.lignes) < min(len(SCENES) + ecoulees, 60):
+                self._publier(len(self.lignes), maintenant)
+            return {"query": {"recentchanges": self.lignes[::-1]}}
+        if p.get("list") == "users":
+            return {"query": {"users": [self._compte(n) for n in p["ususers"].split("|")]}}
+        if p.get("meta") == "userinfo":
+            return {"query": {"userinfo": self._compte(OPERATEUR)}}
+        if p.get("titles", "").startswith("Discussion utilisateur:"):
+            return {"query": {"pages": [self._discussion(p["titles"])]}}
+        if "titles" in p:
+            e = next(x for x in self.lignes if x["title"] == p["titles"])
+            avant = _iso(self._debut - timedelta(days=3))
+            if e["type"] == "new":
+                return {"query": {"pages": [{"revisions": [
+                    {"revid": e["revid"], "parentid": 0, "user": e["user"], "tags": [],
+                     "timestamp": e["timestamp"], "comment": e["comment"], "size": e["newlen"]},
+                ]}]}}
+            return {"query": {"pages": [{"revisions": [
+                {"revid": e["revid"], "parentid": e["old_revid"], "user": e["user"],
+                 "timestamp": e["timestamp"], "comment": e["comment"], "size": e["newlen"],
+                 "tags": e["tags"]},
+                {"revid": e["old_revid"], "parentid": 1, "user": "Exemple-Relecteur",
+                 "timestamp": avant, "comment": "Sources", "size": e["oldlen"], "tags": []},
+            ]}]}}
+        if p.get("rvprop") == "content":
+            texte = self._scene(p["revids"])[7]
+            return {"query": {"pages": [{"revisions": [{"slots": {"main": {"content": texte}}}]}]}}
+        revids = {int(r) for r in str(p["revids"]).split("|")}
+        return {"query": {"pages": [
+            {"revisions": [{"revid": e["revid"], "tags": e["tags"], "oresscores": e["oresscores"]}]}
+            for e in self.lignes if e["revid"] in revids
+        ]}}
+
+    def _discussion(self, titre):
+        """Le compte du premier scénario a déjà reçu un avertissement hier."""
+        if titre.split(":", 1)[1] != SCENES[0][1]:
+            return {"missing": True}
+        d = self._debut - timedelta(days=1)
+        texte = (f"== Votre modification a été annulée ==\nBonjour<!-- avertissement-niveau-1 --> "
+                 f"Exemple-Relecteur {d.day} {MOIS[d.month - 1]} {d.year} à {d:%H:%M} (CET)")
+        return {"revisions": [{"slots": {"main": {"content": texte}}}]}
+
+    def _compte(self, nom):
+        if nom.startswith("~"):
+            return {"name": nom, "editcount": 2, "groups": ["*", "temp"],
+                    "registration": _iso(self._debut - timedelta(minutes=9))}
+        groupes = ["*", "user", "autoconfirmed"]
+        droits = ["read", "edit"]
+        if nom in CONFIANCE:
+            groupes.append("autopatrolled")
+        if nom == OPERATEUR:
+            groupes.append("sysop")
+            droits.append("rollback")
+        editions = 4200 if nom in CONFIANCE else 3 if nom == "Exemple-Nouveau" else 37
+        return {"name": nom, "editcount": editions, "groups": groupes,
+                "rights": droits, "registration": "2024-03-02T10:00:00Z"}

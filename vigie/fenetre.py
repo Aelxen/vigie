@@ -1,0 +1,1157 @@
+"""Fenêtre principale."""
+
+import time
+import urllib.parse
+from html import escape
+
+from PySide6.QtCore import QItemSelectionModel, QPoint, Qt, QTimer, QUrl
+from PySide6.QtGui import (
+    QActionGroup, QDesktopServices, QIcon, QKeySequence, QPainter, QPixmap, QShortcut,
+    QTextLength, QTextOption, QTextTable,
+)
+from PySide6.QtWidgets import (
+    QAbstractScrollArea, QApplication, QDialog, QGridLayout, QHBoxLayout, QListView,
+    QMainWindow, QMenu, QSizePolicy, QSplitter, QStackedWidget, QTextBrowser, QVBoxLayout, QWidget,
+)
+
+from . import coffre, genres, source
+from .actions import MOTIFS, Demande, executer
+from .api import LimiteAtteinte
+from .attente import FileAttente
+from .composants import Annonce, Bouton, Flot, Icone, Point, Puce, Segments, cadre, etiquette, vider
+from .dialogues import Authentification, DialogueMotif, confirmer
+from .diff import en_html
+from .direct import SOURCES
+from .droits import Action, choisir_action
+from .icones import dessiner
+from .liste import DessinLigne, ModeleListe, ecart, il_y_a
+from .modele import AUTEUR_MASQUE, Auteur
+from .taches import Executeur
+from .theme import CLAIR, accorder, feuille
+from .volet import Volet
+
+WIKI = "https://fr.wikipedia.org"
+DELAI_LECTURE = 0.6  # une touche tapée trop tôt visait la modification précédente
+FRAICHEUR = 60  # durée de validité d'un dossier préchargé, en secondes
+FILTRES = [
+    ("Score", "score_min", [("Tous", 0), ("35 ou plus", 35), ("60 ou plus", 60)]),
+    ("Pages", "articles_seuls", [("Articles", True), ("Toutes les pages", False)]),
+    ("Comptes", "confiance", [("Sans les comptes de confiance", False), ("Tous", True)]),
+]
+RACCOURCIS = [
+    ("Espace", "Marquer comme vue et passer à la suivante"),
+    ("Retour arrière", "Revenir à la précédente"),
+    ("↑ ↓", "Parcourir la liste sans marquer"),
+    ("R", "Révoquer, ou annuler si la révocation est impossible"),
+    ("E", "Faire de même et avertir le compte pour vandalisme"),
+    ("M", "Choisir un motif et laisser un message de bonne foi"),
+    ("I", "Ignorer ce compte jusqu'à la fermeture"),
+    ("V", "Diff côte à côte ou sur une colonne"),
+    ("F5", "Recharger la modification affichée"),
+    ("P", "Mettre le flux en pause ou le reprendre"),
+    ("D", "Ouvrir le diff dans le navigateur"),
+    ("A", "Ouvrir l'article"),
+    ("H", "Ouvrir l'historique"),
+    ("U", "Ouvrir les contributions du compte"),
+    ("T", "Ouvrir la page de discussion du compte"),
+    ("F1", "Afficher cette aide"),
+]
+
+
+def icone_application():
+    image = QPixmap(128, 128)
+    image.fill(Qt.GlobalColor.transparent)
+    p = QPainter(image)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(Qt.GlobalColor.black)
+    p.drawRoundedRect(4, 4, 120, 120, 28, 28)
+    dessiner(p, "phare", image.rect().adjusted(18, 16, -18, -20), "#ffffff", 1.8)
+    p.end()
+    return QIcon(image)
+
+
+class Liste(QListView):
+    def focusInEvent(self, evenement):
+        # QListView choisirait ici la première ligne, avant même que les scores
+        # l'aient classée. On garde le reste du comportement.
+        QAbstractScrollArea.focusInEvent(self, evenement)
+        self.viewport().update()
+
+
+class Fenetre(QMainWindow):
+    def __init__(self, client, reglages, demo=False):
+        super().__init__()
+        self.client, self.reglages, self.demo = client, reglages, demo
+        self.file = FileAttente()
+        self.executeur = Executeur(self)
+        self.courante = None
+        self.dossier_affiche = None
+        self.operateur = None
+        self.parcours = []  # modifications déjà vues, pour revenir en arrière
+        self.dossiers = {}  # revid -> (instant, dossier)
+        self.a_noter = []  # revids en attente d'un score Lift Wing
+        self.depuis = None  # date de la dernière modification lue par l'API
+        self.direct = None  # source en temps réel, s'il y en a une
+        self.direct_actif = False
+        self._recues = 0  # modifications poussées depuis la dernière lecture de l'API
+        self.a_completer = {}  # revid -> instant d'arrivée, sans balises ni score
+        self._completion_occupee = False
+        self._derniere_completion = 0.0
+        self.pause = False
+        self._flux_occupe = self._auteurs_occupe = False
+        self._scores_encours = 0
+        self._prechargements = set()
+        self._diff_visible_depuis = 0.0
+        self._actions_encours = 0
+
+        self.setWindowTitle("Vigie" + (" : démonstration" if demo else ""))
+        self.setWindowIcon(icone_application())
+        self.resize(1400, 860)
+        self.setMinimumSize(1050, 560)
+        self.c = CLAIR
+        self._construire()
+        self._raccourcis()
+        self._montrer_details(False)
+        self._appliquer_theme()
+        QApplication.styleHints().colorSchemeChanged.connect(self._appliquer_theme)
+
+        self.minuterie_flux = self._minuterie(self._lire_flux)
+        self.minuterie_fond = self._minuterie(self._completer, 1500)
+        self.minuterie_relecture = self._minuterie(self._relire, 60_000)
+        self.minuterie_affichage = self._minuterie(self._rafraichir_ages, 10_000)
+
+    def _minuterie(self, action, delai=None):
+        m = QTimer(self)
+        m.timeout.connect(action)
+        if delai:
+            m.setInterval(delai)
+        return m
+
+    def demarrer(self):
+        self._regler_cadence()
+        for m in (self.minuterie_flux, self.minuterie_fond, self.minuterie_relecture,
+                  self.minuterie_affichage):
+            m.start()
+        self._charger_operateur()
+        self._ouvrir_source()
+        self._lire_flux()
+
+    def _regler_cadence(self):
+        if self.direct_actif:  # l'API ne sert plus qu'à rattraper les oublis
+            self.minuterie_flux.setInterval(60_000)
+        else:
+            self.minuterie_flux.setInterval(4000 if self.client.identifie else 30_000)
+
+    # --- construction ---------------------------------------------------------
+
+    def _construire(self):
+        corps = QWidget()
+        v = QVBoxLayout(corps)
+        v.setContentsMargins(10, 6, 10, 10)
+        v.setSpacing(6)
+        v.addWidget(self._entete())
+        partage = QSplitter()
+        partage.setHandleWidth(8)
+        partage.setChildrenCollapsible(False)
+        for w in (self._panneau_liste(), self._panneau_diff(), self._panneau_droit()):
+            partage.addWidget(w)
+        partage.setStretchFactor(1, 1)
+        partage.setSizes([320, 730, 330])
+        partage.splitterMoved.connect(self._ajuster_barre)
+        v.addWidget(partage, 1)
+        self.setCentralWidget(corps)
+        self.annonce = Annonce(corps)
+
+    def _entete(self):
+        entete, h = cadre("transparent", (8, 4, 0, 4), 8, horizontal=True)
+        h.addWidget(Icone("phare", 24))
+        h.addWidget(etiquette("Vigie", "marque"))
+        h.addSpacing(16)
+        self.point = Point()
+        h.addWidget(self.point)
+        self.etat = etiquette("Connexion…", "discret")
+        # Un message long se coupe au lieu d'élargir la fenêtre.
+        self.etat.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        h.addWidget(self.etat, 1)
+        self.segments_essai = Segments([("Essai", True), ("Réel", False)],
+                                       self.reglages.essai, self._choisir_essai)
+        self.segments_essai.setToolTip("En essai, Vigie décrit chaque action sans rien publier.")
+        self.segments_essai.hide()
+        h.addWidget(self.segments_essai)
+        self.bouton_source = Bouton("", "source", description="Choisir la source du flux")
+        self.bouton_source.clicked.connect(self._ouvrir_sources)
+        self.bouton_source.setVisible(not self.demo)
+        h.addWidget(self.bouton_source)
+        self.bouton_pause = Bouton("", "pause", description="Mettre le flux en pause (P)")
+        self.bouton_pause.setCheckable(True)
+        self.bouton_pause.clicked.connect(self._basculer_pause)
+        h.addWidget(self.bouton_pause)
+        self.bouton_theme = Bouton("", "lune", description="Changer de thème")
+        self.bouton_theme.clicked.connect(self._basculer_theme)
+        h.addWidget(self.bouton_theme)
+        aide = Bouton("", "aide", description="Raccourcis et icônes (F1)")
+        aide.clicked.connect(self._aide)
+        h.addWidget(aide)
+        self.bouton_compte = Bouton("Compte", "compte")
+        self.bouton_compte.clicked.connect(self._ouvrir_compte)
+        h.addWidget(self.bouton_compte)
+        return entete
+
+    def _panneau_liste(self):
+        panneau, v = cadre("panneau", (0, 14, 0, 8), 10)
+        panneau.setMinimumWidth(270)
+        haut = QHBoxLayout()
+        haut.setContentsMargins(18, 0, 10, 0)
+        self.compteur = etiquette("À examiner", "entete")
+        haut.addWidget(self.compteur, 1)
+        self.bouton_filtres = Bouton("Filtres", "filtre", description="Choisir ce qui s'affiche")
+        self.bouton_filtres.clicked.connect(self._ouvrir_filtres)
+        haut.addWidget(self.bouton_filtres)
+        v.addLayout(haut)
+        tri = QHBoxLayout()
+        tri.setContentsMargins(14, 0, 14, 0)
+        tri.addWidget(Segments([("Par risque", True), ("Par date", False)],
+                               self.reglages.par_risque,
+                               lambda x: self._regler("par_risque", x)))
+        v.addLayout(tri)
+
+        self.modele = ModeleListe(self.file, self)
+        self.vue = Liste()
+        self.vue.setModel(self.modele)
+        self.vue.setUniformItemSizes(True)
+        self.vue.setMouseTracking(True)
+        self.vue.setVerticalScrollMode(QListView.ScrollMode.ScrollPerPixel)
+        self.vue.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.vue.setAccessibleName("Modifications à examiner")
+        self.vue.setItemDelegate(DessinLigne(self.file, self.vue))
+        self.vue.selectionModel().currentChanged.connect(self._selection)
+        self.liste_vide = etiquette("Chargement du flux…", "discret", True)
+        self.liste_vide.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.liste_vide.setMargin(24)
+        self.pile_liste = QStackedWidget(objectName="transparent")
+        self.pile_liste.addWidget(self.liste_vide)
+        self.pile_liste.addWidget(self.vue)
+        v.addWidget(self.pile_liste, 1)
+        return panneau
+
+    def _panneau_diff(self):
+        panneau, v = cadre("panneau", (0, 0, 0, 0), 0)
+        panneau.setMinimumWidth(380)
+        tete = QVBoxLayout()
+        tete.setContentsMargins(26, 20, 20, 14)
+        tete.setSpacing(8)
+        haut = QHBoxLayout()
+        haut.setSpacing(10)
+        self.titre = etiquette("Choisis une modification", "titre", True)
+        self.titre.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        haut.addWidget(self.titre, 1)
+        self.segments_vue = Segments([("Côte à côte", True), ("Unifié", False)],
+                                     self.reglages.cote_a_cote, self._choisir_vue)
+        self.segments_vue.setToolTip("Raccourci : V")
+        haut.addWidget(self.segments_vue, 0, Qt.AlignmentFlag.AlignTop)
+        tete.addLayout(haut)
+        self.sous_titre = etiquette("", "discret", True)
+        tete.addWidget(self.sous_titre)
+        self.puces = Flot()
+        tete.addLayout(self.puces)
+        self.cadre_avis, d = cadre("avis", (14, 9, 14, 9))
+        self.avis = etiquette("", None, True)
+        d.addWidget(self.avis)
+        self.cadre_avis.hide()
+        tete.addWidget(self.cadre_avis)
+        v.addLayout(tete)
+        v.addWidget(self._filet())
+        self.texte = QTextBrowser()
+        self.texte.setOpenLinks(False)
+        self.texte.setViewportMargins(18, 10, 8, 10)
+        self.texte.document().setDocumentMargin(0)
+        self.texte.setWordWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
+        self.texte.setAccessibleName("Différence entre les versions")
+        v.addWidget(self.texte, 1)
+        v.addWidget(self._filet())
+
+        self.barre_actions, h = cadre("transparent", (14, 10, 14, 10), 2, horizontal=True)
+        self.boutons_repliables = []
+
+        def ajouter(texte, icone, touche, genre="nu", action=None):
+            b = Bouton(texte, icone, touche, genre)
+            b.clicked.connect(action or self._action(touche))
+            h.addWidget(b)
+            if genre != "plein":
+                b.repliable = True
+                self.boutons_repliables.append(b)
+            return b
+
+        ajouter("Précédente", "precedente", "⌫", action=self._precedente).setToolTip("Revenir à la précédente")
+        h.addStretch(1)
+        ajouter("Diff", "comparer", "D").setToolTip("Ouvrir le diff dans le navigateur")
+        ajouter("Article", "article", "A").setToolTip("Ouvrir l'article dans le navigateur")
+        ajouter("Historique", "historique", "H").setToolTip("Ouvrir l'historique dans le navigateur")
+        h.addStretch(1)
+        ajouter("Ignorer", "ignorer", "I").setToolTip("Ignorer ce compte jusqu'à la fermeture")
+        h.addSpacing(6)
+        ajouter("Suivante", "suivante", "Espace", "plein", self._suivante)
+        v.addWidget(self.barre_actions)
+        return panneau
+
+    def _panneau_droit(self):
+        panneau, v = cadre("panneau", (0, 0, 0, 0), 0)
+        panneau.setMinimumWidth(330)
+        self.volet = Volet({t: self._action(t) for t in ("U", "T", "R", "E", "M", "connexion")})
+        vide = etiquette("Le score et le compte s'afficheront ici.", "discret", True)
+        vide.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        vide.setMargin(24)
+        self.pile_volet = QStackedWidget(objectName="transparent")
+        self.pile_volet.addWidget(vide)
+        self.pile_volet.addWidget(self.volet)
+        v.addWidget(self.pile_volet)
+        return panneau
+
+    def _ajuster_barre(self, *_):
+        compact = self.barre_actions.parentWidget().width() < 640
+        for b in self.boutons_repliables:
+            b.compacter(compact)
+        self._equilibrer_colonnes()
+
+    def resizeEvent(self, evenement):
+        super().resizeEvent(evenement)
+        QTimer.singleShot(0, self._ajuster_barre)
+        self.annonce.placer()
+
+    def _filet(self):
+        filet, _ = cadre("filet", (0, 0, 0, 0))
+        filet.setFixedHeight(1)
+        return filet
+
+    def _action(self, touche):
+        m = lambda: self.courante  # noqa: E731
+        return {
+            "D": lambda: m() and self._ouvrir(diff=m().revid, oldid=m().parent or None),
+            "A": lambda: m() and self._ouvrir(title=m().page),
+            "H": lambda: m() and self._ouvrir(title=m().page, action="history"),
+            "U": lambda: self._ouvrir_compte("Spécial:Contributions/"),
+            "T": lambda: self._ouvrir_compte("Discussion utilisateur:"),
+            "I": lambda: m() and self._ignorer(),
+            "R": self._agir,
+            "E": lambda: self._agir(vandalisme=True),
+            "M": self._choisir_motif,
+            "connexion": self._demander_compte,
+        }[touche]
+
+    def _raccourcis(self):
+        def lier(touche, action, besoin=False):
+            r = QShortcut(QKeySequence(touche), self)
+            r.setAutoRepeat(False)  # une touche maintenue n'agit qu'une fois
+            r.activated.connect(lambda: action() if self.courante or not besoin else None)
+
+        lier(Qt.Key.Key_Space, self._suivante)
+        lier(Qt.Key.Key_Backspace, self._precedente)
+        lier("V", self._basculer_vue)
+        lier("P", lambda: self.bouton_pause.click())
+        lier("F1", self._aide)
+        lier("F5", self._recharger, True)
+        for t in "DAHUTIREM":
+            lier(t, self._action(t), True)
+
+    # --- thème et réglages ----------------------------------------------------
+
+    def _appliquer_theme(self, *_):
+        self.c = accorder(self.reglages.theme)
+        sombre = self.c["sombre"]
+        self.setStyleSheet(feuille(self.c))
+        self.bouton_theme.changer(icone="soleil" if sombre else "lune")
+        self.vue.viewport().update()
+        self._afficher_diff()
+        self._afficher_fiche()
+
+    def _basculer_theme(self):
+        self.reglages.theme = "clair" if self.c["sombre"] else "sombre"
+        self.reglages.enregistrer()
+        self._appliquer_theme()
+
+    def _menu(self):
+        menu = QMenu(self)
+        menu.setWindowFlags(menu.windowFlags() | Qt.WindowType.FramelessWindowHint
+                            | Qt.WindowType.NoDropShadowWindowHint)
+        menu.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        return menu
+
+    def _proposer(self, bouton, groupes):
+        """Menu à cocher sous `bouton` ; groupes de (titre, options, choix actuel, action)."""
+        menu = self._menu()
+        coche = QPixmap(16, 16)
+        coche.fill(Qt.GlobalColor.transparent)
+        p = QPainter(coche)
+        dessiner(p, "coche", coche.rect(), self.c["texte"], 2.4)
+        p.end()
+        for titre, options, actuel, action in groupes:
+            menu.addAction(titre).setEnabled(False)
+            groupe = QActionGroup(menu)
+            for texte, valeur in options:
+                a = menu.addAction(texte)
+                a.setCheckable(True)
+                a.setChecked(valeur == actuel)
+                if valeur == actuel:
+                    a.setIcon(QIcon(coche))
+                groupe.addAction(a)
+                a.triggered.connect(lambda _=False, f=action, v=valeur: f(v))
+        menu.exec(bouton.mapToGlobal(QPoint(0, bouton.height() + 4)))
+        menu.deleteLater()
+
+    def _ouvrir_filtres(self):
+        self._proposer(self.bouton_filtres, [
+            (titre, options, getattr(self.reglages, champ),
+             lambda valeur, c=champ: self._regler(c, valeur))
+            for titre, champ, options in FILTRES
+        ])
+
+    def _ouvrir_sources(self):
+        options = [(complet, cle) for cle, (_, complet, _) in SOURCES.items()]
+        self._proposer(self.bouton_source, [
+            ("Source du flux", options, self.reglages.source, self._choisir_source),
+        ])
+
+    def _regler(self, champ, valeur):
+        setattr(self.reglages, champ, valeur)
+        self.reglages.enregistrer()
+        self._actualiser_liste()
+        self.vue.scrollToTop()
+
+    def _choisir_vue(self, cote_a_cote):
+        self.reglages.cote_a_cote = cote_a_cote
+        self.reglages.enregistrer()
+        self._afficher_diff()
+
+    def _basculer_vue(self):
+        self._choisir_vue(not self.reglages.cote_a_cote)
+        self.segments_vue.choisir(self.reglages.cote_a_cote)
+
+    def _basculer_pause(self):
+        self.pause = self.bouton_pause.isChecked()
+        self.bouton_pause.changer(icone="lecture" if self.pause else "pause")
+        self.a_completer.clear()
+        self._annoncer("Flux en pause" if self.pause else "Reprise du flux…", "discret")
+        if not self.pause:
+            self._lire_flux()
+
+    def _annoncer(self, texte, couleur):
+        self.etat.setText(texte)
+        self.etat.setToolTip(texte)
+        self.point.regler(couleur)
+
+    # --- source en temps réel -------------------------------------------------
+
+    def _choisir_source(self, cle):
+        if cle == self.reglages.source:
+            return
+        self.reglages.source = cle
+        self.reglages.enregistrer()
+        self._ouvrir_source()
+        self._lire_flux()
+
+    def _ouvrir_source(self):
+        if self.direct:
+            self.direct.arreter()
+        self.direct, self.direct_actif = None, False
+        if self.reglages.source not in SOURCES:
+            self.reglages.source = "api"
+        nom, _, classe = SOURCES[self.reglages.source]
+        self.bouton_source.changer(nom)
+        if classe and not self.demo:
+            self.direct = classe(self.client.utilisateur, self)
+            self.direct.recue.connect(self._recevoir_direct)
+            self.direct.connecte.connect(self._changer_direct)
+            self.direct.demarrer()
+            self._annoncer(f"Connexion à {nom}…", "discret")
+        self._regler_cadence()
+
+    def _changer_direct(self, actif):
+        self.direct_actif = actif
+        self._recues = 0
+        self._regler_cadence()
+        self._annoncer_flux()
+        self._lire_flux()  # ce qui a été publié pendant la coupure
+
+    def _recevoir_direct(self, m):
+        if self.pause:  # la reprise relira tout par l'API
+            return
+        if not self.direct_actif:
+            self._changer_direct(True)
+        self._recues += 1
+        if self.file.ajouter([m]):
+            self.a_completer[m.revid] = time.monotonic()
+            self._actualiser_liste()
+
+    def _completer_direct(self):
+        """Demande balises et scores ORES des modifications poussées par la source."""
+        maintenant = time.monotonic()
+        attente = 3 if self.client.identifie else 30
+        if self._completion_occupee or maintenant - self._derniere_completion < attente:
+            return
+        # Une version toute fraîche n'est pas encore lisible sur tous les serveurs.
+        revids = [r for r, arrivee in self.a_completer.items() if maintenant - arrivee > 2][:50]
+        if not revids:
+            return
+        self._completion_occupee, self._derniere_completion = True, maintenant
+        self.executeur.lancer(
+            lambda: source.relire(self.client, revids), self._recevoir_completion,
+            lambda _: setattr(self, "_completion_occupee", False), priorite=1,
+        )
+
+    def _recevoir_completion(self, resultat):
+        self._completion_occupee = False
+        versions, _ = resultat
+        for v in versions:
+            if self.a_completer.pop(v["revid"], None):
+                self.a_noter.append(v["revid"])
+        # Introuvable au bout d'une minute : la relecture générale tranchera.
+        limite = time.monotonic() - 60
+        self.a_completer = {r: t for r, t in self.a_completer.items() if t > limite}
+        self.file.actualiser(versions)
+        self._actualiser_liste()
+        self._travail_de_fond()
+
+    # --- requêtes périodiques -------------------------------------------------
+
+    def _lire_flux(self):
+        if self.pause or self._flux_occupe:
+            return
+        self._flux_occupe = True
+        depuis = self.depuis
+        self.executeur.lancer(
+            lambda: source.modifications_recentes(self.client, depuis),
+            self._recevoir_flux, self._flux_en_echec, priorite=2,
+        )
+
+    def _recevoir_flux(self, entrees):
+        self._flux_occupe = False
+        recentes = [m for m in entrees if self.depuis and m.date > self.depuis]
+        if self.direct_actif and not self._recues and len(recentes) >= 5:
+            # Connectée mais muette : l'API reprend jusqu'au prochain envoi.
+            self.direct_actif = False
+            self._regler_cadence()
+        self._recues = 0
+        if entrees:
+            self.depuis = max([m.date for m in entrees] + ([self.depuis] if self.depuis else []))
+        self.a_noter += [m.revid for m in self.file.ajouter(entrees)]
+        self._annoncer_flux()
+        self._actualiser_liste()
+        self._travail_de_fond()
+
+    def _annoncer_flux(self):
+        if self.pause:
+            return
+        if self.direct and not self.direct_actif:
+            nom = SOURCES[self.reglages.source][0]
+            self._annoncer(f"{nom} ne répond pas, l'API prend le relais", "moyen")
+        elif self.client.identifie:
+            self._annoncer("En direct", "direct")
+        elif self.direct:
+            self._annoncer("En direct, scores au ralenti : indique ton compte", "moyen")
+        else:
+            self._annoncer("Au ralenti : indique ton compte pour lever la limite", "moyen")
+
+    def _flux_en_echec(self, erreur):
+        self._flux_occupe = False
+        self._annoncer(f"{erreur}. Nouvel essai automatique.", "eleve")
+        if not self.modele.lignes:
+            self.liste_vide.setText(f"{erreur}.\nVigie réessaie automatiquement.")
+
+    def _completer(self):
+        if not self.pause:
+            self._completer_direct()
+        # En mode ralenti, les comptes sont demandés une fois par lecture du flux.
+        if self.client.identifie:
+            self._travail_de_fond()
+
+    def _travail_de_fond(self):
+        """Complète les comptes inconnus, puis les scores Lift Wing."""
+        if self.pause:
+            return
+        inconnus = {m.auteur for m in self.file.modifications.values()
+                    if m.auteur not in self.file.auteurs and m.auteur != AUTEUR_MASQUE}
+        if inconnus and not self._auteurs_occupe:
+            self._auteurs_occupe = True
+            noms = sorted(inconnus)[:50]
+            self.executeur.lancer(
+                lambda: source.auteurs(self.client, noms),
+                lambda comptes: self._recevoir_auteurs(noms, comptes),
+                lambda _: setattr(self, "_auteurs_occupe", False),
+            )
+        if not self.client.identifie:
+            return
+        while self._scores_encours < 2 and (revid := self._prochain_score()):
+            self._scores_encours += 1
+            self.executeur.lancer(
+                lambda r=revid: self.client.score_revocation(r),
+                lambda p, r=revid: self._recevoir_score(r, p),
+                lambda e, r=revid: self._score_en_echec(r, e),
+                priorite=-1,
+            )
+
+    def _prochain_score(self):
+        """Modification la plus suspecte dont l'auteur n'est pas de confiance."""
+        candidats = []
+        for revid in self.a_noter:
+            m = self.file.modifications.get(revid)
+            if m is None:
+                continue
+            auteur = self.file.auteurs.get(m.auteur)
+            if auteur is None and m.auteur != AUTEUR_MASQUE:
+                candidats.append((False, 0, revid))  # compte pas encore lu : attendre
+            elif auteur is None or not auteur.de_confiance:
+                candidats.append((True, m.ores or 0, revid))
+        self.a_noter = [r for *_, r in candidats]
+        prets = [c for c in candidats if c[0]]
+        if not prets:
+            return None
+        revid = max(prets)[2]
+        self.a_noter.remove(revid)
+        return revid
+
+    def _recevoir_auteurs(self, noms, comptes):
+        self._auteurs_occupe = False
+        recus = {a.nom for a in comptes}
+        # Sans réponse (adresse IP, compte renommé) : noté pour ne plus demander.
+        self.file.noter_auteurs([*comptes, *(Auteur(n) for n in noms if n not in recus)])
+        self._actualiser_liste()
+        self._afficher_fiche()
+        if self.client.identifie:
+            self._travail_de_fond()
+
+    def _recevoir_score(self, revid, probabilite):
+        self._scores_encours -= 1
+        self.file.noter_score(revid, probabilite)
+        self._actualiser_liste()
+        if self.courante and self.courante.revid == revid:
+            self._afficher_fiche()
+        self._travail_de_fond()
+
+    def _score_en_echec(self, revid, erreur):
+        self._scores_encours -= 1
+        # Seule une limite passagère mérite un nouvel essai.
+        if isinstance(erreur, LimiteAtteinte):
+            self.a_noter.append(revid)
+
+    def _relire(self):
+        """Retire ce qui a été annulé ailleurs, en commençant par le plus risqué."""
+        if self.pause:
+            return
+        revids = [m.revid for m in self.file.visibles()[:50]]
+        if revids:
+            self.executeur.lancer(
+                lambda: source.relire(self.client, revids), self._recevoir_relecture
+            )
+
+    def _recevoir_relecture(self, resultat):
+        self.file.actualiser(*resultat)
+        self._actualiser_liste()
+
+    def _charger_operateur(self):
+        """Lit les droits du compte, déjà connecté par la fenêtre d'authentification."""
+        nom = "Démonstration" if self.demo else self.reglages.utilisateur
+        self.operateur = None
+        self.bouton_compte.changer(
+            texte=nom if self.client.connecte else "Se connecter")
+        self.segments_essai.hide()
+        if not nom:
+            return
+        if not self.client.connecte:
+            nom = nom.split("@")[0]
+
+        def recevoir(compte):
+            if connecte != self.client.connecte:  # déconnexion entre-temps
+                return
+            self.operateur = compte
+            if compte is None:
+                self.bouton_compte.changer(texte=f"{nom} : introuvable")
+            elif self.client.connecte:
+                self.bouton_compte.changer(texte=compte.nom)
+                self.segments_essai.setVisible(not self.demo)
+                if "edit" not in compte.droits:
+                    self.annonce.montrer(
+                        "Ce mot de passe de robot ne permet pas de modifier. Coche ses droits "
+                        "sur Spécial:BotPasswords.", durable=True)
+            self._afficher_fiche()
+
+        connecte = self.client.connecte
+        self.executeur.lancer(
+            lambda: source.compte_connecte(self.client) if connecte
+            else source.compte_operateur(self.client, nom),
+            recevoir,
+            lambda _: QTimer.singleShot(15_000, self._charger_operateur),
+        )
+
+    # --- actions sur frwiki ---------------------------------------------------
+
+    def _choisir_essai(self, essai):
+        self.reglages.essai = essai
+        self.reglages.enregistrer()
+        self.annonce.montrer(
+            "Mode essai : les actions sont décrites, rien n'est publié." if essai
+            else "Mode réel : R, E et M publient tout de suite sur frwiki."
+        )
+
+    def _agir(self, vandalisme=False, motif=None):
+        m, dossier = self.courante, self.dossier_affiche
+        if not m:
+            return
+        if not self.client.connecte or not self.operateur:
+            self._demander_compte()
+            return
+        if not dossier or time.monotonic() - self._diff_visible_depuis < DELAI_LECTURE:
+            return
+        if not dossier.serie:
+            self.annonce.montrer("Modification trop ancienne : passe par l'historique.")
+            return
+        decision = choisir_action(self.operateur.droits, dossier.serie)
+        if decision.action is Action.AUCUNE:
+            self.annonce.montrer(decision.motif)
+            return
+        auteur = self.file.auteurs.get(m.auteur)
+        soi_meme = m.auteur == self.operateur.nom
+        if soi_meme:
+            question = "C'est ta propre modification. L'annuler ?"
+        elif auteur and auteur.de_confiance:
+            question = f"{m.auteur} est un compte de confiance. Continuer ?"
+        else:
+            question = ""
+        if question and not confirmer(self, question):
+            return
+        if self.courante is not m:  # la liste a pu changer pendant la question
+            return
+        demande = Demande(m, dossier.serie, dossier.avertissements,
+                          vandalisme and not soi_meme, None if soi_meme else motif)
+        droits = self.operateur.droits
+        essai = self.demo or self.reglages.essai
+        self._suivante()
+        self._actions_encours += 1
+        self.executeur.lancer(
+            lambda: executer(self.client, demande, droits, essai),
+            lambda bilan: self._action_faite(m, bilan),
+            lambda erreur: self._action_en_echec(m, erreur),
+            priorite=5,
+        )
+
+    def _action_faite(self, m, bilan):
+        self._actions_encours -= 1
+        if bilan.a_bloquer:
+            if self.operateur and "sysop" in self.operateur.groupes:
+                self.annonce.montrer(
+                    f"{bilan.texte} Ce compte avait déjà reçu un dernier avertissement.", "Bloquer",
+                    lambda: self._ouvrir(title=f"Spécial:Bloquer/{m.auteur}"), durable=True)
+            else:
+                self.annonce.montrer(
+                    f"{bilan.texte} Ce compte avait déjà reçu un dernier avertissement.", "Signaler",
+                    lambda: self._ouvrir(title="Wikipédia:Vandalisme en cours"), durable=True)
+        elif bilan.revid:
+            self.annonce.montrer(bilan.texte, "Voir", lambda: self._ouvrir(diff=bilan.revid),
+                                 durable=bilan.incident)
+        else:
+            self.annonce.montrer(bilan.texte, durable=bilan.incident)
+
+    def _action_en_echec(self, m, erreur):
+        """Rien n'est sûr d'être publié : la modification revient dans la liste."""
+        self._actions_encours -= 1
+        self.dossiers.pop(m.revid, None)
+        self.parcours = [x for x in self.parcours if x is not m]
+        self.file.remettre(m)
+        self._actualiser_liste()
+        self.annonce.montrer(f"«\u00a0{m.page}\u00a0» : {erreur}.", "Historique",
+                             lambda: self._ouvrir(title=m.page, action="history"), durable=True)
+
+    def _choisir_motif(self):
+        if not self.client.connecte:
+            self._demander_compte()
+            return
+        m = self.courante
+        if not m or not self.dossier_affiche:
+            return
+        menu = self._menu()
+        menu.addAction("Retour et message de bonne foi").setEnabled(False)
+        for i, motif in enumerate(MOTIFS, 1):
+            a = menu.addAction(f"&{i}   {motif.libelle}")
+            a.triggered.connect(lambda _=False, x=motif: self._agir_si(m, x))
+        a = menu.addAction(f"&{len(MOTIFS) + 1}   Autre motif…")
+        a.triggered.connect(lambda: self._rediger_motif(m))
+        bouton = self.volet.motiver
+        menu.exec(bouton.mapToGlobal(QPoint(0, bouton.height() + 4)))
+        menu.deleteLater()
+
+    def _agir_si(self, m, motif):
+        if self.courante is m:
+            self._agir(motif=motif)
+
+    def _rediger_motif(self, m):
+        boite = DialogueMotif(self)
+        if boite.exec() == QDialog.DialogCode.Accepted:
+            self._agir_si(m, boite.motif)
+
+    # --- liste ----------------------------------------------------------------
+
+    def _actualiser_liste(self):
+        r = self.reglages
+        lignes = self.file.visibles(r.par_risque, r.score_min, r.articles_seuls, r.confiance)
+        barre = self.vue.verticalScrollBar()
+        position = barre.value()
+        choix = self.vue.selectionModel()
+        choix.blockSignals(True)
+        self.modele.remplacer(lignes)
+        rang = self.modele.rang(self.courante.revid) if self.courante else -1
+        if rang >= 0:
+            choix.setCurrentIndex(
+                self.modele.index(rang), QItemSelectionModel.SelectionFlag.ClearAndSelect
+            )
+        choix.blockSignals(False)
+        barre.setValue(position)
+        self.vue.viewport().update()
+        if not lignes:
+            self.liste_vide.setText(
+                "Rien à examiner avec ces filtres.\nLes nouvelles modifications s'afficheront ici."
+            )
+        if lignes and self.pile_liste.currentIndex() == 0:
+            self.pile_liste.setCurrentIndex(1)
+            self.vue.setFocus()
+        elif not lignes:
+            self.pile_liste.setCurrentIndex(0)
+        if lignes and not self.courante:
+            self.titre.setText("Choisis une modification")
+            self.sous_titre.setText("Espace ouvre la première de la liste.")
+        self._rafraichir_ages()
+        self._signaler_changement()
+
+    def _rafraichir_ages(self):
+        n = len(self.modele.lignes)
+        self.compteur.setText(f"{n} à examiner")
+        limite = self.client.limiteur
+        self.compteur.setToolTip(
+            f"{limite.utilises()} requêtes sur {limite.budget} dans la dernière minute"
+        )
+        self.vue.viewport().update()
+
+    def _signaler_changement(self):
+        """Prévient si la modification affichée a été dépassée entre-temps."""
+        m = self.courante
+        if not m or m.revid in self.file.modifications or m in self.parcours:
+            return
+        suite = next((x for x in self.file.modifications.values()
+                      if x.page == m.page and x.auteur == m.auteur and x.revid > m.revid), None)
+        if suite:
+            self._avertir("Ce compte vient de modifier encore la page. F5 affiche la suite.")
+        else:
+            self._avertir("Cette modification vient d'être annulée ou dépassée.")
+
+    def _avertir(self, texte):
+        self.avis.setText(texte)
+        self.cadre_avis.setVisible(bool(texte))
+
+    def _selection(self, index, _ancien=None):
+        m = index.data(ModeleListe.ROLE) if index.isValid() else None
+        if m and (not self.courante or m.revid != self.courante.revid):
+            self._montrer(m)
+
+    def _aller_au_rang(self, rang):
+        if self.modele.lignes:
+            rang = min(rang, len(self.modele.lignes) - 1)
+            self.vue.setCurrentIndex(self.modele.index(rang))
+        else:
+            self._montrer(None)
+
+    def _suivante(self):
+        if not self.courante:
+            self._aller_au_rang(0)
+            return
+        m = self.courante
+        rang = max(0, self.modele.rang(m.revid))
+        self.parcours = [x for x in self.parcours if x.revid != m.revid][-99:] + [m]
+        self.file.retirer(m.revid)
+        self._quitter_puis(rang)
+
+    def _quitter_puis(self, rang):
+        """Actualise la liste sans sélection, puis choisit la ligne `rang`."""
+        self.courante = None
+        self._actualiser_liste()
+        self._aller_au_rang(rang)
+
+    def _precedente(self):
+        if not self.parcours:
+            return
+        m = self.parcours.pop()
+        self.file.remettre(m)
+        self._montrer(m)
+        self._actualiser_liste()
+        rang = self.modele.rang(m.revid)
+        if rang >= 0:
+            self.vue.scrollTo(self.modele.index(rang))
+
+    def _ignorer(self):
+        rang = max(0, self.modele.rang(self.courante.revid))
+        self.file.ignorer(self.courante.auteur)
+        self._quitter_puis(rang)
+
+    # --- modification affichée ------------------------------------------------
+
+    def _montrer(self, m):
+        self.courante = m
+        self.dossier_affiche = None
+        self._avertir("")
+        if m is None:
+            self.titre.setText("Tout est examiné")
+            self.sous_titre.setText("Les nouvelles modifications apparaîtront dans la liste.")
+            self.texte.clear()
+            self._montrer_details(False)
+            return
+        self._montrer_details(True)
+        self.titre.setText(m.page)
+        self.sous_titre.setText(m.commentaire or "Sans résumé de modification")
+        vider(self.puces)
+        for genre in (genres.contribution(m), genres.espace(m)):
+            self.puces.addWidget(Puce(genre.libelle, genre.ton, genre.icone))
+        self.puces.addWidget(Puce(f"il y a {il_y_a(m.date)}"))
+        self.puces.addWidget(Puce(f"{ecart(m.ecart)} octets"))
+        if m.mineure:
+            self.puces.addWidget(Puce("Mineure"))
+        for balise in sorted(m.balises):
+            self.puces.addWidget(Puce(balise))
+        self._afficher_fiche()
+        garde = self.dossiers.get(m.revid)
+        if garde and time.monotonic() - garde[0] < FRAICHEUR:
+            self._recevoir_dossier(m, garde[1])
+            return
+        self.texte.setHtml(f'<p style="color:{self.c["discret"]}">Chargement du diff…</p>')
+        self.executeur.lancer(
+            lambda: source.dossier(self.client, m),
+            lambda d: self._recevoir_dossier(m, d),
+            lambda e: self._dossier_en_echec(m, e),
+            priorite=3,
+        )
+
+    def _montrer_details(self, visible):
+        """Sans modification choisie, rien d'inutile ne reste à l'écran."""
+        if not visible:
+            vider(self.puces)
+        self.segments_vue.setVisible(visible)
+        self.barre_actions.setVisible(visible)
+        self.pile_volet.setCurrentIndex(1 if visible else 0)
+
+    def _recevoir_dossier(self, m, dossier):
+        self._garder(m, dossier)
+        if not self.courante or self.courante.revid != m.revid:
+            return
+        self.dossier_affiche = dossier
+        self._diff_visible_depuis = time.monotonic()
+        self._afficher_diff()
+        self._afficher_fiche()
+        self.texte.verticalScrollBar().setValue(0)
+        serie = dossier.serie
+        if serie and serie.nombre > 1:
+            n = f"{serie.nombre}" if serie.complete else f"{serie.nombre} ou plus"
+            self.puces.addWidget(Puce(f"{n} modifications réunies", "moyen"))
+        if serie and serie.annulee:
+            self._avertir("Cette modification est déjà annulée.")
+        elif serie and not serie.au_sommet:
+            self._avertir("Un autre compte a modifié la page depuis. "
+                          "Le diff montre seulement les modifications de ce compte.")
+        self._precharger()
+
+    def _dossier_en_echec(self, m, erreur):
+        if self.courante is not m:
+            return
+        if isinstance(erreur, LimiteAtteinte):
+            suite = "Le diff s'affichera tout seul."
+            QTimer.singleShot(int(erreur.attente * 1000) + 500, lambda: self._reessayer(m))
+        else:
+            suite = "F5 pour réessayer."
+        self.texte.setHtml(f"<p>{escape(str(erreur))}.</p><p>{suite}</p>")
+
+    def _reessayer(self, m):
+        if self.courante is m and not self.dossier_affiche:
+            self._montrer(m)
+
+    def _garder(self, m, dossier):
+        self.dossiers[m.revid] = (time.monotonic(), dossier)
+        while len(self.dossiers) > 30:
+            self.dossiers.pop(next(iter(self.dossiers)))
+
+    def _precharger(self):
+        """Charge d'avance le diff que la touche Espace affichera."""
+        if not self.client.identifie or not self.courante:
+            return
+        rang = self.modele.rang(self.courante.revid) + 1
+        if rang >= len(self.modele.lignes):
+            return
+        m = self.modele.lignes[rang]
+        if m.revid in self.dossiers or m.revid in self._prechargements:
+            return
+        self._prechargements.add(m.revid)
+
+        def recevoir(d):
+            self._prechargements.discard(m.revid)
+            self._garder(m, d)
+
+        self.executeur.lancer(
+            lambda: source.dossier(self.client, m, fond=True), recevoir,
+            lambda _: self._prechargements.discard(m.revid),
+        )
+
+    def _recharger(self):
+        m = self.courante
+        suite = [x for x in self.file.modifications.values()
+                 if x.page == m.page and x.auteur == m.auteur]
+        cible = max(suite, key=lambda x: x.revid, default=m)
+        self.dossiers.pop(cible.revid, None)
+        self._montrer(cible)
+        self._actualiser_liste()
+
+    def _afficher_diff(self):
+        if self.dossier_affiche:
+            position = self.texte.verticalScrollBar().value()
+            self.texte.setHtml(
+                en_html(self.dossier_affiche.lignes, self.c, self.reglages.cote_a_cote)
+            )
+            self._equilibrer_colonnes()
+            # Une fois la barre de défilement apparue, la place a pu changer.
+            QTimer.singleShot(0, self._equilibrer_colonnes)
+            self.texte.verticalScrollBar().setValue(position)
+
+    def _equilibrer_colonnes(self):
+        """Donne la même largeur aux deux versions, quel que soit leur contenu."""
+        signe = QTextLength(QTextLength.Type.FixedLength, 26)
+        place = (self.texte.viewport().width() - 2 * 26 - 6) // 2
+        texte = QTextLength(QTextLength.Type.FixedLength, max(80, place))
+        gouttiere = QTextLength(QTextLength.Type.FixedLength, 6)
+        for table in self.texte.document().rootFrame().childFrames():
+            if isinstance(table, QTextTable) and table.columns() == 5:
+                f = table.format()
+                f.setColumnWidthConstraints([signe, texte, gouttiere, signe, texte])
+                table.setFormat(f)
+
+    def _afficher_fiche(self):
+        m = self.courante
+        if m:
+            self.volet.montrer(m, self.file.risque(m), self.file.auteurs.get(m.auteur),
+                               self.dossier_affiche, self.operateur, self.client.connecte)
+
+    # --- navigateur et boîtes de dialogue -------------------------------------
+
+    def _ouvrir(self, **parametres):
+        if self.demo:
+            return
+        requete = urllib.parse.urlencode({k: v for k, v in parametres.items() if v is not None})
+        QDesktopServices.openUrl(QUrl.fromEncoded(f"{WIKI}/w/index.php?{requete}".encode()))
+
+    def _ouvrir_compte(self, prefixe):
+        if self.courante and self.courante.auteur != AUTEUR_MASQUE:
+            self._ouvrir(title=prefixe + self.courante.auteur)
+
+    def _aide(self):
+        def entiere(puce):
+            puce.reductible = False
+            return puce
+
+        boite = QDialog(self)
+        boite.setWindowTitle("Aide")
+        v = QVBoxLayout(boite)
+        v.setContentsMargins(26, 22, 26, 20)
+        v.setSpacing(16)
+        colonnes = QHBoxLayout()
+        colonnes.setSpacing(44)
+        v.addLayout(colonnes)
+        gauche, droite = QVBoxLayout(), QVBoxLayout()
+        gauche.setSpacing(16)
+        droite.setSpacing(8)
+        colonnes.addLayout(gauche)
+        colonnes.addLayout(droite)
+        gauche.addWidget(etiquette("Raccourcis clavier", "entete"))
+        droite.addWidget(etiquette("Icônes", "entete"))
+        for titre, liste in genres.LEGENDE:
+            droite.addSpacing(8)
+            droite.addWidget(etiquette(titre, "discret"))
+            for g in liste:
+                droite.addWidget(entiere(Puce(g.libelle, g.ton, g.icone)))
+        droite.addStretch(1)
+        grille = QGridLayout()
+        grille.setHorizontalSpacing(18)
+        grille.setVerticalSpacing(8)
+        for i, (touche, effet) in enumerate(RACCOURCIS):
+            grille.addWidget(entiere(Puce(touche)), i, 0, Qt.AlignmentFlag.AlignRight)
+            grille.addWidget(etiquette(effet), i, 1)
+        gauche.addLayout(grille)
+        gauche.addStretch(1)
+        fermer = Bouton("Fermer", genre="plein")
+        fermer.clicked.connect(boite.accept)
+        v.addWidget(fermer, 0, Qt.AlignmentFlag.AlignRight)
+        boite.exec()
+
+    def _ouvrir_compte(self):
+        if self.demo:
+            return
+        if not self.client.connecte:
+            self._demander_compte()
+            return
+        menu = self._menu()
+        menu.addAction(f"Connecté : {self.reglages.utilisateur}").setEnabled(False)
+        menu.addAction("Changer de compte").triggered.connect(self._demander_compte)
+        menu.addAction("Se déconnecter").triggered.connect(self._deconnecter)
+        # Aligné à droite : le bouton touche le bord de la fenêtre.
+        coin = QPoint(self.bouton_compte.width() - menu.sizeHint().width(),
+                      self.bouton_compte.height() + 4)
+        menu.exec(self.bouton_compte.mapToGlobal(coin))
+        menu.deleteLater()
+
+    def _deconnecter(self):
+        """Ferme la session sur cet ordinateur et efface ce qui permettait de la rouvrir.
+
+        L'API de déconnexion n'est pas appelée : elle fermerait aussi la session du
+        navigateur et des autres appareils.
+        """
+        if self._actions_encours:
+            self.annonce.montrer("Une action est en cours. Réessaie dans un instant.")
+            return
+        nom = self.reglages.utilisateur
+        coffre.oublier(nom)
+        self.client.identifier(nom.split("@")[0])
+        self._compte_change()
+        if coffre.lire(nom):
+            self.annonce.montrer("Tu es déconnecté, mais Windows n'a pas pu effacer la session "
+                                 "gardée. Supprime « Vigie frwiki » dans le Gestionnaire "
+                                 "d'identification.", durable=True)
+        else:
+            self.annonce.montrer("Tu es déconnecté. Tu peux encore consulter.",
+                                 "Se connecter", self._demander_compte)
+
+    def _demander_compte(self):
+        if self.demo:
+            return
+        boite = Authentification(self.client, self.reglages, self.executeur, self)
+        boite.exec()
+        if boite.non_gardee:
+            self.signaler_non_gardee()
+        # Même refusée, une tentative a fermé la session précédente.
+        self._compte_change()
+
+    def _compte_change(self):
+        self.dossiers.clear()  # chargés avec ou sans les avertissements du compte
+        self._regler_cadence()
+        self._charger_operateur()
+        if self.courante:
+            self._recharger()
+
+    def signaler_non_gardee(self):
+        self.annonce.montrer("Connexion faite, mais Windows n'a pas pu la garder. "
+                             "Il faudra te reconnecter au prochain lancement.")
+
+    def closeEvent(self, evenement):
+        for m in self.findChildren(QTimer):
+            m.stop()
+        # Une révocation demandée juste avant de fermer doit aller à son terme.
+        self.hide()
+        limite = time.monotonic() + 40
+        while self._actions_encours and time.monotonic() < limite:
+            QApplication.processEvents()
+            time.sleep(0.02)
+        if self.direct:
+            self.direct.arreter()
+        self.executeur.arreter()
+        super().closeEvent(evenement)

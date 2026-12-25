@@ -1,0 +1,137 @@
+"""Requêtes métier : chaque fonction correspond à une question de l'interface."""
+
+from dataclasses import dataclass
+from datetime import timedelta
+
+from .diff import analyser, page_creee
+from .modele import AUTEUR_MASQUE, Auteur, Avertissements, Modification, Serie, lire_ores
+
+PROPS_RC = "title|ids|sizes|flags|user|userid|comment|timestamp|tags|oresscores"
+PAGES_MAX = 5
+
+
+@dataclass(frozen=True)
+class Dossier:
+    """Tout ce que l'écran montre d'une modification."""
+
+    versions: list
+    serie: Serie | None
+    lignes: list
+    avertissements: Avertissements
+
+
+def modifications_recentes(client, depuis=None):
+    """Modifications depuis `depuis`, ou les 200 dernières au démarrage."""
+    parametres = dict(
+        action="query", list="recentchanges", rctype="edit|new", rcprop=PROPS_RC,
+        rclimit="200",
+    )
+    if depuis:
+        # Recouvrement : une ligne peut être publiée avec quelques secondes de retard.
+        parametres["rcend"] = (depuis - timedelta(seconds=15)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    entrees = []
+    for _ in range(PAGES_MAX if depuis else 1):
+        reponse = client.lire(fond=True, **parametres)
+        entrees += reponse["query"]["recentchanges"]
+        if "continue" not in reponse:
+            break
+        parametres |= reponse["continue"]
+    # Une ligne dont la version est masquée n'a rien à montrer.
+    return [Modification.depuis_api(e) for e in entrees if e.get("revid")]
+
+
+def auteurs(client, noms):
+    reponse = client.lire(
+        fond=True, action="query", list="users", ususers="|".join(noms),
+        usprop="groups|editcount|registration|blockinfo",
+    )
+    return [
+        Auteur.depuis_api(u)
+        for u in reponse["query"]["users"]
+        if not u.get("missing") and not u.get("invalid")
+    ]
+
+
+def compte_connecte(client):
+    """Compte de la session, avec les droits que le mot de passe de robot accorde."""
+    reponse = client.lire(action="query", meta="userinfo", uiprop="groups|rights|editcount")
+    return Auteur.depuis_api(reponse["query"]["userinfo"])
+
+
+def compte_operateur(client, nom):
+    """Compte de l'opérateur avec ses droits publics, ou None s'il n'existe pas."""
+    reponse = client.lire(
+        action="query", list="users", ususers=nom, usprop="groups|rights|editcount"
+    )
+    u = reponse["query"]["users"][0]
+    return None if u.get("missing") or u.get("invalid") else Auteur.depuis_api(u)
+
+
+def relire(client, revids):
+    """Balises et scores à jour. Renvoie (versions, revids disparus)."""
+    reponse = client.lire(
+        fond=True, action="query", prop="revisions", rvprop="ids|tags|oresscores|size",
+        revids="|".join(map(str, revids)),
+    )
+    q = reponse.get("query", {})
+    versions = [
+        {"revid": v["revid"], "tags": v.get("tags", ()), "ores": lire_ores(v),
+         "taille": v.get("size")}
+        for page in q.get("pages", [])
+        for v in page.get("revisions", [])
+    ]
+    absents = q.get("badrevids", {})
+    disparus = [
+        int(v["revid"]) for v in (absents.values() if isinstance(absents, dict) else absents)
+    ]
+    return versions, disparus
+
+
+def historique(client, m, fond=False):
+    """Versions récentes de la page, de la plus récente à la plus ancienne."""
+    reponse = client.lire(
+        fond=fond, action="query", prop="revisions", titles=m.page, rvlimit="30",
+        rvprop="ids|user|timestamp|size|comment|tags",
+    )
+    return reponse["query"]["pages"][0].get("revisions", [])
+
+
+def avertissements(client, nom, fond=False):
+    """Messages préformatés récents sur la page de discussion du compte."""
+    reponse = client.lire(
+        fond=fond, action="query", prop="revisions", titles=f"Discussion utilisateur:{nom}",
+        rvprop="content", rvslots="main",
+    )
+    versions = reponse["query"]["pages"][0].get("revisions")
+    if not versions:
+        return Avertissements()
+    return Avertissements.lire(versions[0]["slots"]["main"].get("content", ""))
+
+
+def diff(client, avant, apres, fond=False):
+    """Lignes du diff entre deux versions ; `avant` vaut 0 pour une création."""
+    if avant:
+        reponse = client.lire(
+            fond=fond, action="compare", fromrev=avant, torev=apres, prop="diff"
+        )
+        return analyser(reponse["compare"].get("body", ""))
+    reponse = client.lire(
+        fond=fond, action="query", prop="revisions", revids=apres, rvprop="content",
+        rvslots="main",
+    )
+    version = reponse["query"]["pages"][0]["revisions"][0]
+    return page_creee(version["slots"]["main"].get("content", ""))
+
+
+def dossier(client, m, fond=False):
+    """Historique, série, diff cumulé et avertissements déjà reçus."""
+    versions = historique(client, m, fond)
+    serie = Serie.depuis_historique(versions, m.revid)
+    if serie:
+        lignes = diff(client, serie.base, serie.derniere, fond)
+    else:  # version plus ancienne que l'historique lu, ou page renommée
+        lignes = diff(client, m.parent, m.revid, fond)
+    recus = Avertissements()
+    if client.connecte and m.auteur != AUTEUR_MASQUE:
+        recus = avertissements(client, m.auteur, fond)
+    return Dossier(versions, serie, lignes, recus)

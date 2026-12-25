@@ -1,0 +1,139 @@
+"""Liste des modifications : modèle et dessin des lignes."""
+
+from datetime import datetime, timezone
+
+from PySide6.QtCore import QAbstractListModel, QRectF, QSize, Qt
+from PySide6.QtGui import QColor, QFont, QPainter
+from PySide6.QtWidgets import QStyle, QStyledItemDelegate
+
+from . import genres
+from .icones import dessiner
+from .theme import couleurs
+
+NIVEAUX = {"eleve": "risque élevé", "moyen": "risque moyen", "faible": "risque faible"}
+
+
+def il_y_a(date):
+    s = max(0, int((datetime.now(timezone.utc) - date).total_seconds()))
+    if s < 60:
+        return f"{s} s"
+    if s < 3600:
+        return f"{s // 60} min"
+    if s < 86400:
+        return f"{s // 3600} h"
+    jours = s // 86400
+    if jours < 60:
+        return f"{jours} j"
+    return f"{jours // 30} mois" if jours < 730 else f"{jours // 365} ans"
+
+
+def ecart(n):
+    signe = "+" if n > 0 else "−" if n < 0 else "±"
+    return signe + nombre(abs(n))
+
+
+def nombre(n):
+    return f"{n:,}".replace(",", "\u202f")
+
+
+class ModeleListe(QAbstractListModel):
+    ROLE = Qt.ItemDataRole.UserRole
+
+    def __init__(self, file, parent=None):
+        super().__init__(parent)
+        self.file = file
+        self.lignes = []
+
+    def remplacer(self, lignes):
+        self.beginResetModel()
+        self.lignes = lignes
+        self.endResetModel()
+
+    def genres(self, m):
+        return (genres.contribution(m), genres.espace(m),
+                genres.contributeur(m, self.file.auteurs.get(m.auteur)))
+
+    def rang(self, revid):
+        return next((i for i, m in enumerate(self.lignes) if m.revid == revid), -1)
+
+    def rowCount(self, parent=None):
+        return 0 if parent and parent.isValid() else len(self.lignes)
+
+    def data(self, index, role=Qt.ItemDataRole.DisplayRole):
+        if not index.isValid():
+            return None
+        m = self.lignes[index.row()]
+        if role == self.ROLE:
+            return m
+        risque = self.file.risque(m)
+        if role in (Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.AccessibleTextRole):
+            types = ", ".join(g.libelle for g in self.genres(m))
+            return (f"{m.page}, par {m.auteur}, {NIVEAUX[risque.niveau]} : {risque.score}. "
+                    f"{types}")
+        if role == Qt.ItemDataRole.ToolTipRole:
+            return "\n".join([m.page, *(g.libelle for g in self.genres(m))])
+        return None
+
+
+class DessinLigne(QStyledItemDelegate):
+    HAUTEUR = 66
+
+    def __init__(self, file, parent=None):
+        super().__init__(parent)
+        self.file = file
+
+    def sizeHint(self, option, index):
+        return QSize(240, self.HAUTEUR)
+
+    def paint(self, p, option, index):
+        m = index.data(ModeleListe.ROLE)
+        risque = self.file.risque(m)
+        c = couleurs()
+        r = QRectF(option.rect).adjusted(8, 1, -6, -1)
+        p.save()
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(Qt.PenStyle.NoPen)
+        if option.state & QStyle.StateFlag.State_Selected:
+            p.setBrush(QColor(c["haut"]))
+            p.drawRoundedRect(r, 10, 10)
+        elif option.state & QStyle.StateFlag.State_MouseOver:
+            p.setBrush(QColor(c["survol"]))
+            p.drawRoundedRect(r, 10, 10)
+
+        # Le chiffre porte l'information, la couleur ne fait que l'accompagner.
+        pastille = QRectF(r.left() + 10, r.top() + (r.height() - 40) / 2, 40, 40)
+        p.setBrush(QColor(c[risque.niveau + "_fond"]))
+        p.drawRoundedRect(pastille, 10, 10)
+        chiffre = QFont(option.font)
+        chiffre.setPointSizeF(option.font.pointSizeF() + 1.5)
+        chiffre.setWeight(QFont.Weight.Bold)
+        p.setFont(chiffre)
+        p.setPen(QColor(c[risque.niveau]))
+        p.drawText(pastille, Qt.AlignmentFlag.AlignCenter, str(risque.score))
+
+        gauche, droite = pastille.right() + 12, r.right() - 12
+        titre = QFont(option.font)
+        titre.setWeight(QFont.Weight.DemiBold)
+        petit = QFont(option.font)
+        petit.setPointSizeF(option.font.pointSizeF() - 1)
+
+        def ligne(y, police, couleur, texte, a_droite, retrait=0):
+            zone = QRectF(gauche + retrait, y, droite - gauche - retrait, 22)
+            centre = Qt.AlignmentFlag.AlignVCenter
+            p.setFont(petit)
+            p.setPen(QColor(c["discret"]))
+            p.drawText(zone, Qt.AlignmentFlag.AlignRight | centre, a_droite)
+            place = zone.width() - p.fontMetrics().horizontalAdvance(a_droite) - 10
+            p.setFont(police)
+            p.setPen(QColor(couleur))
+            texte = p.fontMetrics().elidedText(texte, Qt.TextElideMode.ElideRight, int(place))
+            p.drawText(zone, Qt.AlignmentFlag.AlignLeft | centre, texte)
+
+        ligne(r.top() + 10, titre, c["texte"], m.page, il_y_a(m.date))
+        auteur = m.auteur + (" · modifiée depuis" if m.recouverte else "")
+        x = gauche
+        for genre in index.model().genres(m):
+            dessiner(p, genre.icone, QRectF(x, r.top() + 35, 16, 16), genres.couleur(genre, c), 1.9)
+            x += 21
+        ligne(r.top() + 32, petit, c["discret"], auteur, ecart(m.ecart), x - gauche + 3)
+        p.restore()

@@ -1,0 +1,184 @@
+"""Objets manipulés par l'application, construits depuis les réponses de l'API."""
+
+import re
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+
+BALISES_RETOUR = {"mw-undo", "mw-rollback", "mw-manual-revert", "app-rollback"}
+GROUPES_CONFIANCE = {"autopatrolled", "rollbacker", "sysop", "bureaucrat", "bot"}
+AUTEUR_MASQUE = "(nom masqué)"
+DUREE_AVERTISSEMENT = timedelta(days=7)  # comme la configuration Huggle de frwiki
+MOIS = ("janvier février mars avril mai juin juillet août septembre octobre novembre "
+        "décembre").split()
+DATE = re.compile(r"(\d{1,2})(?:er)? (" + "|".join(MOIS) + r") (\d{4}) à (\d{2}):(\d{2}) \((CES?T)\)")
+MARQUE = re.compile(r"<!--\s*avertissement-niveau-(\d)\s*-->")
+
+
+def lire_date(texte):
+    return datetime.strptime(texte, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+
+
+def lire_ores(entree):
+    """Probabilité « damaging » d'ORES, ou None si elle n'est pas calculée."""
+    scores = entree.get("oresscores")
+    if not isinstance(scores, dict):  # l'API renvoie [] quand il n'y a rien
+        return None
+    return scores.get("damaging", {}).get("true")
+
+
+@dataclass
+class Auteur:
+    nom: str
+    editions: int | None = None
+    inscription: datetime | None = None
+    groupes: frozenset = frozenset()
+    droits: frozenset = frozenset()
+    bloque: bool = False
+    blocage_partiel: bool = False
+
+    @classmethod
+    def depuis_api(cls, u):
+        inscription = u.get("registration")
+        return cls(
+            nom=u["name"],
+            editions=u.get("editcount"),
+            inscription=lire_date(inscription) if inscription else None,
+            groupes=frozenset(u.get("groups", ())),
+            droits=frozenset(u.get("rights", ())),
+            bloque="blockid" in u,
+            blocage_partiel=bool(u.get("blockpartial")),
+        )
+
+    @property
+    def de_confiance(self):
+        return bool(self.groupes & GROUPES_CONFIANCE)
+
+
+@dataclass
+class Modification:
+    rcid: int
+    revid: int
+    parent: int
+    page: str
+    espace: int
+    auteur: str
+    date: datetime
+    commentaire: str
+    taille_avant: int
+    taille_apres: int
+    creation: bool = False
+    mineure: bool = False
+    robot: bool = False
+    temporaire: bool = False
+    anonyme: bool = False
+    balises: frozenset = field(default_factory=frozenset)
+    ores: float | None = None
+    revocation: float | None = None
+    recouverte: bool = False  # un autre compte a modifié la page depuis
+
+    @classmethod
+    def depuis_api(cls, e):
+        return cls(
+            rcid=e["rcid"],
+            revid=e["revid"],
+            parent=e.get("old_revid", 0),
+            page=e.get("title", "(titre masqué)"),
+            espace=e.get("ns", 0),
+            auteur=e.get("user", AUTEUR_MASQUE),
+            date=lire_date(e["timestamp"]),
+            commentaire=e.get("comment", ""),
+            taille_avant=e.get("oldlen", 0),
+            taille_apres=e.get("newlen", 0),
+            creation=e.get("type") == "new",
+            mineure=bool(e.get("minor")),
+            robot=bool(e.get("bot")),
+            temporaire=bool(e.get("temp")),
+            anonyme=bool(e.get("anon")),
+            balises=frozenset(e.get("tags", ())),
+            ores=lire_ores(e),
+        )
+
+    @property
+    def ecart(self):
+        return self.taille_apres - self.taille_avant
+
+    @property
+    def est_retour(self):
+        return bool(self.balises & BALISES_RETOUR)
+
+    @property
+    def deja_annulee(self):
+        return "mw-reverted" in self.balises
+
+
+@dataclass
+class Serie:
+    """Modifications successives du même compte autour de la version étudiée."""
+
+    base: int  # dernière version d'un autre compte, 0 si la page n'en a pas
+    derniere: int
+    nombre: int
+    complete: bool  # False si le début de la série dépasse l'historique lu
+    au_sommet: bool
+    auteur_precedent: str | None
+    annulee: bool
+
+    @classmethod
+    def depuis_historique(cls, versions, revid):
+        """`versions` : prop=revisions, de la plus récente à la plus ancienne."""
+        i = next((n for n, v in enumerate(versions) if v["revid"] == revid), None)
+        if i is None:
+            return None
+        nom = versions[i].get("user")
+
+        def meme_compte(v):
+            # Un nom masqué ne peut être rattaché à aucun autre.
+            return nom is not None and v.get("user") == nom
+
+        debut = fin = i
+        while debut + 1 < len(versions) and meme_compte(versions[debut + 1]):
+            debut += 1
+        while fin > 0 and meme_compte(versions[fin - 1]):
+            fin -= 1
+        plus_ancienne = versions[debut]
+        base = plus_ancienne.get("parentid", 0)
+        precedent = versions[debut + 1] if debut + 1 < len(versions) else None
+        return cls(
+            base=base,
+            derniere=versions[fin]["revid"],
+            nombre=debut - fin + 1,
+            complete=precedent is not None or base == 0,
+            au_sommet=fin == 0,
+            auteur_precedent=precedent.get("user", AUTEUR_MASQUE) if precedent else None,
+            annulee="mw-reverted" in versions[fin].get("tags", ()),
+        )
+
+
+@dataclass(frozen=True)
+class Avertissements:
+    """Messages préformatés récents d'une page de discussion."""
+
+    nombre: int = 0
+    niveau: int = 0
+
+    @classmethod
+    def lire(cls, wikicode, maintenant=None):
+        maintenant = maintenant or datetime.now(timezone.utc)
+        niveaux = []
+        for marque in MARQUE.finditer(wikicode):
+            # La signature suit la marque ; le message suivant borne la recherche.
+            fin = wikicode.find("\n==", marque.end())
+            date = DATE.search(wikicode, marque.end(), fin if fin >= 0 else len(wikicode))
+            if date and maintenant - _lire_signature(date) <= DUREE_AVERTISSEMENT:
+                niveaux.append(int(marque[1]))
+        return cls(len(niveaux), max(niveaux, default=0))
+
+
+def _lire_signature(date):
+    jour, mois, annee, heure, minute, fuseau = date.groups()
+    decalage = timezone(timedelta(hours=2 if fuseau == "CEST" else 1))
+    try:
+        return datetime(int(annee), MOIS.index(mois) + 1, int(jour), int(heure), int(minute),
+                        tzinfo=decalage)
+    except ValueError:  # date impossible saisie à la main
+        return datetime.min.replace(tzinfo=timezone.utc)

@@ -1,0 +1,128 @@
+# Vigie
+
+Surveillance des modifications récentes de Wikipédia en français. Elle trie les modifications par risque, montre leur diff, et permet de revenir dessus puis d'avertir leur auteur.
+
+## Lancer
+
+1. Installe [Python](https://www.python.org/downloads/) 3.10 ou plus récent s'il manque.
+2. Double-clique sur `Lancer Vigie.bat`. Le premier lancement installe l'interface dans le dossier de Vigie.
+3. Connecte-toi dans la fenêtre d'authentification, ou choisis « Consulter sans connexion ».
+
+`Essayer la demonstration.bat` ouvre Vigie avec des pages et des comptes inventés, sans contacter Wikipédia.
+
+## Connexion
+
+La fenêtre d'authentification s'affiche avant Vigie. Si tu es resté connecté, elle rouvre ta session et se ferme seule. La fermer sans rien choisir quitte Vigie. Pour changer de compte ou te déconnecter, clique sur ton nom en haut à droite. La déconnexion efface la session gardée par Vigie, sans toucher à celle de ton navigateur.
+
+| Identifiant | Ce que Vigie garde si tu coches « Rester connecté » |
+| --- | --- |
+| Compte normal, avec double authentification si besoin | La session, jamais le mot de passe |
+| Mot de passe de robot, sous la forme `Compte@robot` | Ce mot de passe |
+
+Ces secrets vont dans le Gestionnaire d'identification de Windows. Les clés de sécurité ne sont pas prises en charge : utilise alors un mot de passe de robot.
+
+Un mot de passe de robot se crée sur [Spécial:BotPasswords](https://fr.wikipedia.org/wiki/Special:BotPasswords). Coche « Modifier des pages existantes », « Créer, modifier et déplacer des pages » et « Révoquer des modifications sur des pages ».
+
+L'adresse de ta page utilisateur accompagne chaque requête, car Wikimedia limite à 10 requêtes par minute les outils sans contact. Sans nom, Vigie fonctionne au ralenti.
+
+## Agir
+
+Vigie démarre en mode **Essai** : elle décrit chaque action sans rien publier. Le mode **Réel**, en haut à droite, publie tout de suite.
+
+| Touche | Effet |
+| --- | --- |
+| R | Révoquer, ou annuler si la révocation est impossible |
+| E | Faire de même, puis avertir pour vandalisme |
+| M | Choisir un motif, puis laisser {{Maladresse}} |
+
+- La révocation demande le droit `rollback` et une page que personne d'autre n'a modifiée depuis. Sinon, Vigie annule toutes les modifications successives du compte.
+- E dépose {{Avertissement vandalisme}}, puis {{Dernier avertissement vandalisme}} si le compte a déjà été averti depuis moins de sept jours. Après un dernier avertissement, Vigie propose d'ouvrir la page de blocage aux administrateurs, ou « Vandalisme en cours » aux autres.
+- Si la page a changé depuis l'affichage du diff, rien n'est publié et la modification revient dans la liste.
+- Une confirmation est demandée pour un compte de confiance ou pour ta propre modification.
+
+## Autres raccourcis
+
+| Touche | Effet |
+| --- | --- |
+| Espace | Marquer comme vue et passer à la suivante |
+| Retour arrière | Revenir à la précédente |
+| ↑ ↓ | Parcourir la liste sans marquer |
+| I | Ignorer ce compte jusqu'à la fermeture |
+| V | Diff côte à côte ou sur une colonne |
+| F5 | Recharger la modification affichée |
+| P | Mettre le flux en pause ou le reprendre |
+| D, A, H | Ouvrir le diff, l'article ou l'historique dans le navigateur |
+| U, T | Ouvrir les contributions ou la discussion du compte |
+| F1 | Aide |
+
+## Icônes
+
+Chaque ligne de la liste porte trois icônes. Le survol de la ligne et l'aide (F1) donnent leur nom.
+
+| Ordre | Types |
+| --- | --- |
+| Contribution | Modification, création de page |
+| Espace de noms | Principal, utilisateur, modèle ou module, catégorie, page de discussion, autre |
+| Contributeur | Compte temporaire, nouveau compte, autopatrouillé, compte enregistré |
+
+Un compte est « nouveau » s'il a moins de 10 modifications ou moins de 4 jours. Ces seuils se règlent en haut de `vigie/genres.py`. Les administrateurs et les révocateurs ont l'icône des autopatrouillés, avec leur propre nom.
+
+Les pages de discussion des utilisateurs, modèles, modules et catégories gardent l'icône de leur espace.
+
+## Source du flux
+
+Le bouton en haut à droite, à côté de la pause, choisit d'où viennent les modifications.
+
+| Source | Particularité |
+| --- | --- |
+| API | Choix par défaut, relue toutes les 4 secondes |
+| EventStreams | Temps réel de Wikimedia. Reçoit tous les wikis, soit environ 35 Ko/s |
+| XmlRcs | Temps réel, serveur de Huggle. Connexion non chiffrée |
+| IRC | Temps réel, salon `#fr.wikipedia` d'irc.wikimedia.org. Connexion non chiffrée |
+
+Aucune source en temps réel ne donne les balises ni les scores : Vigie les demande à l'API quelques secondes après. Elle relit aussi l'API chaque minute pour rattraper un oubli. Si la source tombe ou se tait, l'API prend le relais et Vigie retente la connexion.
+
+Rien de ton compte n'est envoyé à XmlRcs ni à IRC.
+
+## Score
+
+Le score va de 0 à 100. C'est la moyenne de deux modèles de Wikimedia, ORES (« damaging », entraîné pour frwiki) et Lift Wing (« revert risk »), corrigée par quelques règles :
+
+| Situation | Points |
+| --- | --- |
+| Page blanchie ou contenu remplacé | +15 |
+| Plus de la moitié de la page retirée | +10 |
+| Section ou références supprimées, selon les balises de frwiki | +5 |
+| Retour à une version antérieure | −15 |
+| Compte de plus de 1 000 modifications | −10 |
+| Compte de confiance (autopatrouillé, révocateur, administrateur) | −30 |
+
+Le volet de droite détaille chaque score. Un score élevé signale une modification à regarder, il ne prouve pas un vandalisme.
+
+## Fonctionnement
+
+- Les modifications successives d'un même compte sont réunies dans un seul diff.
+- Une modification annulée par quelqu'un d'autre quitte la liste.
+- Une modification quitte la liste au bout de deux heures.
+
+Réglages et journal d'erreurs : `%APPDATA%\Vigie`.
+
+## Code
+
+| Fichier | Rôle |
+| --- | --- |
+| `vigie/api.py` | Requêtes, connexion, limites de débit |
+| `vigie/actions.py` | Révocation, annulation et messages |
+| `vigie/coffre.py` | Secrets dans le Gestionnaire d'identification de Windows |
+| `vigie/source.py` | Questions posées à l'API |
+| `vigie/direct.py` | Sources en temps réel |
+| `vigie/attente.py` | File des modifications à examiner |
+| `vigie/genres.py` | Types de contribution, d'espace et de contributeur |
+| `vigie/risque.py` | Calcul du score |
+| `vigie/droits.py` | Choix entre révocation et annulation |
+| `vigie/diff.py` | Lecture et affichage des diffs |
+| `vigie/dialogues.py` | Fenêtre d'authentification et autres dialogues |
+| `vigie/fenetre.py`, `volet.py`, `liste.py`, `composants.py`, `icones.py`, `theme.py`, `taches.py` | Interface |
+| `vigie/demo.py` | Données de démonstration |
+
+Tests : `pip install pytest`, puis `python -m pytest`.

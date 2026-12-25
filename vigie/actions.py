@@ -1,0 +1,146 @@
+"""Actions sur frwiki : retour à une version saine et message à l'auteur.
+
+Chaque action est demandée par l'opérateur. Avant d'écrire, on relit la page :
+si elle a changé depuis l'affichage du diff, rien n'est publié.
+"""
+
+import re
+from dataclasses import dataclass
+
+from . import source
+from .api import ErreurApi
+from .droits import Action, choisir_action
+from .modele import Avertissements
+
+
+@dataclass(frozen=True)
+class Motif:
+    libelle: str
+    resume: str
+    parametre: str  # paramètre de {{Maladresse}}, avec sa valeur
+
+
+MOTIFS = [
+    Motif("Ajout sans source", "ajout [[WP:REF|non sourcé]]", "sources=oui"),
+    Motif("Ton non neutre", "problème de [[WP:NPOV|neutralité de point de vue]]", "POV=oui"),
+    Motif("Mise en page", "problèmes de mise en page", "wikif=oui"),
+    Motif("Liens externes", "[[WP:LE|lien externe]] non encyclopédique", "LE=oui"),
+]
+
+
+def motif_libre(texte):
+    """Motif rédigé par l'opérateur, sans caractère qui casserait le modèle."""
+    texte = " ".join(texte.split())
+    if not texte or re.search(r"[{}|]|~~~|<!--", texte):
+        raise ValueError("Le motif ne doit pas contenir de modèle, de barre verticale ni de signature.")
+    return Motif("Autre motif", texte, f"autre={texte}")
+
+
+@dataclass(frozen=True)
+class Message:
+    titre: str
+    wikicode: str
+    resume: str
+
+
+def message_vandalisme(page, avertissements):
+    """Avertissement suivant, ou None après un dernier avertissement."""
+    if avertissements.niveau >= 3:
+        return None
+    if avertissements.niveau >= 1:
+        return Message("Dernier avertissement", "{{subst:Dernier avertissement vandalisme}} ~~~~",
+                       f"Dernier avertissement pour la page [[:{page}]]")
+    return Message("Avertissement vandalisme",
+                   f"{{{{subst:Avertissement vandalisme|1={page}}}}} ~~~~",
+                   f"Avertissement pour la page [[:{page}]]")
+
+
+def message_maladresse(page, revid, motif):
+    return Message("Maladresse",
+                   f"{{{{subst:Maladresse|1={page}|2={revid}|{motif.parametre}}}}} ~~~~",
+                   f"Message au sujet de la page [[:{page}]]")
+
+
+@dataclass(frozen=True)
+class Demande:
+    modification: object
+    serie: object
+    avertissements: Avertissements  # tels qu'affichés à l'opérateur
+    vandalisme: bool = False  # avertir après le retour
+    motif: Motif | None = None  # retour motivé, avec {{Maladresse}}
+
+
+@dataclass(frozen=True)
+class Bilan:
+    texte: str
+    revid: int | None = None
+    a_bloquer: bool = False
+    incident: bool = False  # le retour est fait, pas le message
+
+
+def resume_retour(action, auteur, serie, motif):
+    """Résumé de modification, ou None pour laisser celui de MediaWiki."""
+    if action is Action.REVOQUER and motif is None:
+        return None
+    lien = f"[[Special:Contributions/{auteur}|{auteur}]] ([[User talk:{auteur}|d]])"
+    if action is Action.REVOQUER:
+        debut = f"Révocation des modifications de {lien}"
+    elif serie.nombre == 1:
+        debut = f"Annulation de la [[Special:Diff/{serie.derniere}|modification]] de {lien}"
+    else:
+        debut = f"Annulation de {serie.nombre} modifications de {lien}"
+    return debut + (f" : {motif.resume}" if motif else "")
+
+
+def executer(client, demande, droits, essai):
+    """Fait le retour, puis dépose le message éventuel. `essai` : ne publie rien."""
+    m, vue = demande.modification, demande.serie
+    versions = source.historique(client, m)
+    serie = source.Serie.depuis_historique(versions, m.revid)
+    if serie is None or (serie.base, serie.derniere, serie.au_sommet) != (
+        vue.base, vue.derniere, vue.au_sommet
+    ):
+        raise ErreurApi("La page a changé depuis l'affichage du diff, rien n'a été publié")
+    decision = choisir_action(droits, serie)
+    if decision.action is Action.AUCUNE:
+        raise ErreurApi(decision.motif.rstrip("."))
+
+    resume = resume_retour(decision.action, m.auteur, serie, demande.motif)
+    message = None
+    if demande.motif:
+        message = message_maladresse(m.page, serie.derniere, demande.motif)
+    elif demande.vandalisme:
+        message = message_vandalisme(m.page, demande.avertissements)
+    a_bloquer = demande.vandalisme and message is None
+
+    nom_action = decision.action.value
+    if essai:
+        texte = f"Essai, rien n'est publié. {nom_action} sur «\u00a0{m.page}\u00a0»"
+        if message:
+            texte += f", puis message «\u00a0{message.titre}\u00a0» à {m.auteur}"
+        return Bilan(texte + ".", a_bloquer=a_bloquer)
+
+    if decision.action is Action.REVOQUER:
+        options = {"summary": resume} if resume else {}
+        reponse = client.ecrire("rollback", title=m.page, user=m.auteur, **options)
+        revid = reponse["rollback"].get("revid")
+    else:
+        reponse = client.ecrire("edit", title=m.page, undo=serie.derniere, undoafter=serie.base,
+                                summary=resume, nocreate="1")
+        if "nochange" in reponse["edit"]:
+            raise ErreurApi("La page est déjà revenue à la version précédente")
+        revid = reponse["edit"].get("newrevid")
+
+    fait = f"{nom_action} faite sur «\u00a0{m.page}\u00a0»"
+    if not message:
+        return Bilan(fait + ".", revid, a_bloquer)
+    try:
+        # Quelqu'un d'autre a pu écrire à ce compte pendant l'examen du diff.
+        if source.avertissements(client, m.auteur) != demande.avertissements:
+            return Bilan(f"{fait}. Message non envoyé : {m.auteur} vient d'en recevoir un autre.",
+                         revid, incident=True)
+        client.ecrire("edit", title=f"Discussion utilisateur:{m.auteur}",
+                      appendtext="\n\n" + message.wikicode, summary=message.resume)
+    except ErreurApi as e:
+        return Bilan(f"{fait}. Le message n'est pas parti : {e}.", revid, incident=True)
+    return Bilan(f"{fait}, message «\u00a0{message.titre}\u00a0» envoyé.", revid)

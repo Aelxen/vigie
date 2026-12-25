@@ -1,0 +1,291 @@
+import time
+
+import pytest
+from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QDialog
+
+from vigie.api import ErreurApi, Etape, LimiteAtteinte
+from vigie.demo import ClientDemo
+from vigie.dialogues import Authentification, DialogueCode
+from vigie.fenetre import Fenetre
+from vigie.reglages import Reglages
+from vigie.taches import Executeur
+
+
+@pytest.fixture(scope="session")
+def app():
+    yield QApplication.instance() or QApplication([])
+
+
+def attendre(condition, delai=8):
+    fin = time.monotonic() + delai
+    while not condition():
+        assert time.monotonic() < fin, "délai dépassé"
+        QTest.qWait(20)
+
+
+@pytest.fixture
+def f(app, tmp_path, monkeypatch):
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    fenetre = Fenetre(ClientDemo(), Reglages(), demo=True)
+    fenetre.show()
+    fenetre.demarrer()
+    # Cinq scènes : la sixième vient d'un compte de confiance, donc filtrée.
+    attendre(lambda: len(fenetre.modele.lignes) == 5 and not fenetre.a_noter
+             and not fenetre._scores_encours and fenetre.operateur)
+    yield fenetre
+    fenetre.close()
+
+
+def touche(f, t):
+    # Vers la liste, qui a le focus : ses propres touches ne doivent pas primer.
+    QTest.keyClick(f.vue if f.vue.isVisible() else f, t)
+
+
+def test_espace_parcourt_du_plus_risque_au_moins_risque(f):
+    touche(f, Qt.Key.Key_Space)
+    vues = []
+    while f.courante:
+        attendre(lambda: f.dossier_affiche)
+        vues.append(f.file.risque(f.courante).score)
+        touche(f, Qt.Key.Key_Space)
+    assert len(vues) == 5 and vues == sorted(vues, reverse=True)
+    assert f.titre.text() == "Tout est examiné"
+    touche(f, Qt.Key.Key_Backspace)
+    assert f.file.risque(f.courante).score == vues[-1]
+
+
+def test_le_diff_et_l_action_prevue_s_affichent(f):
+    touche(f, Qt.Key.Key_Space)
+    attendre(lambda: f.dossier_affiche)
+    assert "Rivière Aubrette" in f.titre.text()
+    assert "blablabla" in f.texte.toPlainText()
+    assert f.volet.action.text() == "Révocation possible"
+
+
+def test_ignorer_retire_le_compte(f):
+    touche(f, Qt.Key.Key_Space)
+    nom = f.courante.auteur
+    touche(f, Qt.Key.Key_I)
+    assert f.courante.auteur != nom
+    assert nom not in {m.auteur for m in f.modele.lignes}
+
+
+def test_une_actualisation_garde_la_selection(f):
+    touche(f, Qt.Key.Key_Space)
+    avant = f.courante.revid
+    f._regler("par_risque", False)
+    assert f.courante.revid == avant
+    assert f.vue.currentIndex().data(f.modele.ROLE).revid == avant
+
+
+def test_annulation_ailleurs_signalee(f):
+    touche(f, Qt.Key.Key_Space)
+    attendre(lambda: f.dossier_affiche)
+    f._recevoir_relecture(([{"revid": f.courante.revid, "tags": ["mw-reverted"]}], []))
+    assert "annulée" in f.avis.text() and f.cadre_avis.isVisible()
+
+
+def test_panne_du_diff_puis_reprise(f, monkeypatch):
+    def panne(**_):
+        raise ErreurApi("Connexion impossible à Wikimedia")
+
+    with monkeypatch.context() as mp:
+        mp.setattr(f.client, "lire", panne)
+        touche(f, Qt.Key.Key_Space)
+        attendre(lambda: "Connexion impossible" in f.texte.toPlainText())
+    touche(f, Qt.Key.Key_F5)
+    attendre(lambda: f.dossier_affiche)
+
+
+def test_reglages_relus_et_fichier_abime(f):
+    f._regler("score_min", 35)
+    assert Reglages.charger().score_min == 35
+    from vigie.reglages import dossier
+    (dossier() / "reglages.json").write_text('{"score_min": "x", "theme": ["y"]}')
+    assert Reglages.charger() == Reglages()
+
+
+def test_nom_normalise(f):
+    d = Authentification(f.client, f.reglages, f.executeur, f)
+    d.saisie.setText(" élan_du  nord ")
+    assert d.nom() == "Élan du nord"
+
+
+def test_limite_atteinte_puis_diff_affiche_tout_seul(f, monkeypatch):
+    lire, appels = f.client.lire, []
+
+    def limite(**p):
+        appels.append(p)
+        if len(appels) == 1:
+            raise LimiteAtteinte("Limite de requêtes atteinte", 0.2)
+        return lire(**p)
+
+    monkeypatch.setattr(f.client, "lire", limite)
+    touche(f, Qt.Key.Key_Space)
+    attendre(lambda: "tout seul" in f.texte.toPlainText())
+    attendre(lambda: f.dossier_affiche)
+
+
+def pret(f):
+    """Affiche la première modification et laisse passer le délai de lecture."""
+    touche(f, Qt.Key.Key_Space)
+    attendre(lambda: f.dossier_affiche)
+    f._diff_visible_depuis -= 1
+    return f.courante
+
+
+def test_revoquer_et_avertir_en_essai(f):
+    m = pret(f)
+    assert "Avertissement vandalisme" in f.volet.suite.text()
+    touche(f, Qt.Key.Key_E)
+    attendre(lambda: f.annonce.isVisible())
+    assert "Essai" in f.annonce.texte.text() and m.page in f.annonce.texte.text()
+    assert m.revid not in f.file.modifications and f.courante is not m
+
+
+def test_touche_trop_rapide_ignoree(f):
+    pret(f)
+    touche(f, Qt.Key.Key_R)
+    suivante = f.courante
+    touche(f, Qt.Key.Key_R)
+    assert f.courante is suivante
+
+
+def test_action_en_echec_remet_la_modification(f, monkeypatch):
+    m = pret(f)
+
+    def refus(*_):
+        raise ErreurApi("La page a changé")
+
+    monkeypatch.setattr("vigie.fenetre.executer", refus)
+    touche(f, Qt.Key.Key_R)
+    attendre(lambda: "a changé" in f.annonce.texte.text())
+    assert m.revid in f.file.modifications
+
+
+class ClientConnexion:
+    """Répond comme Client, sans réseau."""
+
+    def __init__(self):
+        self.appels, self.reponse = [], None
+
+    def _noter(self, *appel):
+        self.appels.append(appel)
+        if isinstance(self.reponse, Exception):
+            raise self.reponse
+        return self.reponse
+
+    def connecter(self, nom, secret):
+        return self._noter("connecter", nom, secret)
+
+    def reprendre(self, nom, session):
+        return self._noter("reprendre", nom, session)
+
+    def completer(self, valeurs):
+        self.reponse = None
+        return self._noter("completer", valeurs)
+
+    def identifier(self, nom):
+        self.appels.append(("identifier", nom))
+
+    def session(self):
+        return "session"
+
+
+@pytest.fixture
+def connexion(app, tmp_path, monkeypatch):
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    coffre = {}
+    monkeypatch.setattr("vigie.coffre.lire", coffre.get)
+    monkeypatch.setattr("vigie.coffre.garder", lambda n, s: coffre.update({n: s}) or True)
+    monkeypatch.setattr("vigie.coffre.oublier", lambda n: coffre.pop(n, None))
+    executeur = Executeur()
+
+    def ouvrir(utilisateur=""):
+        d = Authentification(ClientConnexion(), Reglages(utilisateur=utilisateur), executeur)
+        d.show()
+        return d
+
+    yield ouvrir, coffre
+    executeur.arreter()
+
+
+def test_connexion_avec_code_garde_la_session_seule(connexion, monkeypatch):
+    ouvrir, coffre = connexion
+    monkeypatch.setattr(DialogueCode, "exec", lambda d: (
+        next(iter(d._champs.values())).setText("123456"), QDialog.DialogCode.Accepted)[1])
+    d = ouvrir()
+    d.client.reponse = Etape("oathauth-ui", (("OATHToken", "Code"),))
+    d.saisie.setText("exemple")
+    d.mot_de_passe.setText("secret")
+    d.accept()
+    attendre(lambda: not d.isVisible())
+    assert d.client.appels == [("connecter", "Exemple", "secret"),
+                               ("completer", {"OATHToken": "123456"})]
+    assert coffre == {"Exemple": "session"}
+    assert Reglages.charger().utilisateur == "Exemple"
+
+
+def test_connexion_refusee_reste_ouverte(connexion):
+    d = connexion[0]()
+    d.accept()
+    assert "nom" in d.message.text() and not d.client.appels
+    d.client.reponse = ErreurApi("Connexion refusée", "connexion")
+    d.saisie.setText("Exemple")
+    d.mot_de_passe.setText("faux")
+    d.accept()
+    assert not d.accord.isEnabled()
+    attendre(lambda: d.accord.isEnabled())
+    assert d.isVisible() and d.message.text() == "Connexion refusée."
+
+
+def test_session_gardee_reprise_sans_rien_saisir(connexion):
+    ouvrir, coffre = connexion
+    coffre["Exemple"] = "gardée"
+    d = ouvrir("Exemple")
+    d.reprendre()
+    attendre(lambda: not d.isVisible())
+    assert d.client.appels == [("reprendre", "Exemple", "gardée")]
+    assert coffre == {"Exemple": "gardée"}
+
+
+def test_session_perimee_oubliee_mais_pas_sur_une_panne(connexion):
+    ouvrir, coffre = connexion
+    coffre["Exemple"] = "gardée"
+    d = ouvrir("Exemple")
+    d.client.reponse = ErreurApi("Réseau injoignable")
+    d.reprendre()
+    attendre(lambda: d.accord.isEnabled())
+    assert "Exemple" in coffre
+    d.client.reponse = ErreurApi("Session expirée", "session")
+    d.accept()
+    attendre(lambda: d.accord.isEnabled())
+    assert not coffre and d.isVisible()
+
+
+def test_consulter_sans_connexion(connexion):
+    d = connexion[0]()
+    d.consulter()
+    assert d.result() == QDialog.DialogCode.Accepted
+    assert d.client.appels == [("identifier", "")]
+
+
+def test_deconnexion(f, connexion):
+    _, coffre = connexion
+    coffre["Exemple"] = "gardée"
+    f.demo, f.reglages.utilisateur = False, "Exemple"
+
+    def identifier(nom):
+        f.client.connecte = False
+
+    f.client.identifier = identifier
+    f._actions_encours = 1
+    f._deconnecter()
+    assert f.client.connecte and coffre  # une action en cours va à son terme
+    f._actions_encours = 0
+    f._deconnecter()
+    assert not f.client.connecte and not coffre
+    assert f.bouton_compte.text() == "Se connecter" and not f.segments_essai.isVisible()
+    assert "déconnecté" in f.annonce.texte.text()

@@ -1,0 +1,141 @@
+"""File des modifications à examiner. Aucune dépendance à l'interface."""
+
+from datetime import datetime, timedelta, timezone
+
+from .risque import evaluer
+
+TAILLE_MAX = 400
+AGE_MAX = timedelta(hours=2)
+
+
+class FileAttente:
+    def __init__(self):
+        self.modifications = {}  # revid -> Modification
+        self.auteurs = {}  # nom -> Auteur
+        self.ignores = set()
+        self._connus = {}  # revid -> date, pour ne pas reprendre une ligne déjà lue
+        self._risques = {}
+
+    def ajouter(self, entrees):
+        """Intègre des lignes de recentchanges ; renvoie les nouvelles à noter."""
+        nouvelles = []
+        for m in sorted(entrees, key=lambda e: e.revid):
+            if m.revid in self._connus:
+                continue
+            self._connus[m.revid] = m.date
+            self._recouvrir(m)
+            if m.robot or m.deja_annulee or m.auteur in self.ignores:
+                continue
+            self.modifications[m.revid] = m
+            nouvelles.append(m)
+        self._elaguer()
+        return [m for m in nouvelles if m.revid in self.modifications]
+
+    def _recouvrir(self, nouvelle):
+        """Met à jour les entrées de la même page, antérieures à `nouvelle`."""
+        for ancienne in list(self.modifications.values()):
+            if ancienne.page != nouvelle.page or ancienne.revid >= nouvelle.revid:
+                continue
+            if ancienne.auteur == nouvelle.auteur and not ancienne.recouverte:
+                # Même série : le diff cumulé la montre en entier. Le pire score
+                # est conservé, sinon une retouche anodine cacherait la première.
+                nouvelle.ores = _pire(ancienne.ores, nouvelle.ores)
+                nouvelle.revocation = _pire(ancienne.revocation, nouvelle.revocation)
+                nouvelle.creation = nouvelle.creation or ancienne.creation
+                self.retirer(ancienne.revid)
+            elif nouvelle.est_retour:
+                self.retirer(ancienne.revid)
+            else:
+                ancienne.recouverte = True
+
+    def _retirer_annulees(self, retour):
+        for ancienne in list(self.modifications.values()):
+            if (ancienne.page == retour.page and ancienne.revid < retour.revid
+                    and ancienne.auteur != retour.auteur):
+                self.retirer(ancienne.revid)
+
+    def _elaguer(self):
+        maintenant = datetime.now(timezone.utc)
+        for m in list(self.modifications.values()):
+            if maintenant - m.date > AGE_MAX:
+                self.retirer(m.revid)
+        exces = len(self.modifications) - TAILLE_MAX
+        if exces > 0:
+            moins_risquees = sorted(
+                self.modifications.values(), key=lambda m: (self.risque(m).score, m.revid)
+            )
+            for m in moins_risquees[:exces]:
+                self.retirer(m.revid)
+        limite = maintenant - AGE_MAX * 2
+        self._connus = {k: d for k, d in self._connus.items() if d > limite}
+
+    def retirer(self, revid):
+        self._risques.pop(revid, None)
+        return self.modifications.pop(revid, None)
+
+    def remettre(self, m):
+        self.modifications[m.revid] = m
+
+    def ignorer(self, nom):
+        self.ignores.add(nom)
+        for m in list(self.modifications.values()):
+            if m.auteur == nom:
+                self.retirer(m.revid)
+
+    def noter_auteurs(self, auteurs):
+        for a in auteurs:
+            self.auteurs[a.nom] = a
+        self._risques.clear()
+
+    def noter_score(self, revid, probabilite):
+        m = self.modifications.get(revid)
+        if m:
+            m.revocation = _pire(m.revocation, probabilite)
+            self._risques.pop(revid, None)
+
+    def actualiser(self, revisions, disparues=()):
+        """Applique les balises et scores relus ; retire ce qui est déjà réglé."""
+        for v in revisions:
+            m = self.modifications.get(v["revid"])
+            if not m:
+                continue
+            m.balises = frozenset(v.get("tags", ()))
+            m.ores = _pire(m.ores, v.get("ores"))
+            if v.get("taille") is not None:
+                m.taille_avant, m.taille_apres = v["taille"] - m.ecart, v["taille"]
+            self._risques.pop(m.revid, None)
+            if m.deja_annulee:
+                self.retirer(m.revid)
+            elif m.est_retour:  # source sans balises : on ne l'apprend qu'ici
+                self._retirer_annulees(m)
+        for revid in disparues:
+            self.retirer(revid)
+
+    def risque(self, m):
+        if m.revid not in self.modifications:
+            return evaluer(m, self.auteurs.get(m.auteur))
+        if m.revid not in self._risques:
+            self._risques[m.revid] = evaluer(m, self.auteurs.get(m.auteur))
+        return self._risques[m.revid]
+
+    def visibles(self, par_risque=True, score_min=0, articles_seuls=True, confiance=False):
+        choix = []
+        for m in self.modifications.values():
+            if articles_seuls and m.espace != 0:
+                continue
+            auteur = self.auteurs.get(m.auteur)
+            if not confiance and auteur and auteur.de_confiance:
+                continue
+            if self.risque(m).score < score_min:
+                continue
+            choix.append(m)
+        if par_risque:
+            choix.sort(key=lambda m: (self.risque(m).score, m.revid), reverse=True)
+        else:
+            choix.sort(key=lambda m: m.revid, reverse=True)
+        return choix
+
+
+def _pire(a, b):
+    connus = [x for x in (a, b) if x is not None]
+    return max(connus) if connus else None

@@ -1,0 +1,85 @@
+"""Icônes au trait, dessinées pour Vigie sur une grille de 24."""
+
+from functools import lru_cache
+
+from PySide6.QtCore import QByteArray, QRectF, Qt
+from PySide6.QtGui import QPainter
+from PySide6.QtSvg import QSvgRenderer
+
+TRACES = {
+    # Un phare : la lanterne, la tour et deux rayons.
+    "phare": '<path d="M9.5 10h5l1.5 11H8z M8.5 10h7 M10 10V6.5L12 5l2 1.5V10 M8.8 15h6.4'
+             ' M6 7.5L2.5 6 M18 7.5L21.500 6"/>',
+    "source": '<path d="M12 12v.01 M8.500 15.500a5 5 0 0 1 0-7 M15.500 8.500a5 5 0 0 1 0 7 M5.600 18.400a9 9 0 0 1 0-12.800 M18.400 5.600a9 9 0 0 1 0 12.800"/>',
+    "filtre": '<path d="M4 7h16 M7 12h10 M10 17h4"/>',
+    "pause": '<path d="M9 6v12 M15 6v12"/>',
+    "lecture": '<path d="M8 5.500l10.500 6.500L8 18.500z"/>',
+    "soleil": '<circle cx="12" cy="12" r="4"/><path d="M12 3v2 M12 19v2 M3 12h2 M19 12h2'
+              ' M5.600 5.600L7 7 M17 17l1.400 1.400 M18.400 5.600L17 7 M7 17l-1.400 1.400"/>',
+    "lune": '<path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/>',
+    "aide": '<circle cx="12" cy="12" r="8.500"/><path d="M9.700 9.500a2.400 2.400 0 1 1 3.500 2.100'
+            'c-.8.45-1.200.9-1.200 1.900 M12 16.500v.01"/>',
+    "compte": '<circle cx="12" cy="8.500" r="3.500"/><path d="M5 19.500c.8-3.500 3.600-5 7-5s6.200 1.500 7 5"/>',
+    "article": '<path d="M6 3.500h8l4 4v13H6z M14 3.500v4h4 M9 12h6 M9 16h6"/>',
+    "comparer": '<path d="M4 5h6.500v14H4z M13.500 5H20v14h-6.500z"/>',
+    "historique": '<path d="M4.500 12a7.500 7.500 0 1 0 2.300-5.400L4.500 9 M4.500 4.500V9H9 M12 8v4.300l3 1.700"/>',
+    "liste": '<path d="M9 6h11 M9 12h11 M9 18h11 M4.500 6v.01 M4.500 12v.01 M4.500 18v.01"/>',
+    "discussion": '<path d="M4 5h16v11h-9l-4 3.500V16H4z"/>',
+    "ignorer": '<path d="M4 4l16 16 M9.500 5.800A9.500 9.500 0 0 1 21 12a13 13 0 0 1-2.600 3.300'
+               ' M6.300 7.500A13 13 0 0 0 3 12c2 3.700 5.200 6 9 6 1.400 0 2.700-.3 3.900-.9'
+               ' M10 10.200a2.800 2.800 0 0 0 3.900 3.900"/>',
+    "suivante": '<path d="M5 12h14 M13 6l6 6-6 6"/>',
+    "precedente": '<path d="M19 12H5 M11 6l-6 6 6 6"/>',
+    "retour": '<path d="M9 6L4.500 10.500 9 15 M4.500 10.500H14a5 5 0 0 1 0 10h-3"/>',
+    "fermer": '<path d="M6.500 6.500l11 11 M17.500 6.500l-11 11"/>',
+    "message": '<path d="M4 6h16v12H4z M4 7l8 6 8-6"/>',
+    "temporaire": (
+        '<circle cx="9" cy="8" r="3.600"/><path d="M2.500 19.500c.7-3.700 3.200-5.500 6.500-5.500s5.800 1.800 6.500 5.500"/><circle cx="18" cy="7.500" r="4"/><path d="M18 5.500v2l1.300 1"/>'
+    ),
+    "nouveau": (
+        '<circle cx="9" cy="8" r="3.600"/><path d="M2.500 19.500c.7-3.700 3.200-5.500 6.500-5.500s5.800 1.800 6.500 5.500"/><path d="M18.500 4v7 M15 7.500h7"/>'
+    ),
+    "confiance": (
+        '<circle cx="9" cy="8" r="3.600"/><path d="M2.500 19.500c.7-3.700 3.200-5.500 6.500-5.500s5.800 1.800 6.500 5.500"/><path d="M14.800 8l2.500 2.500 4.700-5"/>'
+    ),
+    "crayon": (
+        '<path d="M4 20l1-4.500L16.500 4 20 7.500 8.500 19z M14 6.500l3.500 3.500"/>'
+    ),
+    "creation": (
+        '<path d="M12 20.500H5.500v-17h8l5 5V11 M13.500 3.500v5h5 M18 14.500v7 M14.500 18h7"/>'
+    ),
+    "livre": (
+        '<path d="M12 6.500C10 5 7 4.500 3.500 4.500v14c3.500 0 6.500.5 8.500 2 2-1.500 5-2 8.500-2v-14C17 4.500 14 5 12 6.500z M12 6.500v14"/>'
+    ),
+    "carte": (
+        '<path d="M3 5.500h18v13H3z M14 10h4 M14 14h4"/><circle cx="8.500" cy="10.300" r="1.800"/><path d="M5.500 15.500c.5-1.600 1.500-2.200 3-2.200s2.500.6 3 2.200"/>'
+    ),
+    "accolades": (
+        '<path d="M9 4C6.500 4 6.500 5.500 6.500 8S6 12 3.500 12c2.500 0 3 1.500 3 4s0 4 2.500 4 M15 4c2.500 0 2.500 1.500 2.500 4s.5 4 3 4c-2.500 0-3 1.500-3 4s0 4-2.500 4"/>'
+    ),
+    "etiquette": (
+        '<path d="M3.500 4h8.500l8.500 8.500-8 8L3.500 12z M8 8.200v.01"/>'
+    ),
+    "dossier": (
+        '<path d="M3.500 5.500h6l2 2.500h9v11h-17z"/>'
+    ),
+    "coche": '<path d="M5 12.500l4.500 4.500L19 7.500"/>',
+}
+
+
+@lru_cache(maxsize=256)
+def _rendu(nom, couleur, epaisseur):
+    svg = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
+        f'stroke="{couleur}" stroke-width="{epaisseur}" stroke-linecap="round" '
+        f'stroke-linejoin="round">{TRACES[nom]}</svg>'
+    )
+    rendu = QSvgRenderer(QByteArray(svg.encode()))
+    rendu.setAspectRatioMode(Qt.AspectRatioMode.KeepAspectRatio)
+    return rendu
+
+
+def dessiner(peintre, nom, zone, couleur, epaisseur=1.7):
+    """Dessine l'icône dans `zone` (QRectF), nette à toute densité d'écran."""
+    peintre.setRenderHint(QPainter.RenderHint.Antialiasing)
+    _rendu(nom, couleur, epaisseur).render(peintre, QRectF(zone))
