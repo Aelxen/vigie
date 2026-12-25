@@ -1,7 +1,7 @@
 import time
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog
 
@@ -10,7 +10,7 @@ from vigie.actions import Bilan
 from vigie.api import ErreurApi, Etape, LimiteAtteinte
 from vigie.demo import ClientDemo
 from vigie.dialogues import (
-    Authentification, DialogueBlocage, DialogueCode, DialogueSignalement, DialogueSuppression,
+    Authentification, DialogueBlocage, DialogueCode, DialogueSignalement, DialogueSuppression, DialogueVersion,
 )
 from vigie.fenetre import Fenetre
 from vigie.reglages import Reglages
@@ -417,3 +417,26 @@ def test_version_a_jour_et_toujours_visible(connexion, f):
     d = connexion[0]()
     attendre(lambda: "est à jour" in d.version.texte.text())
     assert VERSION in d.version.texte.text() and f.bouton_version.text() == VERSION
+
+
+def test_proposition_gardee_dans_la_fenetre(f, monkeypatch):
+    monkeypatch.setattr("vigie.maj.reportees", set())
+    monkeypatch.setattr("vigie.maj.derniere_version", lambda: "99.0")
+    f._verifier_version()
+    attendre(lambda: "99.0" in f.bouton_version.text())
+    assert VERSION in f.bouton_version.text() and f.annonce.isVisible()
+    f.annonce.hide()
+    f._annoncer_version("99.0")
+    assert not f.annonce.isVisible() and "99.0" in f.bouton_version.text()
+
+    f.demo = False
+
+    def repondre():
+        d = f.findChild(DialogueVersion)
+        attendre(lambda: d.version.choix.isVisible())
+        d.version.refus.click()
+        d.accept()
+
+    QTimer.singleShot(0, repondre)
+    f._montrer_version()
+    assert f.bouton_version.text() == VERSION

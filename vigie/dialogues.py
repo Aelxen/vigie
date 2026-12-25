@@ -161,6 +161,7 @@ class CarteVersion(QFrame):
         self._dire(f"Mise à jour non vérifiée : {erreur}.")
 
     def _reporter(self):
+        maj.reportees.add(self.derniere)
         self._dire(f"La version {self.derniere} attendra le prochain lancement.")
 
     def _accepter(self):

@@ -127,6 +127,8 @@ class Fenetre(QMainWindow):
         self.minuterie_fond = self._minuterie(self._completer, 1500)
         self.minuterie_relecture = self._minuterie(self._relire, 60_000)
         self.minuterie_affichage = self._minuterie(self._rafraichir_ages, 10_000)
+        self.minuterie_version = self._minuterie(self._verifier_version, 3_600_000)
+        self._version_annoncee = None
 
     def _minuterie(self, action, delai=None):
         m = QTimer(self)
@@ -141,6 +143,9 @@ class Fenetre(QMainWindow):
         for m in (self.minuterie_flux, self.minuterie_fond, self.minuterie_relecture,
                   self.minuterie_affichage):
             m.start()
+        if not self.demo:
+            self.minuterie_version.start()
+            self._verifier_version()
         self._charger_operateur()
         self._ouvrir_source()
         self._lire_flux()
@@ -1208,7 +1213,24 @@ class Fenetre(QMainWindow):
         if self.demo:
             self.annonce.montrer("Démonstration : les mises à jour ne sont pas vérifiées.")
             return
-        DialogueVersion(self, self.executeur, self._redemarrer).exec()
+        dialogue = DialogueVersion(self, self.executeur, self._redemarrer)
+        dialogue.exec()
+        if dialogue.version.derniere:
+            self._annoncer_version(dialogue.version.derniere)
+
+    def _verifier_version(self):
+        self.executeur.lancer(maj.derniere_version, self._annoncer_version, lambda _: None)
+
+    def _annoncer_version(self, version):
+        """Garde la proposition dans l'en-tête jusqu'à ce que l'opérateur réponde."""
+        proposer = maj.plus_recente(version) and version not in maj.reportees
+        self.bouton_version.genre = "plein" if proposer else "nu"
+        self.bouton_version.changer(
+            texte=f"{VERSION} · {version} disponible" if proposer else VERSION)
+        if proposer and version != self._version_annoncee:
+            self._version_annoncee = version
+            self.annonce.montrer(f"La version {version} de Vigie est disponible.",
+                                 "Voir", self._montrer_version, durable=True)
 
     def _redemarrer(self):
         maj.relancer()

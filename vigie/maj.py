@@ -17,6 +17,7 @@ FICHIER_VERSION = (
 )
 RACINE = Path(__file__).resolve().parent.parent
 LANCEUR = "Vigie.pyw"
+reportees = set()  # versions remises à plus tard, jusqu'à la fermeture de Vigie
 
 
 def _lire_version(texte):
@@ -43,6 +44,7 @@ def derniere_version():
         with urllib.request.urlopen(requete, timeout=10) as r:
             return _lire_version(r.read(10_000).decode("utf-8", "replace"))
     except OSError as e:
+        logging.warning("Recherche de mise à jour : %s", e)
         raise ErreurApi("GitHub ne répond pas") from e
 
 
