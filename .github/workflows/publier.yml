@@ -83,6 +83,8 @@ jobs:
         run: |
           apt-get install --yes ./dist/*.deb
           test -x /usr/bin/vigie
+      - name: Mise à jour du paquet depuis Vigie
+        run: python3 installateur/essayer_paquet.py dist/*.deb
       - uses: actions/upload-artifact@v7
         with:
           name: linux
@@ -102,12 +104,14 @@ jobs:
           name: linux
           path: paquets
       - name: Installation du paquet
-        run: dnf install --assumeyes ./paquets/*.rpm
+        run: dnf install --assumeyes python3 ./paquets/*.rpm
+      - name: Mise à jour du paquet depuis Vigie
+        run: python3 installateur/essayer_paquet.py paquets/*.rpm
       - name: Connexions sécurisées
         run: vigie --diagnostic
       - name: Ouverture dans un bureau X11
         run: |
-          dnf install --assumeyes python3 xorg-x11-server-Xvfb
+          dnf install --assumeyes xorg-x11-server-Xvfb
           QT_QPA_PLATFORM=xcb xvfb-run -a python3 installateur/construire.py --essayer /usr/bin/vigie
 
   publier:

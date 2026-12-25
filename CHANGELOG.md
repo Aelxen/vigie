@@ -2,6 +2,11 @@
 
 Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2.0.0 pour un changement qui modifie les habitudes ou les réglages.
 
+## 1.7.1
+
+- **Mise à jour sous Debian, Ubuntu et Mint** : elle échouait toujours depuis la 1.6.0, à cause d'une option que `apt-get` ne connaît pas. Depuis une version 1.6.0 à 1.7.0, installe celle-ci à la main avec `sudo apt install ./vigie_1.7.1_amd64.deb`.
+- Si une installation échoue sous Linux, Vigie donne la commande à lancer soi-même.
+
 ## 1.7.0
 
 - **Plantages sans fuite** : le système ne copie plus la mémoire de Vigie quand elle plante. Ces copies (`.crash` sous Ubuntu, `.dmp` sous Windows) pouvaient contenir le mot de passe et la session. Si tu en as gardé d'une version plus ancienne, supprime-les et ne les partage pas.

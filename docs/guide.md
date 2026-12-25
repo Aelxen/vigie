@@ -32,7 +32,7 @@ Tout ce que fait Vigie, en détail. Pour l'installer, voir le [README](../README
 | Faite avec `git clone` | `git pull`, sans écraser tes changements locaux |
 | Venue du zip | Les fichiers sont remplacés : tes changements dans le code sont perdus |
 
-Les versions installées avant la 1.5.0 ne savent pas le faire : télécharge la suivante à la main une dernière fois.
+Deux cas demandent une dernière installation à la main : les versions installées avant la 1.5.0, et les paquets `.deb` de la 1.6.0 à la 1.7.0.
 
 `Essayer la demonstration.pyw` ouvre Vigie avec des pages et des comptes inventés, sans contacter Wikipédia. Sous Linux, lance `./vigie.sh --demo`.
 

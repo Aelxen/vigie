@@ -115,11 +115,26 @@ def test_installable_selon_la_copie(tmp_path, monkeypatch):
     assert maj.installable()
 
 
-def test_mot_de_passe_refuse(tmp_path, monkeypatch):
-    monkeypatch.setattr(maj.subprocess, "run",
-                        lambda *a, **k: subprocess.CompletedProcess(a, 126, b"", b""))
-    with pytest.raises(ErreurApi, match="annulée"):
-        maj._installer_paquet(tmp_path / "x.deb")
+def test_echec_du_paquet_donne_la_commande(tmp_path, monkeypatch):
+    commandes, code = [], [126]
+
+    def lancer(commande, **_):
+        commandes.append(commande)
+        return subprocess.CompletedProcess(commande, code[0], b"", b"refus")
+
+    monkeypatch.setattr(maj.subprocess, "run", lancer)
+    fichier = tmp_path / "x.deb"
+    with pytest.raises(ErreurApi, match="annulée") as e:
+        maj._installer_paquet(fichier)
+    assert f"sudo apt-get install {fichier}" in str(e.value)
+    code[0] = 100
+    with pytest.raises(ErreurApi, match="pas pu") as e:
+        maj._installer_paquet(fichier)
+    assert f"sudo apt-get install {fichier}" in str(e.value)
+    code[0] = 0
+    maj._installer_paquet(fichier)
+    # apt-get refuse --assumeyes, l'écriture de dnf.
+    assert commandes[-1] == ["pkexec", "apt-get", "install", "-y", str(fichier)]
 
 
 def test_copie_venue_du_zip(tmp_path, monkeypatch):

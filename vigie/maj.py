@@ -187,17 +187,21 @@ def ouvrir_installateur(fichier, processus):
 
 def _installer_paquet(fichier):
     programme = _gestionnaire()[1]
+    # Le fichier reste en place après un échec : la commande marche telle quelle.
+    a_la_main = f"À la main, dans un terminal : sudo {programme} install {fichier}"
     try:
-        r = subprocess.run(["pkexec", programme, "install", "--assumeyes", str(fichier)],
+        # -y est la seule écriture commune à apt-get et à dnf.
+        r = subprocess.run(["pkexec", programme, "install", "-y", str(fichier)],
                            capture_output=True, timeout=900, stdin=subprocess.DEVNULL,
                            env=_environnement())
     except (OSError, subprocess.TimeoutExpired) as e:
-        raise ErreurApi("Le paquet n'a pas pu être installé") from e
+        raise ErreurApi(f"Le paquet n'a pas pu être installé. {a_la_main}") from e
     if r.returncode in (126, 127):  # mot de passe refusé, ou demande fermée
-        raise ErreurApi("Installation annulée : le mot de passe d'administrateur est nécessaire")
+        raise ErreurApi("Installation annulée : le mot de passe d'administrateur est "
+                        f"nécessaire. {a_la_main}")
     if r.returncode:
         logging.warning("%s : %s", programme, r.stderr.decode("utf-8", "replace"))
-        raise ErreurApi("Le paquet n'a pas pu être installé. Détails dans vigie.log")
+        raise ErreurApi(f"Le paquet n'a pas pu être installé, détails dans vigie.log. {a_la_main}")
 
 
 def _environnement():

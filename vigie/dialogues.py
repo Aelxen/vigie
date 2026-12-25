@@ -214,7 +214,10 @@ class CarteVersion(QFrame):
     def _installation_ratee(self, erreur):
         self.occuper(False)
         self.manuel.show()
-        self._dire(f"{erreur}.", "eleve", True)
+        self.texte.setTextInteractionFlags(  # pour copier la commande proposée
+            Qt.TextInteractionFlag.TextSelectableByMouse)
+        texte = str(erreur)  # un point final serait copié avec la commande
+        self._dire(texte if " : sudo " in texte else f"{texte}.", "eleve", True)
 
 
 class DialogueVersion(Dialogue):
