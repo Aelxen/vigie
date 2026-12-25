@@ -30,7 +30,7 @@ class Wiki:
         self.versions = [self.version(12, 11, "Vandale"), self.version(11, 10, "Vandale"),
                          self.version(10, 9, "Sage")]
         self.code_demande, self.panne = None, None
-        self.contenus, self.existantes = {}, set()
+        self.contenus, self.existantes, self.protections = {}, set(), []
         self.jeton_valide = "bon+\\"
 
     @staticmethod
@@ -73,7 +73,8 @@ class Wiki:
             return {"query": {"pages": [{"revisions": [
                 {"slots": {"main": {"content": self.discussion}}}]}]}}, None
         if p.get("prop") == "info":
-            return {"query": {"pages": [{"missing": p["titles"] not in self.existantes}]}}, None
+            return {"query": {"pages": [{"missing": p["titles"] not in self.existantes,
+                                         "protection": self.protections}]}}, None
         if p.get("rvprop") == "content":
             return {"query": {"pages": [{"revisions": [
                 {"slots": {"main": {"content": self.contenus.get(p["titles"], "")}}}]}]}}, None
@@ -86,7 +87,7 @@ class Wiki:
         self.ecritures.append(p)
         if action == "rollback":
             return {"rollback": {"revid": 13}}, None
-        if action in ("delete", "block"):
+        if action in ("delete", "block", "protect"):
             return {action: {}}, None
         return {"edit": {"result": "Success", "newrevid": 14}}, None
 
@@ -182,7 +183,7 @@ def test_sans_connexion_rien_ne_part(wiki):
     with pytest.raises(api.ErreurApi, match="Connecte-toi"):
         api.Client("Exemple").ecrire("rollback", title="Phare", user="Vandale")
     with pytest.raises(ValueError):
-        api.Client("Exemple").ecrire("protect", title="Phare")
+        api.Client("Exemple").ecrire("userrights", user="Vandale")
 
 
 # --- actions ------------------------------------------------------------------

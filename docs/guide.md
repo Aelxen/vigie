@@ -40,11 +40,22 @@ Deux cas demandent une dernière installation à la main : les versions install�
 
 La fenêtre d'authentification s'affiche à chaque ouverture et attend ta validation. Coche « Se souvenir de mon nom et de mon mot de passe » pour les retrouver préremplis. La fermer sans rien choisir quitte Vigie. Pour changer de compte ou te déconnecter, clique sur ton nom en haut à droite. La déconnexion ne touche pas à la session de ton navigateur.
 
+### Avec le navigateur
+
+« Se connecter avec le navigateur » ouvre la page d'autorisation de Wikimedia (OAuth 2.0). Vigie ne voit pas ton mot de passe, et n'obtient que les droits affichés sur cette page.
+
+- **Validation en attente :** tant que les administrateurs OAuth n'ont pas validé Vigie, seul le compte qui l'a enregistrée peut s'en servir.
+- L'accès dure 4 heures et reste en mémoire : il n'est écrit nulle part. Vigie te propose ensuite de te reconnecter.
+- La réponse arrive sur `http://127.0.0.1:47815`, une adresse de ton ordinateur que Vigie n'écoute que pendant la connexion.
+- Pour retirer l'accès, passe par [Spécial:OAuthManageMyGrants](https://meta.wikimedia.org/wiki/Special:OAuthManageMyGrants).
+
+### Avec un mot de passe
+
 Deux identifiants sont possibles : ton compte normal, avec double authentification si besoin, ou un mot de passe de robot, sous la forme `Compte@robot`.
 
 Le mot de passe est gardé dans le Gestionnaire d'identification de Windows ou, sous Linux, dans le trousseau de clés du bureau (GNOME, KDE…). Vigie ne l'écrit jamais elle-même dans un fichier. Sans trousseau, elle le redemande à chaque ouverture. Les clés de sécurité ne sont pas prises en charge : utilise alors un mot de passe de robot.
 
-Un mot de passe de robot se crée sur [Spécial:BotPasswords](https://fr.wikipedia.org/wiki/Special:BotPasswords). Coche « Modifier des pages existantes », « Créer, modifier et déplacer des pages » et « Révoquer des modifications sur des pages ». Pour un compte administrateur, ajoute « Supprimer les pages, les révisions et les entrées du journal » et « Bloquer et débloquer des utilisateurs ».
+Un mot de passe de robot se crée sur [Spécial:BotPasswords](https://fr.wikipedia.org/wiki/Special:BotPasswords). Coche « Modifier des pages existantes », « Créer, modifier et déplacer des pages » et « Révoquer des modifications sur des pages ». Pour un compte administrateur, ajoute « Supprimer les pages, les révisions et les entrées du journal » « Bloquer et débloquer des utilisateurs » et « Protéger et déprotéger des pages ».
 
 L'adresse de ta page utilisateur accompagne chaque requête, car Wikimedia limite à 10 requêtes par minute les outils sans contact. Sans nom, Vigie fonctionne au ralenti.
 
@@ -60,6 +71,7 @@ Vigie démarre en mode **Essai** : elle décrit chaque action sans rien publier.
 | L | Avertir sans révoquer, par exemple si quelqu'un a déjà annulé |
 | N | Accueillir un nouveau compte |
 | S | Supprimer une nouvelle page, ou demander sa suppression |
+| Maj+P | Protéger la page, ou demander sa protection |
 | Maj+B | Renvoyer un article au brouillon de son créateur |
 | B | Bloquer le compte, ou le signaler aux administrateurs |
 
@@ -102,6 +114,16 @@ Le bouton « Filtres » permet de n'afficher que les nouvelles pages. S ouvre le
 - Sans ce droit, Vigie pose {{Suppression Immédiate}} et inscrit la page sur [Wikipédia:Demande de suppression immédiate](https://fr.wikipedia.org/wiki/Wikipédia:Demande_de_suppression_immédiate).
 - S ne vaut que pour une page créée par le compte affiché, et rien ne part si elle a changé depuis son affichage.
 - Pour les motifs G1, G2, G3, G11 et A11, Vigie propose de prévenir le créateur.
+
+### Protection
+
+Maj+P lit la protection en place, puis propose un niveau, une durée et un motif, repris des listes de frwiki.
+
+- Le niveau vaut pour la modification et le renommage. Si la page n'existe plus, il vaut pour sa création.
+- Une page déjà protégée peut aussi être déprotégée. Rien ne part si sa protection a changé entre-temps.
+- Vigie n'ajoute pas le cadenas dans l'article : un robot s'en charge d'habitude.
+- Une protection en cascade se règle sur frwiki.
+- Sans le droit de protéger, Vigie inscrit la page sur [Wikipédia:Demande de protection de page](https://fr.wikipedia.org/wiki/Wikipédia:Demande_de_protection_de_page), sauf si une demande y attend déjà.
 
 ### Renvoi au brouillon
 
@@ -294,7 +316,7 @@ cd vigie
 | Fichier | Rôle |
 | --- | --- |
 | `vigie/api.py` | Requêtes, connexion, limites de débit |
-| `vigie/oauth.py` | Connexion par le navigateur (OAuth 2.0), proposée une fois l'identifiant de l'application renseigné |
+| `vigie/oauth.py` | Connexion par le navigateur (OAuth 2.0) |
 | `vigie/actions.py` | Révocation, annulation et messages |
 | `vigie/moderation.py` | Suppression, blocage et signalement |
 | `Vigie.pyw` | Démarrage : installation des composants et fenêtre d'avancement |

@@ -11,8 +11,9 @@ from .actions import Message, motif_libre, texte_libre
 from .composants import Bouton, Case, Choix, Icone, cadre, etiquette
 from .modele import AUTEUR_MASQUE, lire_date
 from .moderation import (
-    DUREE_TEMPORAIRE, DUREES, MOTIFS_BLOCAGE, MOTIFS_BROUILLON, Critere, DemandeBlocage,
-    critere_libre, criteres, message_blocage, message_suppression, motif_complet,
+    AUCUN, DUREE_TEMPORAIRE, DUREES, DUREES_PROTECTION, MOTIFS_BLOCAGE, MOTIFS_BROUILLON,
+    MOTIFS_CREATION, MOTIFS_PROTECTION, NIVEAUX, PAGE_PROTECTION, Critere, DemandeBlocage,
+    DemandeProtection, critere_libre, criteres, decrire_protections, message_blocage, message_suppression, motif_complet,
 )
 
 ROBOTS = "https://fr.wikipedia.org/wiki/Special:BotPasswords"
@@ -276,14 +277,18 @@ class Authentification(Dialogue):
         self.corps.insertSpacing(1, 4)
 
         self.demande = None  # autorisation attendue du navigateur
-        self.navigateur = Bouton("Se connecter avec le navigateur", "compte", genre="plein")
+        self.navigateur = Bouton("Se connecter avec le navigateur", "compte",
+                                 genre="plein" if oauth.VALIDEE else "secondaire")
         self.navigateur.clicked.connect(self._autoriser)
         self.par_navigateur = bool(oauth.APPLICATION)
         if self.par_navigateur:
             self.corps.addWidget(self.navigateur)
             self.corps.addWidget(etiquette(
                 "La page de Wikimedia te demande ton accord. Vigie ne voit pas ton mot de passe, "
-                "et les clés de sécurité fonctionnent.", "petit", True))
+                "et les clés de sécurité fonctionnent." if oauth.VALIDEE else
+                "En attente de validation par Wikimedia : pour l'instant, seul le compte qui a "
+                "enregistré Vigie peut s'en servir. Utilise sinon ton mot de passe.",
+                "petit", True))
             self.corps.addSpacing(4)
             self.corps.addWidget(etiquette("Ou avec un mot de passe", "discret"))
         self.saisie = self.champ("Nom d'utilisateur, ou Compte@robot", reglages.utilisateur)
@@ -314,9 +319,10 @@ class Authentification(Dialogue):
         self.boutons("Consulter sans connexion", "Se connecter")
         self.refus.clicked.disconnect()
         self.refus.clicked.connect(self._refuser)
-        if self.par_navigateur:
+        principal = self.par_navigateur and oauth.VALIDEE
+        if principal:
             self.accord.genre = "secondaire"  # un seul bouton principal
-        if self.par_navigateur and not self.prerempli:
+        if principal and not self.prerempli:
             self.navigateur.setFocus()
         else:
             (self.mot_de_passe if self.nom() else self.saisie).setFocus()
@@ -571,6 +577,101 @@ class DialogueBrouillon(Dialogue):
         self.precision.setPlaceholderText("Écris le motif" if libre else "Précision, facultative")
         self.accord.setEnabled(bool(self.motif()))
         self.ajuster()
+
+    def accept(self):
+        if self.motif():
+            super().accept()
+
+
+class DialogueProtection(Dialogue):
+    """Niveau, durée et motif d'une protection. Rien n'est présélectionné sauf le niveau."""
+
+    def __init__(self, parent, page, creation, vues, essai):
+        super().__init__(parent, "Protection", f"Protéger la création de «\u00a0{page}\u00a0»"
+                         if creation else f"Protéger «\u00a0{page}\u00a0»")
+        self.page, self.creation, self.vues = page, creation, vues
+        if vues:
+            self.corps.addWidget(etiquette(
+                f"Déjà en place : {decrire_protections(vues)}. Ton choix la remplacera.",
+                "moyen", True))
+        niveaux = NIVEAUX + ([("Retirer la protection", AUCUN)] if vues else [])
+        self.niveau = Choix(niveaux, valeur=NIVEAUX[1 if creation else 0][1])
+        self.niveau.setAccessibleName("Niveau")
+        self.duree = Choix([(d[0], d) for d in DUREES_PROTECTION], "Choisis une durée")
+        self.motif = Choix([*(MOTIFS_CREATION if creation else MOTIFS_PROTECTION),
+                            ("Autre motif…", "autre")], "Choisis un motif")
+        for w in (self.niveau, self.duree, self.motif):
+            self.corps.addWidget(w)
+        self.precision = self.champ("Précision, facultative")
+        self.corps.addWidget(etiquette(
+            "Le niveau vaut pour la création." if creation
+            else "Le niveau vaut pour la modification et le renommage. Un robot ajoute d'habitude "
+            "le cadenas dans l'article.", "discret", True))
+        self.pied(essai)
+        self.boutons("Ne rien faire", "Protéger")
+        for signal in (self.niveau.currentIndexChanged, self.duree.currentIndexChanged,
+                       self.motif.currentIndexChanged, self.precision.textChanged):
+            signal.connect(self._changer)
+        self._changer()
+
+    def demande(self):
+        """DemandeProtection choisie, ou None si elle est incomplète."""
+        retirer = self.niveau.currentData() == AUCUN
+        duree = self.duree.currentData()
+        choisi = "autre" if retirer else self.motif.currentData()
+        if not choisi or not (duree or retirer):
+            return None
+        try:
+            motif = (texte_libre(self.precision.text()) if choisi == "autre"
+                     else motif_complet(choisi, self.precision.text()))
+        except ValueError:
+            return None
+        return DemandeProtection(self.page, self.creation, self.niveau.currentData(),
+                                 duree or DUREES_PROTECTION[-1], motif, self.vues)
+
+    def _changer(self, *_):
+        retirer = self.niveau.currentData() == AUCUN
+        self.duree.setEnabled(not retirer)
+        self.motif.setEnabled(not retirer)
+        self.precision.setPlaceholderText(
+            "Écris le motif" if retirer or self.motif.currentData() == "autre"
+            else "Précision, facultative")
+        self.accord.changer(texte="Retirer" if retirer else "Protéger")
+        self.accord.setEnabled(self.demande() is not None)
+
+    def accept(self):
+        if self.demande():
+            super().accept()
+
+
+class DialogueDemandeProtection(Dialogue):
+    """Demande de protection aux administrateurs."""
+
+    def __init__(self, parent, page, essai):
+        super().__init__(parent, "Protection", f"Demander la protection de «\u00a0{page}\u00a0»")
+        self.corps.addWidget(etiquette(f"La demande ira sur {PAGE_PROTECTION}.", "discret", True))
+        self.choix = Choix([*MOTIFS_PROTECTION[:4], ("Autre motif…", "autre")], "Choisis un motif")
+        self.corps.addWidget(self.choix)
+        self.precision = self.champ("Précision, facultative")
+        self.pied(essai)
+        self.boutons("Ne rien faire", "Demander")
+        self.choix.currentIndexChanged.connect(self._changer)
+        self.precision.textChanged.connect(self._changer)
+        self._changer()
+
+    def motif(self):
+        choisi, precision = self.choix.currentData(), self.precision.text()
+        try:
+            if choisi == "autre":
+                return texte_libre(precision)
+            return choisi and motif_complet(choisi, precision)
+        except ValueError:
+            return None
+
+    def _changer(self, *_):
+        self.precision.setPlaceholderText(
+            "Écris le motif" if self.choix.currentData() == "autre" else "Précision, facultative")
+        self.accord.setEnabled(bool(self.motif()))
 
     def accept(self):
         if self.motif():

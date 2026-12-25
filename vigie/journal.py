@@ -113,7 +113,7 @@ def decrire(p):
         return "connexion au compte"
     cible = titre or p.get("user") or ""
     nom = {"edit": "publication sur", "rollback": "révocation sur", "delete": "suppression de",
-           "block": "blocage de"}.get(action)
+           "block": "blocage de", "protect": "protection de"}.get(action)
     return f"{nom} « {cible} »" if nom else f"requête « {action} »"
 
 

@@ -1,20 +1,22 @@
-"""Suppression de pages et blocage de comptes, ou leur demande aux administrateurs.
+"""Suppression et protection de pages, blocage de comptes, ou leur demande aux administrateurs.
 
 Les motifs reprennent les listes de frwiki : MediaWiki:Deletereason-dropdown,
-MediaWiki:Ipbreason-dropdown et {{Suppression Immédiate}}.
+MediaWiki:Ipbreason-dropdown, MediaWiki:Protect-dropdown et {{Suppression Immédiate}}.
 """
 
 import ipaddress
+import re
 from dataclasses import dataclass
 
 from . import source
 from .actions import Bilan, Message, message_vandalisme, texte_libre
 from .api import ErreurApi
 from .messages import completer
-from .modele import AUTEUR_MASQUE, Avertissements, Modification, Serie
+from .modele import AUTEUR_MASQUE, Avertissements, Modification, Serie, lire_date
 
 PAGE_SUPPRESSION = "Wikipédia:Demande de suppression immédiate"
 PAGE_VANDALISME = "Wikipédia:Vandalisme en cours"
+PAGE_PROTECTION = "Wikipédia:Demande de protection de page"
 INDEFINI = "infinite"
 
 
@@ -326,6 +328,129 @@ def renvoyer_au_brouillon(client, demande, droits, essai):
         return Bilan(f"{fait}. La suppression de la redirection n'a pas pu être demandée : {e}.",
                      incident=True, page=titre)
     return Bilan(fait + ", suppression de la redirection demandée.", page=titre)
+
+
+# --- protection ---------------------------------------------------------------
+
+NIVEAUX = [  # libellé, valeur pour l'API
+    ("Semi-protection (comptes récents exclus)", "autoconfirmed"),
+    ("Semi-protection étendue (autopatrouillés)", "editextendedsemiprotected"),
+    ("Protection complète (administrateurs)", "sysop"),
+]
+NOMS_NIVEAUX = {"autoconfirmed": "semi-protection", "sysop": "protection complète",
+                "editextendedsemiprotected": "semi-protection étendue"}
+AUCUN = "all"  # valeur de l'API qui retire la protection
+DUREES_PROTECTION = [  # MediaWiki:Protect-expiry-options
+    ("1 heure", "1 hour"), ("1 jour", "1 day"), ("3 jours", "3 days"), ("1 semaine", "1 week"),
+    ("2 semaines", "2 weeks"), ("1 mois", "1 month"), ("3 mois", "3 months"),
+    ("6 mois", "6 months"), ("1 an", "1 year"), ("Indéfiniment", INDEFINI),
+]
+MOTIFS_PROTECTION = [
+    ("Vandalisme récurrent", "[[Wikipédia:Vandalisme|Vandalisme récurrent]]"),
+    ("Spam insistant", "[[Wikipédia:Spam|Spam insistant]]"),
+    ("Guerre d'édition", "[[Wikipédia:Guerre d'édition|Guerre d'édition]]"),
+    ("Ajouts non sourcés récurrents",
+     "Ajouts [[Wikipédia:Citez vos sources|non sourcés]] récurrents"),
+    ("Modèle ou module très utilisé", "Modèle ou module très utilisé"),
+    ("Page personnelle d'un utilisateur bloqué ou banni",
+     "Page personnelle d'un utilisateur [[Wikipédia:Blocage en écriture|bloqué indéfiniment]] ou "
+     "[[Wikipédia:Bannissement|banni]]"),
+    ("Page cible d'un utilisateur bloqué ou banni",
+     "Page cible d'un utilisateur [[Wikipédia:Blocage en écriture|bloqué indéfiniment]] ou "
+     "[[Wikipédia:Bannissement|banni]]"),
+    ("Élection, arbitrage ou vote clos", "Élection, arbitrage ou vote clos"),
+    ("À la demande du contributeur, sur sa page",
+     "À la demande d'un contributeur concernant sa propre page utilisateur"),
+]
+MOTIFS_CREATION = [
+    ("Recréation après un débat d'admissibilité",
+     "Recréation d'une page supprimée suite à [[Wikipédia:Débat d'admissibilité|une discussion "
+     "concernant son admissibilité]]"),
+    ("Recréation d'une page hors critères d'admissibilité",
+     "Recréation d'une page manifestement [[Aide:Admissibilité d'un article|hors critères "
+     "d'admissibilité]]"),
+    ("Recréation d'une page aberrante", "Recréation d'une page manifestement aberrante"),
+]
+
+
+@dataclass(frozen=True)
+class DemandeProtection:
+    page: str
+    creation: bool  # la page n'existe plus : c'est sa création qui est protégée
+    niveau: str  # valeur de NIVEAUX, ou AUCUN
+    duree: tuple  # élément de DUREES_PROTECTION, sans effet avec AUCUN
+    motif: str
+    vues: dict  # protections montrées à l'opérateur
+
+
+def decrire_protections(protections):
+    """Phrase courte sur les protections en place, ou une chaîne vide."""
+    noms = {"edit": "modification", "move": "renommage", "create": "création", "upload": "import"}
+    groupes = {}
+    for genre, regle in protections.items():
+        groupes.setdefault(regle, []).append(noms.get(genre, genre))
+    phrases = []
+    for (niveau, fin), genres in groupes.items():
+        fin = ("sans date de fin" if fin.startswith("infini")
+               else f"jusqu'au {lire_date(fin):%d/%m/%Y}")
+        phrases.append(f"{NOMS_NIVEAUX.get(niveau, niveau)} ({' et '.join(genres)}), {fin}")
+    return " ; ".join(phrases)
+
+
+def proteger(client, demande, essai):
+    """Protège la page, modifie sa protection ou la retire."""
+    page, retirer = demande.page, demande.niveau == AUCUN
+    if source.protections(client, page) != demande.vues:
+        raise ErreurApi("La protection a changé entre-temps, rien n'a été publié")
+    if source.existe(client, page) == demande.creation:
+        raise ErreurApi("La page a été recréée, rien n'a été publié" if demande.creation
+                        else "La page n'existe plus")
+    regles = {genre: (demande.niveau, demande.duree[1])
+              for genre in (("create",) if demande.creation else ("edit", "move"))}
+    # L'API retire toute protection qui n'est pas répétée.
+    regles.update({g: r for g, r in demande.vues.items()
+                   if g not in regles and (g == "create") == demande.creation})
+    duree = "" if retirer else (" indéfiniment" if demande.duree[1] == INDEFINI
+                                else f" pour {demande.duree[0]}")
+    nom = "" if retirer else NOMS_NIVEAUX[demande.niveau]
+    if essai:
+        quoi = "Retrait de la protection" if retirer else nom[0].upper() + nom[1:]
+        return Bilan(f"Essai, rien n'est publié. {quoi} de «\u00a0{page}\u00a0»{duree}.")
+    client.ecrire(
+        "protect", title=page, reason=demande.motif,
+        protections="|".join(f"{g}={niveau}" for g, (niveau, _) in regles.items()),
+        expiry="|".join(INDEFINI if niveau == AUCUN else fin for niveau, fin in regles.values()))
+    if retirer:
+        return Bilan(f"«\u00a0{page}\u00a0» n'est plus protégée.")
+    quoi = "La création de " if demande.creation else ""
+    return Bilan(f"{quoi}«\u00a0{page}\u00a0» est protégée{duree} ({nom}).")
+
+
+def _protection_demandee(wikicode, page):
+    """Vrai si une demande sur cette page attend encore une réponse."""
+    for section in re.split(r"^(?===[^=])", wikicode, flags=re.M):
+        titre, _, corps = section.partition("\n")
+        titre = titre.replace("_", " ")
+        if (re.search(r"[|=\[:]\s*" + re.escape(page) + r"\s*[}|\]]", titre)
+                and not re.search(r"\|\s*statut\s*=\s*(oui|fait|non)\b", corps)):
+            return True
+    return False
+
+
+def demander_protection(client, page, motif, essai):
+    """Inscrit la page sur « Demande de protection de page », avec {{DPP début}}."""
+    if _protection_demandee(source.contenu(client, PAGE_PROTECTION), page):
+        raise ErreurApi(f"Une demande est déjà en attente sur {PAGE_PROTECTION}")
+    if essai:
+        return Bilan(f"Essai, rien n'est publié. Demande de protection de «\u00a0{page}\u00a0» sur "
+                     f"{PAGE_PROTECTION}.")
+    client.ecrire(
+        "edit", title=PAGE_PROTECTION, section="new", sectiontitle=f"{{{{a'|1={page}}}}}",
+        summary=f"Demande de protection pour [[:{page}]]",
+        text="{{DPP début|statut=|date=<!--~~~~~-->}}\n"
+             "<!-- Ne pas modifier la ligne qui précède -->\n\n"
+             f"{motif}\n\n~~~~<!-- Ne pas modifier la ligne qui suit -->\n{{{{DPP fin}}}}")
+    return Bilan(f"Protection de «\u00a0{page}\u00a0» demandée sur {PAGE_PROTECTION}.")
 
 
 # --- blocage ------------------------------------------------------------------

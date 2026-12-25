@@ -28,8 +28,9 @@ from .composants import Annonce, BarreOnglets, Bouton, Flot, Icone, Point, Puce,
 from .console import Console
 from .configuration import configurer
 from .dialogues import (
-    ROBOTS, Authentification, DialogueBlocage, DialogueMotif, DialogueSignalement,
-    DialogueBrouillon, DialogueSuppression, DialogueVersion, Fugace, confirmer,
+    ROBOTS, Authentification, DialogueBlocage, DialogueBrouillon, DialogueDemandeProtection,
+    DialogueMotif, DialogueProtection, DialogueSignalement, DialogueSuppression, DialogueVersion,
+    Fugace, confirmer,
 )
 from .diff import en_html
 from .direct import SOURCES
@@ -40,7 +41,7 @@ from .modele import AUTEUR_MASQUE, Auteur, Avertissements
 from .panneaux import Atelier
 from .moderation import (
     DemandeBrouillon, DemandeSuppression, Signalement, bloquer, createur, refus_brouillon,
-    renvoyer_au_brouillon, signaler, supprimer,
+    demander_protection, proteger, renvoyer_au_brouillon, signaler, supprimer,
 )
 from .outils import Acte, DialogueActes, DialogueApercu, DialogueProbleme, DialogueSuivis
 from .suivis import Suivis
@@ -55,7 +56,8 @@ LIBELLES = {  # sous les icônes de la barre
     "precedente": "Précédente", "suivante": "Suivante", "relue": "Relue", "onglet": "Onglet",
     "revoquer": "Révoquer", "avertir": "Avertir", "motiver": "Motif",
     "discussion": "Discussion", "contributions": "Contributions",
-    "bloquer": "Bloquer", "brouillon": "Brouillon", "supprimer": "Supprimer",
+    "bloquer": "Bloquer", "brouillon": "Brouillon", "proteger": "Protéger",
+    "supprimer": "Supprimer",
     "diff": "Diff", "article": "Article", "historique": "Historique", "recharger": "Actualiser",
 }
 PLACE_ETAT = 90  # largeur gardée pour « En direct »
@@ -84,6 +86,7 @@ RACCOURCIS = [
     ("N", "Accueillir un nouveau compte"),
     ("S", "Supprimer une nouvelle page, ou demander sa suppression"),
     ("Maj+B", "Renvoyer un article au brouillon de son créateur"),
+    ("Maj+P", "Protéger la page, ou demander sa protection"),
     ("B", "Bloquer le compte, ou le signaler aux administrateurs"),
     ("I", "Ignorer ce compte jusqu'à la fermeture"),
     ("V", "Diff côte à côte ou sur une colonne"),
@@ -355,6 +358,7 @@ class Fenetre(QMainWindow):
             ("historique", "Ouvrir l'historique", self._action("H"), "H", "historique"),
             ("supprimer", "Supprimer la page", self._action("S"), "S", "corbeille"),
             ("brouillon", "Renvoyer au brouillon", self._action("Maj+B"), "Maj+B", "brouillon"),
+            ("proteger", "Protéger la page…", self._action("Maj+P"), "Maj+P", "proteger"),
             ("contributions", "Ouvrir ses contributions", self._action("U"), "U", "liste"),
             ("discussion", "Ouvrir sa discussion", self._action("T"), "T", "discussion"),
             ("ignorer", "Ignorer jusqu'à la fermeture", self._action("I"), "I", "ignorer"),
@@ -417,7 +421,7 @@ class Fenetre(QMainWindow):
              "suivis",
              *(() if self.demo else (sources,)))
         menu("&Modification", "revoquer", "avertir", motifs, None, "apercu", None, "diff", "recharger")
-        menu("&Page", "article", "historique", None, "suivre_page", "brouillon", "supprimer")
+        menu("&Page", "article", "historique", None, "suivre_page", "brouillon", "proteger", "supprimer")
         menu("&Contributeur", "contributions", "discussion", None, "message", "accueillir", None,
              "suivre_compte", "ignorer", "bloquer")
         menu("&Affichage", "cote_a_cote", "console", "libelles", "sombre", None,
@@ -429,7 +433,7 @@ class Fenetre(QMainWindow):
         barre, h = cadre("panneau", (8, 4, 8, 4), 2, horizontal=True)
         self.icones, self.groupes_icones = {}, []
         for groupe in (("precedente", "suivante", "relue", "onglet"), ("revoquer", "avertir", "motiver"),
-                       ("discussion", "contributions", "bloquer"), ("brouillon", "supprimer"),
+                       ("discussion", "contributions", "bloquer"), ("brouillon", "proteger", "supprimer"),
                        ("diff", "article", "historique", "recharger")):
             if self.icones:
                 h.addSpacing(6)
@@ -522,7 +526,11 @@ class Fenetre(QMainWindow):
                  "Supprimer" if supprimer else "Demander")
         bloquer = "Bloquer" if not identifie or self._peut("block") else "Signaler"
         c.nommer("bloquer", bloquer, bloquer)
+        proteger = not identifie or self._peut("protect")
+        c.nommer("proteger", "Protéger la page" if proteger else "Demander la protection",
+                 "Protéger" if proteger else "Protection")
         c.permettre(
+            proteger=agir and (proteger or not m.supprimee),
             vider=self.modele.lignes, precedente=self.parcours, suivante=m or self.modele.lignes,
             relue=m, onglet=m and not self.onglet, fermer_onglet=self.onglet,
             revoquer=possible, avertir=possible, motiver=possible,
@@ -714,6 +722,7 @@ class Fenetre(QMainWindow):
             "S": self._supprimer,
             "K": self._marquer_relue,
             "Maj+B": self._renvoyer_au_brouillon,
+            "Maj+P": self._proteger,
             "B": lambda: self._bloquer(m()),
             "connexion": self._demander_compte,
         }[touche]
@@ -742,6 +751,7 @@ class Fenetre(QMainWindow):
         lier("Shift+U", lambda: self._suivre("comptes"), True)
         lier("Shift+A", lambda: self._suivre("pages"), True)
         lier("Shift+B", self._action("Maj+B"), True)
+        lier("Shift+P", self._action("Maj+P"), True)
         for t in "DAHUTIREMLNSBK":
             lier(t, self._action(t), True)
 
@@ -1503,7 +1513,8 @@ class Fenetre(QMainWindow):
             self._demander_compte()
             return False
         if "sysop" in self.operateur.groupes and not self._peut(droit):
-            nom = {"delete": "supprimer", "block": "bloquer", "move": "renommer une page"}[droit]
+            nom = {"delete": "supprimer", "block": "bloquer", "move": "renommer une page",
+                   "protect": "protéger une page"}[droit]
             if self.client.par_navigateur:
                 self.annonce.montrer(
                     f"La connexion par le navigateur ne permet pas de {nom}. Connecte-toi avec "
@@ -1565,6 +1576,57 @@ class Fenetre(QMainWindow):
         self._publier(lambda: renvoyer_au_brouillon(self.client, demande, droits, essai),
                       lambda bilan: self._action_faite(m, bilan),
                       lambda erreur: self._action_en_echec(m, erreur))
+
+    def _proteger(self):
+        """Lit la protection en place, puis demande laquelle poser."""
+        m = self.courante
+        if not self._autorise("protect") or not m:
+            return
+        if not self._peut("protect"):
+            if m.supprimee:
+                self.annonce.montrer("Cette page n'existe plus.")
+                return
+            essai = self.demo or self.reglages.essai
+            boite = DialogueDemandeProtection(self, m.page, essai)
+            if boite.exec() == QDialog.DialogCode.Accepted:
+                motif = boite.motif()
+                self._publier_protection(
+                    m, lambda: demander_protection(self.client, m.page, motif, essai))
+            return
+
+        def lire():
+            return source.protections(self.client, m.page), not source.existe(self.client, m.page)
+
+        self.executeur.lancer(
+            lire, lambda lu: self._choisir_protection(m, *lu),
+            lambda e: self.annonce.montrer(f"«\u00a0{m.page}\u00a0» : {e}."), priorite=4)
+
+    def _choisir_protection(self, m, vues, creation):
+        # L'opérateur a pu passer à autre chose ou ouvrir une boîte pendant la lecture.
+        if self.courante is not m or QApplication.activeModalWidget() or not self._peut("protect"):
+            return
+        essai = self.demo or self.reglages.essai
+        boite = DialogueProtection(self, m.page, creation, vues, essai)
+        if boite.exec() == QDialog.DialogCode.Accepted:
+            demande = boite.demande()
+            self._publier_protection(m, lambda: proteger(self.client, demande, essai))
+
+    def _publier_protection(self, m, fonction):
+        lien = {"title": "Spécial:Journal/protect", "page": m.page}
+
+        def fait(bilan):
+            self._actions_encours -= 1
+            self._noter_bilan(bilan, **lien)
+            self.annonce.montrer(bilan.texte, durable=bilan.incident)
+
+        def echec(erreur):
+            self._actions_encours -= 1
+            texte = f"«\u00a0{m.page}\u00a0» : {erreur}."
+            journal.noter("Action", texte, "eleve")
+            self._noter_acte(texte, True, **lien)
+            self.annonce.montrer(texte, "Journal", lambda: self._ouvrir(**lien), durable=True)
+
+        self._publier(fonction, fait, echec)
 
     def _bloquer(self, m):
         if not self._autorise("block") or not m or m.auteur == AUTEUR_MASQUE:

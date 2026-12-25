@@ -42,7 +42,7 @@ def actives(f):
 def test_icones_grisees_selon_la_situation(f):
     assert actives(f) == {"suivante", "recharger"}
     navigation = {"suivante", "relue", "onglet", "diff", "article", "historique", "recharger", "contributions",
-                  "discussion", "bloquer"}
+                  "discussion", "bloquer", "proteger"}
     ouvrir(f, "Rivière Aubrette")
     assert actives(f) == navigation | {"revoquer", "avertir", "motiver"}
     assert f.menu_motifs.menuAction().isEnabled()
@@ -51,7 +51,7 @@ def test_icones_grisees_selon_la_situation(f):
     assert not f.menu_motifs.menuAction().isEnabled()
     f.client.connecte = False
     f._actualiser_commandes()
-    assert actives(f) == navigation - {"bloquer"}
+    assert actives(f) == navigation - {"bloquer", "proteger"}
 
 
 def test_noms_selon_les_droits(f):
@@ -63,6 +63,7 @@ def test_noms_selon_les_droits(f):
     assert f.icones["revoquer"].toolTip() == "Annuler (R)"
     assert f.icones["bloquer"].toolTip() == "Signaler (B)"
     assert f.icones["supprimer"].toolTip() == "Demander la suppression (S)"
+    assert f.icones["proteger"].toolTip() == "Demander la protection (Maj+P)"
 
 
 def test_une_icone_agit(f):

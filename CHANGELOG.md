@@ -2,6 +2,13 @@
 
 Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2.0.0 pour un changement qui modifie les habitudes ou les réglages.
 
+## 1.8.0
+
+- **Protéger une page** : Maj+P, ou l'icône en forme de cadenas, avec les niveaux, durées et motifs de frwiki. Vigie montre la protection en place, que tu peux aussi modifier ou retirer. Si la page a été supprimée, c'est sa création qui est protégée.
+- **Demander une protection** : sans le droit de protéger, Maj+P inscrit la page sur Wikipédia:Demande de protection de page.
+- **Connexion par le navigateur (OAuth)** : Vigie ne voit pas ton mot de passe. Tant que Wikimedia n'a pas validé l'application, seul le compte qui l'a enregistrée peut s'en servir. Les autres connexions ne changent pas.
+- Avec un mot de passe de robot, coche « Protéger et déprotéger des pages » pour te servir de Maj+P comme administrateur.
+
 ## 1.7.1
 
 - **Mise à jour sous Debian, Ubuntu et Mint** : elle échouait toujours depuis la 1.6.0, à cause d'une option que `apt-get` ne connaît pas. Depuis une version 1.6.0 à 1.6.4, installe celle-ci à la main avec `sudo apt install ./vigie_1.7.1_amd64.deb`.

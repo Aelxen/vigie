@@ -20,7 +20,10 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 # Identifiant public de Vigie, donné par Special:OAuthConsumerRegistration sur Meta-Wiki.
 # Vide, la connexion par le navigateur n'est pas proposée.
-APPLICATION = ""
+APPLICATION = "c5f5558e8a8bd11384abc9865fb578e0"
+# Avant l'accord des administrateurs OAuth, Wikimedia refuse tout autre compte que celui
+# qui a enregistré Vigie.
+VALIDEE = False
 AUTORISER = "https://meta.wikimedia.org/w/rest.php/oauth2/authorize"
 ECHANGER = "https://meta.wikimedia.org/w/rest.php/oauth2/access_token"
 PORT = 47815  # l'adresse de retour doit être exactement celle qui est déclarée

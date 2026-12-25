@@ -130,6 +130,17 @@ def existe(client, titre):
     return not page.get("missing")
 
 
+def protections(client, titre):
+    """Protections propres à la page : {type: (niveau, fin)}, « infinity » sans fin."""
+    page = client.lire(action="query", prop="info", inprop="protection",
+                       titles=titre)["query"]["pages"][0]
+    # Une protection venue d'une autre page (« source ») ne se règle pas ici.
+    propres = [p for p in page.get("protection", ()) if "source" not in p]
+    if any(p.get("cascade") for p in propres):
+        raise ErreurApi("Protection en cascade : règle-la sur frwiki")
+    return {p["type"]: (p["level"], p["expiry"]) for p in propres}
+
+
 def contributions(client, nom, temporaire=False):
     """Dernières modifications du compte, tous espaces compris, de la plus récente."""
     reponse = client.lire(
