@@ -2,7 +2,7 @@ import time
 from datetime import datetime, timezone
 
 import pytest
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QEvent, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog
 
@@ -201,15 +201,21 @@ def connexion(app, tmp_path, monkeypatch):
     monkeypatch.setattr("vigie.coffre.garder", lambda n, s: coffre.update({n: s}) or True)
     monkeypatch.setattr("vigie.coffre.oublier", lambda n: coffre.pop(n, None))
     monkeypatch.setattr("vigie.maj.derniere_version", lambda: "0.0.1")
-    executeur = Executeur()
+    executeur, boites = Executeur(), []
 
     def ouvrir(utilisateur=""):
         d = Authentification(ClientConnexion(), Reglages(utilisateur=utilisateur), executeur)
+        boites.append(d)
         d.show()
         return d
 
     yield ouvrir, coffre
     executeur.arreter()
+    # Montrée sans `exec`, une boîte n'est gardée par personne : le ramasse-miettes la
+    # détruirait pendant le dessin d'une autre, et le programme de test planterait.
+    for d in boites:
+        d.deleteLater()
+    QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
 def test_connexion_avec_code_garde_le_mot_de_passe(connexion, monkeypatch, tmp_path):

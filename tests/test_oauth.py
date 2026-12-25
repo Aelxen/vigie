@@ -82,6 +82,7 @@ def wikimedia(monkeypatch):
     monkeypatch.setattr(api, "LIFTWING", base + "/score")
     monkeypatch.setattr(oauth, "ECHANGER", base + "/jeton")
     monkeypatch.setattr(oauth, "APPLICATION", "vigie-test")
+    monkeypatch.setattr(oauth, "VALIDEE", True)
     monkeypatch.setenv("NO_PROXY", "127.0.0.1")
     yield w
     s.shutdown()
@@ -162,9 +163,13 @@ def test_expiration(wikimedia):
 
 # --- fenêtres -----------------------------------------------------------------
 
-def test_bouton_absent_sans_identifiant(connexion, monkeypatch):  # noqa: F811
-    monkeypatch.setattr(oauth, "APPLICATION", "")
-    assert not connexion[0]().navigateur.isVisible()
+def test_bouton_grise_avant_la_validation(connexion, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(oauth, "VALIDEE", False)
+    d = connexion[0]()
+    assert d.navigateur.isVisible() and not d.navigateur.isEnabled()
+    d._occuper(True)
+    d._occuper(False)  # après un mot de passe refusé
+    assert d.accord.isEnabled() and not d.navigateur.isEnabled()
 
 
 def test_boite_annuler_puis_reussir(connexion, wikimedia, monkeypatch, tmp_path):  # noqa: F811

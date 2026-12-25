@@ -280,16 +280,15 @@ class Authentification(Dialogue):
         self.navigateur = Bouton("Se connecter avec le navigateur", "compte",
                                  genre="plein" if oauth.VALIDEE else "secondaire")
         self.navigateur.clicked.connect(self._autoriser)
-        self.par_navigateur = bool(oauth.APPLICATION)
-        if self.par_navigateur:
-            self.corps.addWidget(self.navigateur)
-            self.corps.addWidget(etiquette(
-                "La page de Wikimedia te demande ton accord. Vigie ne voit pas ton mot de passe, "
-                "et les clés de sécurité fonctionnent." if oauth.VALIDEE else
-                "En attente de validation par Wikimedia : pour l'instant, seul le compte qui a "
-                "enregistré Vigie peut s'en servir. Utilise sinon ton mot de passe.",
-                "petit", True))
-            self.corps.addSpacing(4)
+        self.navigateur.setEnabled(oauth.VALIDEE)
+        self.corps.addWidget(self.navigateur)
+        self.corps.addWidget(etiquette(
+            "La page de Wikimedia te demande ton accord. Vigie ne voit pas ton mot de passe, "
+            "et les clés de sécurité fonctionnent." if oauth.VALIDEE else
+            "OAuth est en cours de validation par Wikimedia. En attendant, connecte-toi avec "
+            "ton mot de passe.", "petit", True))
+        self.corps.addSpacing(4)
+        if oauth.VALIDEE:
             self.corps.addWidget(etiquette("Ou avec un mot de passe", "discret"))
         self.saisie = self.champ("Nom d'utilisateur, ou Compte@robot", reglages.utilisateur)
         self.mot_de_passe = self.champ("Mot de passe")
@@ -319,10 +318,9 @@ class Authentification(Dialogue):
         self.boutons("Consulter sans connexion", "Se connecter")
         self.refus.clicked.disconnect()
         self.refus.clicked.connect(self._refuser)
-        principal = self.par_navigateur and oauth.VALIDEE
-        if principal:
+        if oauth.VALIDEE:
             self.accord.genre = "secondaire"  # un seul bouton principal
-        if principal and not self.prerempli:
+        if oauth.VALIDEE and not self.prerempli:
             self.navigateur.setFocus()
         else:
             (self.mot_de_passe if self.nom() else self.saisie).setFocus()
@@ -373,9 +371,7 @@ class Authentification(Dialogue):
         self.refus.changer(texte="Annuler")
         self.refus.setEnabled(True)
         self.refus.setFocus()
-        self._dire("Donne ton accord dans la page qui s'ouvre, puis reviens ici." + (
-            "" if oauth.VALIDEE else " Si Wikimedia affiche une erreur, clique sur Annuler et "
-            "connecte-toi avec ton mot de passe."))
+        self._dire("Donne ton accord dans la page qui s'ouvre, puis reviens ici.")
         if not QDesktopServices.openUrl(QUrl.fromEncoded(demande.adresse.encode())):
             demande.annuler()
         self.executeur.lancer(lambda: self.client.connecter_navigateur(demande),
@@ -458,7 +454,8 @@ class Authentification(Dialogue):
 
     def _occuper(self, occupee):
         self.occupee = occupee
-        for w in (self.navigateur, self.saisie, self.mot_de_passe, self.garder, self.refus,
+        self.navigateur.setEnabled(oauth.VALIDEE and not occupee)
+        for w in (self.saisie, self.mot_de_passe, self.garder, self.refus,
                   self.accord):
             w.setEnabled(not occupee)
 

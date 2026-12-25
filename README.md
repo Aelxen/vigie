@@ -47,7 +47,7 @@ Vigie signale les nouvelles versions à l'ouverture, et les installe si tu accep
 
 Utilise ton compte normal, avec double authentification si besoin, ou un [mot de passe de robot](https://fr.wikipedia.org/wiki/Special:BotPasswords).
 
-Tu peux aussi te connecter [avec ton navigateur](docs/guide.md#connexion), sans donner ton mot de passe à Vigie. Cette connexion attend la validation de Wikimedia : pour l'instant, elle ne marche que pour le compte qui a enregistré Vigie.
+La connexion [avec ton navigateur](docs/guide.md#avec-le-navigateur) (OAuth), sans donner ton mot de passe à Vigie, est en cours de validation par Wikimedia. Son bouton reste grisé d'ici là.
 
 Ton mot de passe part directement à fr.wikipedia.org. Si tu choisis de le garder, il reste dans le coffre du système : Gestionnaire d'identification de Windows ou trousseau de clés sous Linux.
 

@@ -44,7 +44,7 @@ La fenêtre d'authentification s'affiche à chaque ouverture et attend ta valida
 
 « Se connecter avec le navigateur » ouvre la page d'autorisation de Wikimedia (OAuth 2.0). Vigie ne voit pas ton mot de passe, et n'obtient que les droits affichés sur cette page.
 
-- **Validation en attente :** tant que les administrateurs OAuth n'ont pas validé Vigie, seul le compte qui l'a enregistrée peut s'en servir.
+- **Validation en attente :** tant que les administrateurs OAuth de Wikimedia n'ont pas validé Vigie, le bouton reste grisé.
 - L'accès dure 4 heures et reste en mémoire : il n'est écrit nulle part. Vigie te propose ensuite de te reconnecter.
 - La réponse arrive sur `http://127.0.0.1:47815`, une adresse de ton ordinateur que Vigie n'écoute que pendant la connexion.
 - Pour retirer l'accès, passe par [Spécial:OAuthManageMyGrants](https://meta.wikimedia.org/wiki/Special:OAuthManageMyGrants).

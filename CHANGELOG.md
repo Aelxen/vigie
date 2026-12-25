@@ -2,6 +2,10 @@
 
 Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2.0.0 pour un changement qui modifie les habitudes ou les réglages.
 
+## 1.8.1
+
+- Le bouton « Se connecter avec le navigateur » est grisé tant que Wikimedia n'a pas validé la connexion OAuth de Vigie. Connecte-toi avec ton mot de passe, comme avant.
+
 ## 1.8.0
 
 - **Protéger une page** : Maj+P, ou l'icône en forme de cadenas, avec les niveaux, durées et motifs de frwiki. Vigie montre la protection en place, que tu peux aussi modifier ou retirer. Si la page a été supprimée, c'est sa création qui est protégée.
