@@ -50,6 +50,8 @@ class Executeur(QObject):
 
     @Slot(int, object, object)
     def _terminer(self, numero, resultat, erreur):
+        if numero not in self._encours:  # réponse arrivée après la fermeture
+            return
         _, suite, echec = self._encours.pop(numero)
         if erreur is None:
             suite(resultat)

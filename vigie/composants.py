@@ -3,7 +3,7 @@
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen
 from PySide6.QtWidgets import (
-    QAbstractButton, QButtonGroup, QFrame, QHBoxLayout, QLabel, QLayout, QSizePolicy,
+    QAbstractButton, QComboBox, QButtonGroup, QFrame, QHBoxLayout, QLabel, QLayout, QSizePolicy,
     QVBoxLayout, QWidget,
 )
 
@@ -510,3 +510,32 @@ class Icone(QWidget):
 
     def paintEvent(self, _):
         dessiner(QPainter(self), self.nom, QRectF(self.rect()), couleurs()[self.cle])
+
+
+class Choix(QComboBox):
+    """Liste déroulante. `invite` : première ligne, qui ne vaut pas un choix."""
+
+    def __init__(self, options, invite="", valeur=None):
+        super().__init__()
+        self.setMaxVisibleItems(14)
+        if invite:
+            self.addItem(invite, None)
+            self.setAccessibleName(invite)
+        for texte, donnee in options:
+            self.addItem(texte, donnee)
+            if valeur is not None and donnee == valeur:
+                self.setCurrentIndex(self.count() - 1)
+
+    def showPopup(self):
+        super().showPopup()
+        # Le cadre de la liste ignore la feuille de style : sinon, deux bandes claires.
+        self.view().window().setStyleSheet(
+            f".QComboBoxPrivateContainer {{ background: {couleurs()['panneau']}; }}")
+
+    def wheelEvent(self, evenement):
+        evenement.ignore()  # la molette changerait le choix sans qu'on le voie
+
+    def paintEvent(self, evenement):
+        super().paintEvent(evenement)
+        zone = QRectF(self.width() - 30, (self.height() - 18) / 2, 18, 18)
+        dessiner(QPainter(self), "chevron", zone, couleurs()["discret"])

@@ -5,9 +5,12 @@ from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog
 
+from vigie.actions import Bilan
 from vigie.api import ErreurApi, Etape, LimiteAtteinte
 from vigie.demo import ClientDemo
-from vigie.dialogues import Authentification, DialogueCode
+from vigie.dialogues import (
+    Authentification, DialogueBlocage, DialogueCode, DialogueSignalement, DialogueSuppression,
+)
 from vigie.fenetre import Fenetre
 from vigie.reglages import Reglages
 from vigie.taches import Executeur
@@ -289,3 +292,84 @@ def test_deconnexion(f, connexion):
     assert not f.client.connecte and not coffre
     assert f.bouton_compte.text() == "Se connecter" and not f.segments_essai.isVisible()
     assert "déconnecté" in f.annonce.texte.text()
+
+
+def test_chaque_touche_du_compte_ouvre_sa_page(f, monkeypatch):
+    ouverts = []
+    monkeypatch.setattr(f, "_ouvrir", lambda **p: ouverts.append(p))
+    m = pret(f)
+    for t in "DAHUT":
+        touche(f, getattr(Qt.Key, f"Key_{t}"))
+    assert ouverts[3:] == [{"title": f"Spécial:Contributions/{m.auteur}"},
+                           {"title": f"Discussion utilisateur:{m.auteur}"}]
+
+
+def accepter(monkeypatch, classe, remplir):
+    monkeypatch.setattr(classe, "exec", lambda d: (
+        remplir(d), QDialog.DialogCode.Accepted)[1])
+
+
+def test_filtre_nouvelles_pages_puis_suppression(f, monkeypatch):
+    f._regler("articles_seuls", False)
+    f._regler("creations_seules", True)
+    assert [m.creation for m in f.modele.lignes] == [True]
+    assert f.compteur.text() == "1 nouvelle page"
+    m = pret(f)
+    assert f.volet.supprimer.isVisible() and f.volet.supprimer.text() == "Supprimer la page"
+
+    def remplir(d):
+        assert not d.accord.isEnabled()  # aucun motif choisi d'office
+        d.choix.setCurrentIndex(1)
+        assert d.accord.isEnabled()
+
+    accepter(monkeypatch, DialogueSuppression, remplir)
+    touche(f, Qt.Key.Key_S)
+    attendre(lambda: f.annonce.isVisible())
+    assert "Essai" in f.annonce.texte.text() and m.revid not in f.file.modifications
+
+
+def test_supprimer_refuse_une_page_existante(f):
+    pret(f)
+    touche(f, Qt.Key.Key_S)
+    assert "S ne sert" in f.annonce.texte.text() and not f.volet.supprimer.isVisible()
+
+
+def test_bloquer_en_essai(f, monkeypatch):
+    m = pret(f)
+    vues = []
+    accepter(monkeypatch, DialogueBlocage, lambda d: vues.append(d.demande()))
+    touche(f, Qt.Key.Key_B)
+    attendre(lambda: f.annonce.isVisible())
+    assert m.temporaire and vues[0].duree[1] == "3 months"
+    assert "Blocage de" in f.annonce.texte.text() and f.courante is m
+
+
+def test_blocage_d_un_compte_enregistre_sans_choix_d_office(f):
+    m = next(x for x in f.modele.lignes if not x.temporaire)
+    d = DialogueBlocage(f, m, True)
+    assert d.demande() is None and not d.accord.isEnabled()
+    d.duree.setCurrentIndex(3)
+    d.motif.setCurrentIndex(1)
+    assert d.accord.isEnabled()
+    d.precision.setText("{{x}}")
+    assert not d.accord.isEnabled()
+    d.precision.clear()
+    d.discussion.setChecked(False)
+    assert not d.demande().prevenir
+
+
+def test_sans_les_droits(f, monkeypatch):
+    pret(f)
+    f.operateur.droits = frozenset({"edit"})
+    touche(f, Qt.Key.Key_B)  # un admin au mot de passe de robot trop limité
+    assert "robot" in f.annonce.texte.text()
+    f.operateur.groupes = frozenset({"user"})
+    f._afficher_fiche()
+    assert f.volet.bloquer.text() == "Signaler"
+    motifs = []
+    accepter(monkeypatch, DialogueSignalement, lambda d: motifs.append(d.motif()))
+    monkeypatch.setattr("vigie.fenetre.signaler", lambda *a: Bilan("Signalé."))
+    f.annonce.hide()
+    touche(f, Qt.Key.Key_B)
+    attendre(lambda: f.annonce.isVisible())
+    assert f.annonce.texte.text() == "Signalé." and "Vandalisme" in motifs[0]

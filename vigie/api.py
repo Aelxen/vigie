@@ -23,7 +23,8 @@ LIFTWING = (
     "revertrisk-language-agnostic:predict"
 )
 MODULES_LECTURE = {"query", "compare"}
-JETONS = {"edit": "csrf", "rollback": "rollback"}  # seuls modules d'écriture
+# Seuls modules d'écriture, avec leur jeton.
+JETONS = {"edit": "csrf", "rollback": "rollback", "delete": "csrf", "block": "csrf"}
 SESSION_PERDUE = {"assertuserfailed", "assertnameduserfailed"}
 
 # Limites de Wikimedia par minute : 10 sans contact dans le User-Agent, 200 avec,

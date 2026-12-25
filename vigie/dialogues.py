@@ -6,7 +6,12 @@ from PySide6.QtWidgets import QCheckBox, QDialog, QHBoxLayout, QLineEdit, QVBoxL
 
 from . import coffre
 from .actions import motif_libre
-from .composants import Bouton, Icone, cadre, etiquette
+from .composants import Bouton, Choix, Icone, cadre, etiquette
+from .modele import AUTEUR_MASQUE
+from .moderation import (
+    DUREE_TEMPORAIRE, DUREES, MOTIFS_BLOCAGE, DemandeBlocage, critere_libre, criteres,
+    message_suppression, motif_complet,
+)
 
 ROBOTS = "https://fr.wikipedia.org/wiki/Special:BotPasswords"
 
@@ -34,6 +39,11 @@ class Dialogue(QDialog):
         rang.addWidget(self.accord)
         self.corps.addSpacing(6)
         self.corps.addLayout(rang)
+
+    def pied(self, essai):
+        self.corps.addWidget(etiquette(
+            "Mode essai : rien ne sera publié." if essai
+            else "Mode réel : l'action part tout de suite sur frwiki.", "discret", True))
 
     def showEvent(self, evenement):
         self.ajuster()
@@ -251,3 +261,138 @@ class Authentification(Dialogue):
         self.message.setText(texte)
         self.message.show()
         self.ajuster()
+
+
+class DialogueSuppression(Dialogue):
+    """Motif de suppression. `directe` : le compte peut supprimer lui-même."""
+
+    def __init__(self, parent, m, versions, avertissements, directe, essai):
+        verbe = "Supprimer" if directe else "Demander la suppression de"
+        super().__init__(parent, "Suppression", f"{verbe} «\u00a0{m.page}\u00a0»")
+        self.m, self.avertissements = m, avertissements
+        autres = {v.get("user", AUTEUR_MASQUE) for v in versions} - {m.auteur}
+        if autres:
+            s = "s" if len(autres) > 1 else ""
+            self.corps.addWidget(etiquette(
+                f"{len(autres)} autre{s} compte{s} {'ont' if s else 'a'} aussi modifié cette page.",
+                "eleve", True))
+        if not directe:
+            self.corps.addWidget(etiquette(
+                "Vigie pose le bandeau {{Suppression Immédiate}} et inscrit la page sur "
+                "Wikipédia:Demande de suppression immédiate.", "discret", True))
+        self.choix = Choix([(c.raison, c) for c in criteres(m.espace)] + [("Autre motif…", "autre")],
+                           "Choisis un motif")
+        self.corps.addWidget(self.choix)
+        self.libre = self.champ("Écris le motif")
+        self.libre.hide()
+        self.prevenir = QCheckBox()
+        self.corps.addWidget(self.prevenir)
+        self.pied(essai)
+        self.boutons("Ne rien faire", "Supprimer" if directe else "Demander")
+        self.choix.currentIndexChanged.connect(self._changer)
+        self.libre.textChanged.connect(self._changer)
+        self._changer()
+
+    def critere(self):
+        """Critère choisi, ou None s'il en manque un."""
+        choisi = self.choix.currentData()
+        if choisi != "autre":
+            return choisi
+        try:
+            return critere_libre(self.libre.text())
+        except ValueError:
+            return None
+
+    def _changer(self, *_):
+        critere = self.critere()
+        self.libre.setVisible(self.choix.currentData() == "autre")
+        self.accord.setEnabled(critere is not None)
+        message = critere and message_suppression(self.m, critere, self.avertissements)
+        self.prevenir.setEnabled(bool(message))
+        self.prevenir.setChecked(bool(message))
+        self.prevenir.setText(f"Prévenir {self.m.auteur}" if message or not critere
+                              else "Pas de message prévu pour ce motif")
+        self.ajuster()
+
+    def accept(self):
+        if self.critere():
+            super().accept()
+
+
+class DialogueBlocage(Dialogue):
+    """Durée et motif d'un blocage. Rien n'est présélectionné pour un compte enregistré."""
+
+    def __init__(self, parent, m, essai):
+        super().__init__(parent, "Blocage", f"Bloquer {m.auteur}")
+        temporaire = m.temporaire
+        self.duree = Choix([(d[0], d) for d in DUREES], "Choisis une durée",
+                           next(d for d in DUREES if d[1] == DUREE_TEMPORAIRE) if temporaire
+                           else None)
+        self.motif = Choix(MOTIFS_BLOCAGE, "Choisis un motif",
+                           MOTIFS_BLOCAGE[0][1] if temporaire else None)
+        self.corps.addWidget(self.duree)
+        self.corps.addWidget(self.motif)
+        self.precision = self.champ("Précision, facultative")
+        self.discussion = QCheckBox("Le laisser écrire sur sa page de discussion")
+        self.discussion.setChecked(True)
+        self.courriel = QCheckBox("Le laisser envoyer des courriels")
+        self.courriel.setChecked(True)
+        self.prevenir = QCheckBox("Laisser un message sur sa page de discussion")
+        self.prevenir.setChecked(True)
+        for case in (self.discussion, self.courriel, self.prevenir):
+            self.corps.addWidget(case)
+        self.pied(essai)
+        self.boutons("Ne rien faire", "Bloquer")
+        self.nom = m.auteur
+        for signal in (self.duree.currentIndexChanged, self.motif.currentIndexChanged,
+                       self.precision.textChanged):
+            signal.connect(self._changer)
+        # {{Bloqué}} invite à répondre sur place : inutile si la page est fermée au compte.
+        self.discussion.toggled.connect(self.prevenir.setChecked)
+        self.discussion.toggled.connect(self.prevenir.setEnabled)
+        self._changer()
+
+    def demande(self):
+        """DemandeBlocage choisie, ou None si elle est incomplète."""
+        duree, motif = self.duree.currentData(), self.motif.currentData()
+        if not duree or not motif:
+            return None
+        try:
+            motif = motif_complet(motif, self.precision.text())
+        except ValueError:
+            return None
+        return DemandeBlocage(self.nom, duree, motif, self.discussion.isChecked(),
+                              self.courriel.isChecked(), self.prevenir.isChecked())
+
+    def _changer(self, *_):
+        self.accord.setEnabled(self.demande() is not None)
+
+    def accept(self):
+        if self.demande():
+            super().accept()
+
+
+class DialogueSignalement(Dialogue):
+    """Demande de blocage aux administrateurs, préremplie."""
+
+    def __init__(self, parent, m, essai):
+        super().__init__(parent, "Signalement", f"Signaler {m.auteur}")
+        self.corps.addWidget(etiquette(
+            f"La demande ira sur Wikipédia:Vandalisme en cours, avec la modification de "
+            f"«\u00a0{m.page}\u00a0» en exemple.", "discret", True))
+        self.choix = Choix(MOTIFS_BLOCAGE, valeur=MOTIFS_BLOCAGE[0][1])
+        self.corps.addWidget(self.choix)
+        self.precision = self.champ("Précision, facultative")
+        self.pied(essai)
+        self.boutons("Ne rien faire", "Signaler")
+        self.precision.textChanged.connect(lambda: self.accord.setEnabled(bool(self.motif())))
+
+    def motif(self):
+        try:
+            return motif_complet(self.choix.currentData(), self.precision.text())
+        except ValueError:
+            return None
+
+    def accept(self):
+        if self.motif():
+            super().accept()

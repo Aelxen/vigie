@@ -28,11 +28,16 @@ MOTIFS = [
 ]
 
 
-def motif_libre(texte):
-    """Motif rédigé par l'opérateur, sans caractère qui casserait le modèle."""
+def texte_libre(texte):
+    """Texte rédigé par l'opérateur, sans caractère qui casserait un modèle."""
     texte = " ".join(texte.split())
     if not texte or re.search(r"[{}|]|~~~|<!--", texte):
         raise ValueError("Le motif ne doit pas contenir de modèle, de barre verticale ni de signature.")
+    return texte
+
+
+def motif_libre(texte):
+    texte = texte_libre(texte)
     return Motif("Autre motif", texte, f"autre={texte}")
 
 

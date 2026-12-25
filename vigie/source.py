@@ -96,16 +96,19 @@ def historique(client, m, fond=False):
     return reponse["query"]["pages"][0].get("revisions", [])
 
 
-def avertissements(client, nom, fond=False):
-    """Messages préformatés récents sur la page de discussion du compte."""
+def contenu(client, titre, fond=False):
+    """Wikicode actuel d'une page, vide si elle n'existe pas."""
     reponse = client.lire(
-        fond=fond, action="query", prop="revisions", titles=f"Discussion utilisateur:{nom}",
-        rvprop="content", rvslots="main",
+        fond=fond, action="query", prop="revisions", titles=titre, rvprop="content",
+        rvslots="main",
     )
     versions = reponse["query"]["pages"][0].get("revisions")
-    if not versions:
-        return Avertissements()
-    return Avertissements.lire(versions[0]["slots"]["main"].get("content", ""))
+    return versions[0]["slots"]["main"].get("content", "") if versions else ""
+
+
+def avertissements(client, nom, fond=False):
+    """Messages préformatés récents sur la page de discussion du compte."""
+    return Avertissements.lire(contenu(client, f"Discussion utilisateur:{nom}", fond))
 
 
 def diff(client, avant, apres, fond=False):

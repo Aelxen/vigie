@@ -28,6 +28,7 @@ class Wiki:
         self.versions = [self.version(12, 11, "Vandale"), self.version(11, 10, "Vandale"),
                          self.version(10, 9, "Sage")]
         self.code_demande, self.panne = None, None
+        self.contenus = {}
         self.jeton_valide = "bon+\\"
 
     @staticmethod
@@ -69,15 +70,20 @@ class Wiki:
         if p.get("titles", "").startswith("Discussion"):
             return {"query": {"pages": [{"revisions": [
                 {"slots": {"main": {"content": self.discussion}}}]}]}}, None
+        if p.get("rvprop") == "content":
+            return {"query": {"pages": [{"revisions": [
+                {"slots": {"main": {"content": self.contenus.get(p["titles"], "")}}}]}]}}, None
         if "titles" in p:
             return {"query": {"pages": [{"revisions": self.versions}]}}, None
         if p.get("token") != self.jeton_valide:
             return self.erreur("badtoken"), None
-        if self.panne == action:
+        if self.panne and self.panne in (action, p.get("title")):
             return self.erreur("protectedpage"), None
         self.ecritures.append(p)
         if action == "rollback":
             return {"rollback": {"revid": 13}}, None
+        if action in ("delete", "block"):
+            return {action: {}}, None
         return {"edit": {"result": "Success", "newrevid": 14}}, None
 
 
@@ -177,7 +183,7 @@ def test_sans_connexion_rien_ne_part(wiki):
     with pytest.raises(api.ErreurApi, match="Connecte-toi"):
         api.Client("Exemple").ecrire("rollback", title="Phare", user="Vandale")
     with pytest.raises(ValueError):
-        api.Client("Exemple").ecrire("delete", title="Phare")
+        api.Client("Exemple").ecrire("protect", title="Phare")
 
 
 # --- actions ------------------------------------------------------------------

@@ -21,7 +21,7 @@ La fenêtre d'authentification s'affiche avant Vigie. Si tu es resté connecté,
 
 Ces secrets vont dans le Gestionnaire d'identification de Windows. Les clés de sécurité ne sont pas prises en charge : utilise alors un mot de passe de robot.
 
-Un mot de passe de robot se crée sur [Spécial:BotPasswords](https://fr.wikipedia.org/wiki/Special:BotPasswords). Coche « Modifier des pages existantes », « Créer, modifier et déplacer des pages » et « Révoquer des modifications sur des pages ».
+Un mot de passe de robot se crée sur [Spécial:BotPasswords](https://fr.wikipedia.org/wiki/Special:BotPasswords). Coche « Modifier des pages existantes », « Créer, modifier et déplacer des pages » et « Révoquer des modifications sur des pages ». Pour un compte administrateur, ajoute « Supprimer les pages, les révisions et les entrées du journal » et « Bloquer et débloquer des utilisateurs ».
 
 L'adresse de ta page utilisateur accompagne chaque requête, car Wikimedia limite à 10 requêtes par minute les outils sans contact. Sans nom, Vigie fonctionne au ralenti.
 
@@ -34,11 +34,28 @@ Vigie démarre en mode **Essai** : elle décrit chaque action sans rien publier.
 | R | Révoquer, ou annuler si la révocation est impossible |
 | E | Faire de même, puis avertir pour vandalisme |
 | M | Choisir un motif, puis laisser {{Maladresse}} |
+| S | Supprimer une nouvelle page, ou demander sa suppression |
+| B | Bloquer le compte, ou le signaler aux administrateurs |
 
 - La révocation demande le droit `rollback` et une page que personne d'autre n'a modifiée depuis. Sinon, Vigie annule toutes les modifications successives du compte.
-- E dépose {{Avertissement vandalisme}}, puis {{Dernier avertissement vandalisme}} si le compte a déjà été averti depuis moins de sept jours. Après un dernier avertissement, Vigie propose d'ouvrir la page de blocage aux administrateurs, ou « Vandalisme en cours » aux autres.
+- E dépose {{Avertissement vandalisme}}, puis {{Dernier avertissement vandalisme}} si le compte a déjà été averti depuis moins de sept jours. Après un dernier avertissement, Vigie propose de bloquer ou de signaler le compte.
 - Si la page a changé depuis l'affichage du diff, rien n'est publié et la modification revient dans la liste.
 - Une confirmation est demandée pour un compte de confiance ou pour ta propre modification.
+
+### Nouvelles pages
+
+Le bouton « Filtres » permet de n'afficher que les nouvelles pages. S ouvre le choix du motif, repris des critères de suppression immédiate de frwiki.
+
+- Avec le droit de suppression, Vigie supprime la page.
+- Sans ce droit, Vigie pose {{Suppression Immédiate}} et inscrit la page sur [Wikipédia:Demande de suppression immédiate](https://fr.wikipedia.org/wiki/Wikipédia:Demande_de_suppression_immédiate).
+- S ne vaut que pour une page créée par le compte affiché, et rien ne part si elle a changé depuis son affichage.
+- Pour les motifs G1, G2, G3, G11 et A11, Vigie propose de prévenir le créateur.
+
+### Blocage
+
+B ouvre le choix de la durée et du motif. Pour un compte temporaire, 3 mois et « Vandalisme » sont proposés ; pour un compte enregistré, tout est à choisir. La création de compte est bloquée et le blocage automatique activé, comme d'habitude sur frwiki. Le message laissé est {{Bloqué}} ou {{Compte bloqué indéfiniment}}.
+
+Sans le droit de blocage, B prépare une demande sur [Wikipédia:Vandalisme en cours](https://fr.wikipedia.org/wiki/Wikipédia:Vandalisme_en_cours).
 
 ## Autres raccourcis
 
@@ -113,6 +130,7 @@ Réglages et journal d'erreurs : `%APPDATA%\Vigie`.
 | --- | --- |
 | `vigie/api.py` | Requêtes, connexion, limites de débit |
 | `vigie/actions.py` | Révocation, annulation et messages |
+| `vigie/moderation.py` | Suppression, blocage et signalement |
 | `vigie/coffre.py` | Secrets dans le Gestionnaire d'identification de Windows |
 | `vigie/source.py` | Questions posées à l'API |
 | `vigie/direct.py` | Sources en temps réel |

@@ -20,6 +20,7 @@ class Reglages:
     par_risque: bool = True
     score_min: int = 0
     articles_seuls: bool = True
+    creations_seules: bool = False
     confiance: bool = False
     cote_a_cote: bool = True
     essai: bool = True  # les actions sont décrites sans être publiées

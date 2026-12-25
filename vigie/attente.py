@@ -118,9 +118,12 @@ class FileAttente:
             self._risques[m.revid] = evaluer(m, self.auteurs.get(m.auteur))
         return self._risques[m.revid]
 
-    def visibles(self, par_risque=True, score_min=0, articles_seuls=True, confiance=False):
+    def visibles(self, par_risque=True, score_min=0, articles_seuls=True, confiance=False,
+                 creations_seules=False):
         choix = []
         for m in self.modifications.values():
+            if creations_seules and not m.creation:
+                continue
             if articles_seuls and m.espace != 0:
                 continue
             auteur = self.auteurs.get(m.auteur)

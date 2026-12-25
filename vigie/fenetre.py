@@ -19,13 +19,17 @@ from .actions import MOTIFS, Demande, executer
 from .api import LimiteAtteinte
 from .attente import FileAttente
 from .composants import Annonce, Bouton, Flot, Icone, Point, Puce, Segments, cadre, etiquette, vider
-from .dialogues import Authentification, DialogueMotif, confirmer
+from .dialogues import (
+    ROBOTS, Authentification, DialogueBlocage, DialogueMotif, DialogueSignalement,
+    DialogueSuppression, confirmer,
+)
 from .diff import en_html
 from .direct import SOURCES
 from .droits import Action, choisir_action
 from .icones import dessiner
 from .liste import DessinLigne, ModeleListe, ecart, il_y_a
 from .modele import AUTEUR_MASQUE, Auteur
+from .moderation import DemandeSuppression, Signalement, bloquer, signaler, supprimer
 from .taches import Executeur
 from .theme import CLAIR, accorder, feuille
 from .volet import Volet
@@ -36,6 +40,7 @@ FRAICHEUR = 60  # durée de validité d'un dossier préchargé, en secondes
 FILTRES = [
     ("Score", "score_min", [("Tous", 0), ("35 ou plus", 35), ("60 ou plus", 60)]),
     ("Pages", "articles_seuls", [("Articles", True), ("Toutes les pages", False)]),
+    ("Contributions", "creations_seules", [("Toutes", False), ("Nouvelles pages", True)]),
     ("Comptes", "confiance", [("Sans les comptes de confiance", False), ("Tous", True)]),
 ]
 RACCOURCIS = [
@@ -45,6 +50,8 @@ RACCOURCIS = [
     ("R", "Révoquer, ou annuler si la révocation est impossible"),
     ("E", "Faire de même et avertir le compte pour vandalisme"),
     ("M", "Choisir un motif et laisser un message de bonne foi"),
+    ("S", "Supprimer une nouvelle page, ou demander sa suppression"),
+    ("B", "Bloquer le compte, ou le signaler aux administrateurs"),
     ("I", "Ignorer ce compte jusqu'à la fermeture"),
     ("V", "Diff côte à côte ou sur une colonne"),
     ("F5", "Recharger la modification affichée"),
@@ -194,7 +201,7 @@ class Fenetre(QMainWindow):
         aide.clicked.connect(self._aide)
         h.addWidget(aide)
         self.bouton_compte = Bouton("Compte", "compte")
-        self.bouton_compte.clicked.connect(self._ouvrir_compte)
+        self.bouton_compte.clicked.connect(self._menu_compte)
         h.addWidget(self.bouton_compte)
         return entete
 
@@ -336,6 +343,8 @@ class Fenetre(QMainWindow):
             "R": self._agir,
             "E": lambda: self._agir(vandalisme=True),
             "M": self._choisir_motif,
+            "S": self._supprimer,
+            "B": lambda: self._bloquer(m()),
             "connexion": self._demander_compte,
         }[touche]
 
@@ -351,7 +360,7 @@ class Fenetre(QMainWindow):
         lier("P", lambda: self.bouton_pause.click())
         lier("F1", self._aide)
         lier("F5", self._recharger, True)
-        for t in "DAHUTIREM":
+        for t in "DAHUTIREMSB":
             lier(t, self._action(t), True)
 
     # --- thème et réglages ----------------------------------------------------
@@ -690,7 +699,7 @@ class Fenetre(QMainWindow):
         self.reglages.enregistrer()
         self.annonce.montrer(
             "Mode essai : les actions sont décrites, rien n'est publié." if essai
-            else "Mode réel : R, E et M publient tout de suite sur frwiki."
+            else "Mode réel : tes actions sont publiées tout de suite sur frwiki."
         )
 
     def _agir(self, vandalisme=False, motif=None):
@@ -726,25 +735,21 @@ class Fenetre(QMainWindow):
         droits = self.operateur.droits
         essai = self.demo or self.reglages.essai
         self._suivante()
+        self._publier(lambda: executer(self.client, demande, droits, essai),
+                      lambda bilan: self._action_faite(m, bilan),
+                      lambda erreur: self._action_en_echec(m, erreur))
+
+    def _publier(self, fonction, suite, echec):
         self._actions_encours += 1
-        self.executeur.lancer(
-            lambda: executer(self.client, demande, droits, essai),
-            lambda bilan: self._action_faite(m, bilan),
-            lambda erreur: self._action_en_echec(m, erreur),
-            priorite=5,
-        )
+        self.executeur.lancer(fonction, suite, echec, priorite=5)
 
     def _action_faite(self, m, bilan):
         self._actions_encours -= 1
         if bilan.a_bloquer:
-            if self.operateur and "sysop" in self.operateur.groupes:
-                self.annonce.montrer(
-                    f"{bilan.texte} Ce compte avait déjà reçu un dernier avertissement.", "Bloquer",
-                    lambda: self._ouvrir(title=f"Spécial:Bloquer/{m.auteur}"), durable=True)
-            else:
-                self.annonce.montrer(
-                    f"{bilan.texte} Ce compte avait déjà reçu un dernier avertissement.", "Signaler",
-                    lambda: self._ouvrir(title="Wikipédia:Vandalisme en cours"), durable=True)
+            bouton = "Bloquer" if self._peut("block") else "Signaler"
+            self.annonce.montrer(
+                f"{bilan.texte} Ce compte avait déjà reçu un dernier avertissement.", bouton,
+                lambda: self._bloquer(m), durable=True)
         elif bilan.revid:
             self.annonce.montrer(bilan.texte, "Voir", lambda: self._ouvrir(diff=bilan.revid),
                                  durable=bilan.incident)
@@ -788,11 +793,86 @@ class Fenetre(QMainWindow):
         if boite.exec() == QDialog.DialogCode.Accepted:
             self._agir_si(m, boite.motif)
 
+    # --- suppression et blocage -----------------------------------------------
+
+    def _peut(self, droit):
+        return bool(self.operateur) and droit in self.operateur.droits
+
+    def _autorise(self, droit):
+        """Vrai si l'action, ou sa demande aux administrateurs, est possible."""
+        if not self.client.connecte or not self.operateur:
+            self._demander_compte()
+            return False
+        if "sysop" in self.operateur.groupes and not self._peut(droit):
+            nom = "supprimer" if droit == "delete" else "bloquer"
+            self.annonce.montrer(
+                f"Ton mot de passe de robot ne permet pas de {nom}. Coche ce droit puis "
+                "reconnecte-toi.", "Ouvrir", lambda: QDesktopServices.openUrl(QUrl(ROBOTS)),
+                durable=True)
+            return False
+        return True
+
+    def _supprimer(self):
+        m, dossier = self.courante, self.dossier_affiche
+        if not self._autorise("delete") or not m or not dossier:
+            return
+        if not dossier.serie or dossier.serie.base != 0:
+            self.annonce.montrer("S ne sert qu'aux pages créées par le compte affiché.")
+            return
+        droits, essai = self.operateur.droits, self.demo or self.reglages.essai
+        boite = DialogueSuppression(self, m, dossier.versions, dossier.avertissements,
+                                    "delete" in droits, essai)
+        if boite.exec() != QDialog.DialogCode.Accepted:
+            return
+        demande = DemandeSuppression(
+            m, dossier.versions[0]["revid"], boite.critere(), self.operateur.nom,
+            boite.prevenir.isChecked(), dossier.avertissements)
+        if self.courante is m:
+            self._suivante()
+        self._publier(lambda: supprimer(self.client, demande, droits, essai),
+                      lambda bilan: self._action_faite(m, bilan),
+                      lambda erreur: self._action_en_echec(m, erreur))
+
+    def _bloquer(self, m):
+        if not self._autorise("block") or not m or m.auteur == AUTEUR_MASQUE:
+            return
+        if m.auteur == self.operateur.nom:
+            self.annonce.montrer("C'est ton propre compte.")
+            return
+        auteur = self.file.auteurs.get(m.auteur)
+        if auteur and auteur.de_confiance and not confirmer(
+                self, f"{m.auteur} est un compte de confiance. Continuer ?"):
+            return
+        essai = self.demo or self.reglages.essai
+        directe = self._peut("block")
+        boite = (DialogueBlocage if directe else DialogueSignalement)(self, m, essai)
+        if boite.exec() != QDialog.DialogCode.Accepted:
+            return
+        if directe:
+            demande = boite.demande()
+            fonction = lambda: bloquer(self.client, demande, essai)  # noqa: E731
+        else:
+            signalement = Signalement(m, boite.motif())
+            fonction = lambda: signaler(self.client, signalement, essai)  # noqa: E731
+        self._publier(fonction, lambda bilan: self._blocage_fait(m, bilan),
+                      lambda erreur: self._blocage_en_echec(m, erreur))
+
+    def _blocage_fait(self, m, bilan):
+        self._actions_encours -= 1
+        self.file.auteurs.pop(m.auteur, None)  # relu, pour afficher son nouvel état
+        self.annonce.montrer(bilan.texte, durable=bilan.incident)
+
+    def _blocage_en_echec(self, m, erreur):
+        self._actions_encours -= 1
+        self.annonce.montrer(f"{m.auteur} : {erreur}.", "Journal", lambda: self._ouvrir(
+            title="Spécial:Journal/block", page=f"Utilisateur:{m.auteur}"), durable=True)
+
     # --- liste ----------------------------------------------------------------
 
     def _actualiser_liste(self):
         r = self.reglages
-        lignes = self.file.visibles(r.par_risque, r.score_min, r.articles_seuls, r.confiance)
+        lignes = self.file.visibles(r.par_risque, r.score_min, r.articles_seuls, r.confiance,
+                                    r.creations_seules)
         barre = self.vue.verticalScrollBar()
         position = barre.value()
         choix = self.vue.selectionModel()
@@ -823,7 +903,9 @@ class Fenetre(QMainWindow):
 
     def _rafraichir_ages(self):
         n = len(self.modele.lignes)
-        self.compteur.setText(f"{n} à examiner")
+        s = "s" if n > 1 else ""
+        self.compteur.setText(f"{n} nouvelle{s} page{s}" if self.reglages.creations_seules
+                              else f"{n} à examiner")
         limite = self.client.limiteur
         self.compteur.setToolTip(
             f"{limite.utilises()} requêtes sur {limite.budget} dans la dernière minute"
@@ -1084,7 +1166,7 @@ class Fenetre(QMainWindow):
         v.addWidget(fermer, 0, Qt.AlignmentFlag.AlignRight)
         boite.exec()
 
-    def _ouvrir_compte(self):
+    def _menu_compte(self):
         if self.demo:
             return
         if not self.client.connecte:

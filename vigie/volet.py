@@ -80,6 +80,9 @@ class Volet(QScrollArea):
         boutons.addWidget(contributions, 1)
         boutons.addWidget(discussion, 1)
         d.addLayout(boutons)
+        self.bloquer = Bouton("", touche="B", genre="secondaire")
+        self.bloquer.clicked.connect(lambda: actions["B"]())
+        d.addWidget(self.bloquer)
         v.addWidget(compte)
 
         self.retour, corps_retour = cadre("carte", espace=10)
@@ -101,7 +104,8 @@ class Volet(QScrollArea):
         self.revenir = Bouton("", touche="R", genre="secondaire")
         self.avertir = Bouton("", touche="E", genre="secondaire")
         self.motiver = Bouton("Avec un motif", touche="M", genre="secondaire")
-        for b in (self.revenir, self.avertir, self.motiver):
+        self.supprimer = Bouton("", "corbeille", touche="S", genre="secondaire")
+        for b in (self.revenir, self.avertir, self.motiver, self.supprimer):
             b.clicked.connect(lambda _=False, t=b.touche: actions[t]())
             corps_retour.addWidget(b)
         self.suite = etiquette("", "petit", True)
@@ -184,6 +188,15 @@ class Volet(QScrollArea):
                 f"Message prévu avec E : «\u00a0{message.titre}\u00a0»" if message else
                 "Ce compte a déjà reçu un dernier avertissement : E ne laisse pas de message."
             )
+
+        droits = operateur.droits if operateur else ()
+        creee = connecte and bool(operateur) and bool(serie) and serie.base == 0
+        self.supprimer.setVisible(creee)
+        self.supprimer.changer(
+            texte="Supprimer la page" if "delete" in droits else "Demander la suppression")
+        self.bloquer.setVisible(connecte and bool(operateur) and m.auteur not in (
+            operateur.nom, AUTEUR_MASQUE))
+        self.bloquer.changer(texte="Bloquer" if "block" in droits else "Signaler")
 
         self.versions.setVisible(bool(versions))
         if versions:

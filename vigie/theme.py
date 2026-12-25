@@ -94,6 +94,16 @@ def feuille(c):
     QLineEdit {{ background: {c['carte']}; border: 1px solid {c['trait']};
         border-radius: 8px; padding: 9px 11px; font-size: 11pt; }}
     QLineEdit:focus {{ border: 1px solid {c['focus']}; }}
+    QComboBox {{ background: {c['carte']}; border: 1px solid {c['trait']};
+        border-radius: 8px; padding: 8px 11px; font-size: 11pt; }}
+    QComboBox:focus {{ border: 1px solid {c['focus']}; }}
+    QComboBox::drop-down {{ border: none; width: 30px; }}
+    QComboBox::down-arrow {{ image: none; }}
+    QComboBox QAbstractItemView {{ background: {c['panneau']}; border: 1px solid {c['trait']};
+        outline: none; padding: 4px; selection-background-color: {c['haut']};
+        selection-color: {c['texte']}; }}
+    QComboBox QAbstractItemView::item {{ min-height: 28px; padding: 2px 6px; }}
+    QCheckBox:disabled {{ color: {c['discret']}; }}
     QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}
     QScrollBar::handle:vertical {{ background: {c['haut']}; border-radius: 3px;
         min-height: 36px; }}
