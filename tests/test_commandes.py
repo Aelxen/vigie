@@ -6,7 +6,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QAbstractButton, QApplication, QMenuBar
 
 from vigie.api import Client, ErreurApi
-from vigie.composants import Annonce
+from vigie.composants import Annonce, Bouton
 from vigie.demo import ClientDemo
 from vigie.fenetre import Fenetre
 from vigie.reglages import Reglages
@@ -230,8 +230,10 @@ def test_chaque_bouton_a_une_infobulle(f):
     f.saisie.setText("essai")
     attendre(lambda: f.bouton_motif.isVisible())
     # `annonce` et ses boutons n'ont de sens qu'avec leur message.
-    assert [b.text() for b in f.findChildren(QAbstractButton)
-            if not b.isHidden() and not b.toolTip() and not b.parentWidget().toolTip()
+    assert [(b.text(), b.accessibleName(), b.icone if isinstance(b, Bouton) else type(b))
+            for b in f.findChildren(QAbstractButton)
+            if type(b).__module__.startswith("vigie.")  # Qt a les siens, comme les flèches d'onglets
+            and not b.isHidden() and not b.toolTip() and not b.parentWidget().toolTip()
             and not isinstance(b.parentWidget(), Annonce)] == []
 
 
