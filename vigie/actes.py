@@ -67,7 +67,8 @@ class PanneauActes(Fiche):
         self.corps.setSpacing(4)
         self.bilan = etiquette("", "petit", True)
         self.corps.addWidget(self.bilan)
-        self.suite = Bouton("Toutes mes contributions")
+        self.suite = Bouton("Toutes mes contributions",
+                            description="Ouvrir mes contributions dans le navigateur")
         self.suite.clicked.connect(self.tout_voir)
 
     def remplir(self, session, anciens):

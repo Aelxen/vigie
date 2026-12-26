@@ -8,6 +8,7 @@ Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2
 - **Révoquer avec un motif, sans message** (M) : le motif va dans le résumé, et rien n'est déposé sur la discussion du compte. « Motif » montre aussi un champ sous le diff pour écrire le tien : remplis-le, puis clique sur « Révoquer avec ce motif » ou appuie sur Entrée. Une option de Configuration > Général garde ce champ toujours affiché. Pour prévenir le compte, choisis un message avec « Message » (L) avant de révoquer.
 - **« Message » et « Accueillir » dans la barre du haut** : toutes les actions y sont désormais. Le panneau « Agir », qui faisait double emploi, est fermé dans la disposition d'origine. Si tu as déjà la tienne, sa croix le ferme ; Affichage > Panneaux le remontre. Le survol de « Révoquer » dit pourquoi un retour est impossible, celui d'« Avertir » quel message partira.
 - **Fenêtre étroite** : la colonne de droite ne couvre plus le bord du diff.
+- **Infobulles partout** : le survol de chaque bouton dit ce qu'il fait.
 - **« Versions » devient « Historique »** : c'est bien l'historique de la page.
 - **Messages de Vigie à cacher** : dans Configuration > Messages, « Ne plus proposer » retire un message ou un motif fourni que tu n'utilises pas.
 - **Filtres plus précis** : coche les comptes à montrer (temporaires, non autoconfirmés, autoconfirmés, autopatrouillés, robots), fixe un maximum de contributions, et affiche les nouvelles pages avec le reste, seules, ou pas du tout. Tes anciens filtres sont repris.

@@ -165,8 +165,10 @@ class Volet(QObject):
         boutons = QHBoxLayout()
         boutons.setSpacing(4)
         contributions = Bouton("Contributions", touche="U")
+        contributions.setToolTip("Ouvrir ses contributions dans le navigateur")
         contributions.clicked.connect(lambda: actions["U"]())
         discussion = Bouton("Discussion", touche="T")
+        discussion.setToolTip("Ouvrir sa page de discussion dans le navigateur")
         discussion.clicked.connect(lambda: actions["T"]())
         boutons.addWidget(contributions, 1)
         boutons.addWidget(discussion, 1)
@@ -181,6 +183,7 @@ class Volet(QObject):
         self.lignes_filtres.setSpacing(0)
         rang.addLayout(self.lignes_filtres)
         self.tous_les_filtres = Bouton("Voir tous les filtres")
+        self.tous_les_filtres.setToolTip("Ouvrir le journal des filtres du compte dans le navigateur")
         self.tous_les_filtres.clicked.connect(lambda: self.filtre.emit(None))
         rang.addWidget(self.tous_les_filtres)
         self.filtres.hide()
@@ -211,6 +214,7 @@ class Volet(QObject):
         d.addLayout(textes, 1)
         corps_retour.addWidget(self.constat)
         self.connexion = Bouton("Se connecter", "compte", genre="plein")
+        self.connexion.setToolTip("Ouvrir la fenêtre d'authentification")
         self.connexion.clicked.connect(lambda: actions["connexion"]())
         corps_retour.addWidget(self.connexion)
         self.revenir = Bouton("", touche="R", genre="secondaire")
@@ -222,6 +226,8 @@ class Volet(QObject):
         self.brouillon = Bouton("Renvoyer au brouillon", "brouillon", touche="Maj+B",
                                 genre="secondaire", teinte="orange")
         self.supprimer = Bouton("", "corbeille", touche="S", genre="secondaire", teinte="eleve")
+        self.accueillir.setToolTip("Souhaiter la bienvenue sur sa page de discussion")
+        self.brouillon.setToolTip("Déplacer l'article dans l'espace utilisateur de son créateur")
         self.motiver.setToolTip("Révoquer avec un motif tout prêt, sans laisser de message")
         self.message.setToolTip("Choisir un message à laisser au compte, sans toucher à la page")
         self.actions = (self.revenir, self.avertir, self.motiver, self.message, self.bloquer,
@@ -388,6 +394,7 @@ class Volet(QObject):
                 verbe = "Révoquer" if decision.action is Action.REVOQUER else "Annuler"
                 utile = decision.action is not Action.REVOQUER or not agir
                 self.revenir.changer(texte=verbe)
+                self.revenir.setToolTip(f"{verbe} les modifications du compte, sans message")
                 self.avertir.setToolTip(f"{verbe} et avertir le compte pour vandalisme")
                 self.action.setText({
                     Action.REVOQUER: "Révocation possible", Action.ANNULER: "Annulation possible",
@@ -425,17 +432,23 @@ class Volet(QObject):
             self.motif_protection.setText(f"{instabilite}. Lis l'historique avant de choisir.")
             self.proteger.changer(
                 texte="Protéger la page" if "protect" in droits else "Demander la protection")
+            self.proteger.setToolTip("Choisir la protection et sa durée" if "protect" in droits
+                                     else "Demander la protection aux administrateurs")
         creee = agir and bool(operateur) and bool(serie) and serie.base == 0
         self.supprimer.setVisible(creee)
         self.brouillon.setVisible(creee and "move" in droits
                                   and refus_brouillon(m, versions) is None)
         self.supprimer.changer(
             texte="Supprimer la page" if "delete" in droits else "Demander la suppression")
+        self.supprimer.setToolTip("Choisir le motif, puis supprimer" if "delete" in droits
+                                  else "Demander la suppression aux administrateurs")
         autre = agir and bool(operateur) and m.auteur not in (operateur.nom, AUTEUR_MASQUE)
         self.bloquer.setVisible(autre)
         self.message.setVisible(autre)
         self.accueillir.setVisible(autre and genre in (genres.TEMPORAIRE, genres.NOUVEAU))
         self.bloquer.changer(texte="Bloquer" if "block" in droits else "Signaler")
+        self.bloquer.setToolTip("Bloquer ce compte" if "block" in droits
+                                else "Signaler ce compte aux administrateurs")
         self._ranger_actions()
 
         self.fiches["versions"].montrer(bool(versions))

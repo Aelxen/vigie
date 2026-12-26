@@ -3,9 +3,10 @@ import time
 import pytest
 from PySide6.QtCore import QTimer
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QMenuBar
+from PySide6.QtWidgets import QAbstractButton, QApplication, QMenuBar
 
 from vigie.api import Client, ErreurApi
+from vigie.composants import Annonce
 from vigie.demo import ClientDemo
 from vigie.fenetre import Fenetre
 from vigie.reglages import Reglages
@@ -220,6 +221,18 @@ def test_lecture_seule_sans_le_statut(tmp_path, monkeypatch):
     f._marquer_relue()  # seulement dans Vigie
     assert m.relue
     f.close()
+
+
+def test_chaque_bouton_a_une_infobulle(f):
+    f.atelier.panneaux["retour"].show()
+    ouvrir(f, "Phare de Kerlouan")
+    f._montrer_champ_motif()
+    f.saisie.setText("essai")
+    attendre(lambda: f.bouton_motif.isVisible())
+    # `annonce` et ses boutons n'ont de sens qu'avec leur message.
+    assert [b.text() for b in f.findChildren(QAbstractButton)
+            if not b.isHidden() and not b.toolTip() and not b.parentWidget().toolTip()
+            and not isinstance(b.parentWidget(), Annonce)] == []
 
 
 def test_client_en_lecture_seule_ne_publie_rien():

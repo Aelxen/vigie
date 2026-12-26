@@ -28,9 +28,12 @@ class Console:
 
         filtres = Segments([("Tout", "tout"), ("Sans les requêtes", "evenements"),
                             ("Alertes", "alertes")], self.filtre, self.filtrer)
+        filtres.expliquer({"tout": "Montrer toute l'activité",
+                           "evenements": "Cacher les requêtes envoyées à Wikipédia",
+                           "alertes": "Ne montrer que les erreurs et les ralentissements"})
         copier = Bouton("Copier", description="Copier la sélection, ou toute la console")
         copier.clicked.connect(self.copier)
-        effacer = Bouton("Effacer")
+        effacer = Bouton("Effacer", description="Vider la console")
         effacer.clicked.connect(self.effacer)
         self.entete = [etiquette("Console", "fort"), filtres, copier, effacer]
 

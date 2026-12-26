@@ -237,6 +237,12 @@ class Segments(QFrame):
     def choisir(self, valeur):
         self._boutons[valeur].setChecked(True)
 
+    def expliquer(self, textes):
+        """`textes` : valeur -> infobulle de l'option."""
+        for valeur, texte in textes.items():
+            self._boutons[valeur].setToolTip(texte)
+        return self
+
 
 class BarreOnglets(QTabBar):
     """« Flux », puis les modifications gardées."""

@@ -186,7 +186,7 @@ class Disposition:
         aide = self.bouton_aide = Bouton("", "aide", description=avec("Raccourcis et icônes", "F1"))
         aide.clicked.connect(self._aide)
         h.addWidget(aide)
-        self.bouton_compte = Bouton("Compte", "compte")
+        self.bouton_compte = Bouton("Compte", "compte", description="Se connecter, changer de compte ou se déconnecter")
         self.bouton_compte.clicked.connect(self._menu_compte)
         h.addWidget(self.bouton_compte)
         return entete
@@ -457,6 +457,8 @@ class Disposition:
         self.menu_motifs.menuAction().setEnabled(possible)
         c.nommer("suivante", "Fermer et passer à la suite" if self.onglet else "Suivante")
         self.bouton_relue.changer(c["relue"].property("libelle"))
+        self.bouton_suivante.setToolTip("Fermer cet onglet et passer à la suite" if self.onglet
+                                        else "Passer à la modification suivante")
         self.bouton_suivante.changer("Fermer" if self.onglet else "Suivante",
                                      "fermer" if self.onglet else "suivante")
 
@@ -472,7 +474,9 @@ class Disposition:
         tri.setContentsMargins(14, 0, 14, 0)
         tri.addWidget(Segments([("Par risque", True), ("Par date", False)],
                                self.reglages.par_risque,
-                               lambda x: self._regler("par_risque", x)))
+                               lambda x: self._regler("par_risque", x)).expliquer({
+                                   True: "Les modifications les plus suspectes d'abord",
+                                   False: "Les modifications les plus récentes d'abord"}))
         v.addLayout(tri)
 
         self.modele = ModeleListe(self.file, self)
@@ -562,6 +566,7 @@ class Disposition:
         h.addWidget(self.saisie)
         h.addSpacing(8)
         self.bouton_motif = Bouton("Révoquer avec ce motif", genre="secondaire")
+        self.bouton_motif.setToolTip("Mettre ce motif dans le résumé, sans message au compte")
         self.bouton_motif.clicked.connect(self.saisie.returnPressed)
         h.addWidget(self.bouton_motif)
         self.bouton_motif.hide()  # rien à envoyer tant que le champ est vide
