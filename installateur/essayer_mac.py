@@ -55,7 +55,6 @@ def main():
         processus = ouvertes(programme)
         if not processus:
             raise SystemExit("La version mise à jour se referme aussitôt.")
-        subprocess.run(["screencapture", "-x", str(RACINE / "connexion.png")], check=False)
         subprocess.run(["kill", "-9", *processus], check=False)
     print("Vigie.app remplacée et rouverte par sa mise à jour.")
 

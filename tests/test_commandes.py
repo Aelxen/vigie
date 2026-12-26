@@ -79,6 +79,7 @@ def test_une_icone_agit(f):
 
 def test_menus_complets_et_a_jour(f):
     barre = f.findChild(QMenuBar)
+    assert barre.isVisible()
     menus = {a.text().replace("&", ""): a.menu() for a in barre.actions()}
     assert list(menus) == ["Vigie", "File", "Modification", "Page", "Contributeur",
                            "Affichage", "Aide"]

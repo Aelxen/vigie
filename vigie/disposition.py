@@ -166,6 +166,7 @@ class Disposition:
         h.addWidget(self.bouton_version)
         self.barre_menus = self._barre_menus()
         h.addWidget(self.barre_menus, 1)
+        self.barre_menus.show()  # sous macOS, Qt la cache en attendant celle du système
         self.segments_essai = Segments([("Essai", True), ("Réel", False)],
                                        self.reglages.essai, self._choisir_essai)
         self.segments_essai.setToolTip("En essai, Vigie décrit chaque action sans rien publier.")

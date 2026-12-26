@@ -2,56 +2,16 @@ name: Essai macOS
 on:
   push:
     branches: [macos]
-concurrency:
-  group: essai-mac
-  cancel-in-progress: true
 jobs:
   tests:
     runs-on: macos-15-intel
-    env:
-      QT_QPA_PLATFORM: offscreen
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - run: pip install -r requirements.txt pytest pytest-xdist
+      - run: QT_QPA_PLATFORM=cocoa python essai/diag.py
       - run: |
-          echo COCOA; QT_QPA_PLATFORM=cocoa python essai/diag.py
-          echo OFFSCREEN; python essai/diag.py
-  mac:
-    runs-on: macos-15-intel
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
-      - run: |
-          python -c "import sysconfig; print(sysconfig.get_platform())"
-          file "$(python -c 'import sys; print(sys.executable)')"
-          pip install -r requirements.txt pyinstaller pytest
-      - run: python installateur/construire.py
-      - run: |
-          ls -la dist
-          lipo -archs dist/Vigie.app/Contents/MacOS/Vigie
-          dist/Vigie.app/Contents/MacOS/Vigie --diagnostic
-      - run: python installateur/essayer_mac.py dist/*.dmg
-      - name: Ouverture réelle
-        run: |
-          QT_QPA_PLATFORM=cocoa dist/Vigie.app/Contents/MacOS/Vigie --demo &
-          sleep 12; screencapture -x fenetre.png
-          sips -s format png build/vigie.icns --out icone.png
-          kill %1 || true
-          QT_QPA_PLATFORM=cocoa python installateur/construire.py --essayer dist/Vigie.app/Contents/MacOS/Vigie
-      - if: always()
-        run: |
           for f in *.png; do sips -Z 1500 -s format jpeg -s formatOptions 60 "$f" --out "$f.jpg" >/dev/null; echo "IMG $f"; base64 -i "$f.jpg" -b 200; echo "FIN"; done
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: captures
-          path: "*.png"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: mac
-          path: dist/*.dmg
+      - run: python installateur/tester.py -n 4 --dist loadfile
