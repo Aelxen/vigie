@@ -1,0 +1,44 @@
+# À lancer à la main : ouvre la dernière version publiée sur plusieurs versions de macOS.
+name: Essai macOS
+run-name: Essai macOS sur ${{ inputs.systemes }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      systemes:
+        description: Machines de GitHub, en JSON
+        default: '["macos-26", "macos-26-intel"]'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  ouvrir:
+    strategy:
+      fail-fast: false
+      matrix:
+        systeme: ${{ fromJSON(inputs.systemes) }}
+    runs-on: ${{ matrix.systeme }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Téléchargement de la version publiée
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sw_vers
+          uname -m
+          gh release download --pattern '*.dmg' --dir paquets
+      - name: Installation dans Applications
+        run: |
+          hdiutil attach -nobrowse -readonly -mountpoint /tmp/vigie paquets/*.dmg
+          ditto /tmp/vigie/Vigie.app /Applications/Vigie.app
+          hdiutil detach /tmp/vigie
+      - name: Connexions sécurisées
+        run: /Applications/Vigie.app/Contents/MacOS/Vigie --diagnostic
+      - name: Ouverture dans une vraie fenêtre
+        run: |
+          QT_QPA_PLATFORM=cocoa python3 installateur/construire.py \
+            --essayer /Applications/Vigie.app/Contents/MacOS/Vigie
+      - name: Mise à jour depuis Vigie
+        run: python3 installateur/essayer_mac.py paquets/*.dmg
