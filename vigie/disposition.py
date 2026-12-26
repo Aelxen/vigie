@@ -574,48 +574,31 @@ class Disposition:
         self.rang_motif.hide()
         v.addWidget(self.rang_motif)
         self.barre_actions, h = cadre("transparent", (14, 10, 14, 10), 2, horizontal=True)
-        self.boutons_repliables = []
-
-        icones = {"precedente": "precedente", "suivante": "suivante",
-                  "comparer": "diff", "relue": "relue", "article": "article", "historique": "historique"}
-
-        def ajouter(texte, icone, touche, genre="nu", action=None):
-            b = Bouton(texte, icone, touche, genre, teinte=TEINTES[icones[icone]])
-            b.clicked.connect(action or self._action(touche))
-            h.addWidget(b)
-            if genre != "plein":
-                b.repliable = True
-                self.boutons_repliables.append(b)
-            return b
-
-        ajouter("Précédente", "precedente", "⌫", action=self._precedente).setToolTip("Revenir à la précédente")
-        h.addStretch(1)
-        ajouter("Diff", "comparer", "D").setToolTip("Ouvrir le diff dans le navigateur")
-        ajouter("Article", "article", "A").setToolTip("Ouvrir l'article dans le navigateur")
-        ajouter("Historique", "historique", "H").setToolTip("Ouvrir l'historique dans le navigateur")
-        h.addStretch(1)
         # Jamais replié : son effet dure, il doit se lire en entier.
         self.bouton_masquer = Bouton("Masquer ce compte")
         self.bouton_masquer.clicked.connect(lambda: self._masquer(self.courante))
-        h.addWidget(self.bouton_masquer)
-        h.addSpacing(6)
-        self.bouton_relue = ajouter("Relue", "relue", "K")
+        self.bouton_relue = Bouton("Relue", "relue", "K", teinte=TEINTES["relue"])
         self.bouton_relue.setToolTip("Marquer comme relue et passer à la suite")
+        self.bouton_relue.clicked.connect(self._action("K"))
+        self.bouton_relue.repliable = True
+        self.bouton_suivante = Bouton("Suivante", "suivante", "Espace", "plein")
+        self.bouton_suivante.clicked.connect(self._suivante)
+        h.addWidget(self.bouton_masquer)
+        h.addStretch(1)
+        h.addWidget(self.bouton_relue)
         h.addSpacing(6)
-        self.bouton_suivante = ajouter("Suivante", "suivante", "Espace", "plein", self._suivante)
+        h.addWidget(self.bouton_suivante)
         v.addWidget(self.barre_actions)
         return panneau
 
     def _ajuster_barre(self, *_):
-        """Faute de place, les boutons déjà présents dans la barre du haut se replient d'abord."""
-        disponible = self.barre_actions.parentWidget().width() - 36
-        boutons = [self.bouton_suivante, *self.boutons_repliables]
+        """Faute de place, les boutons déjà présents dans la barre du haut se replient."""
+        boutons = (self.bouton_relue, self.bouton_suivante)
         for b in boutons:
             b.compacter(False)
-        reste = disponible - self.bouton_masquer.sizeHint().width() - 9 - sum(
-            b.sizeHint().width() + 3 for b in boutons)
-        precedente, *centre, relue = self.boutons_repliables
-        for b in (*centre, precedente, relue, self.bouton_suivante):
+        reste = self.barre_actions.parentWidget().width() - 45 - sum(
+            b.sizeHint().width() + 3 for b in (self.bouton_masquer, *boutons))
+        for b in boutons:
             if reste >= 0:
                 break
             large = b.sizeHint().width()
