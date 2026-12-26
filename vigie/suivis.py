@@ -18,6 +18,10 @@ class Suivis:
     def __init__(self, comptes=(), pages=()):
         self.comptes, self.pages = set(comptes), set(pages)
 
+    def __eq__(self, autre):
+        return isinstance(autre, Suivis) and (
+            (self.comptes, self.pages) == (autre.comptes, autre.pages))
+
     def suit(self, m):
         return m.auteur in self.comptes or m.page in self.pages
 

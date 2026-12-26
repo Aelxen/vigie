@@ -70,6 +70,15 @@ def quitter(code):
     os._exit(code)
 
 
+def regler_taille(taille):
+    """Agrandit ou réduit toute l'interface ; Qt ne lit ce facteur qu'à son démarrage."""
+    if taille != 100:
+        os.environ["QT_SCALE_FACTOR"] = str(taille / 100)
+        os.environ["VIGIE_TAILLE"] = "1"
+    elif os.environ.pop("VIGIE_TAILLE", None):  # héritée de la Vigie qui vient de se relancer
+        os.environ.pop("QT_SCALE_FACTOR", None)
+
+
 def main():
     options = argparse.ArgumentParser(prog="vigie", description="Surveillance de frwiki")
     options.add_argument("--demo", action="store_true", help="données inventées, sans connexion")
@@ -100,11 +109,12 @@ def main():
         # Un point y vaut un pixel, contre 1,33 ailleurs : l'interface serait trop petite.
         os.environ.setdefault("QT_FONT_DPI", "96")
 
+    reglages = Reglages.charger()
+    regler_taille(reglages.taille)
     app = QApplication(["vigie"])
     app.setStyle("Fusion")
     app.setApplicationName("Vigie")
     app.setDesktopFileName("vigie")  # sous Linux, relie la fenêtre à son icône du menu
-    reglages = Reglages.charger()
     client = ClientDemo() if arguments.demo else Client(reglages.utilisateur.split("@")[0])
     if not (MACOS and maj.INSTALLEE):  # l'application a déjà la sienne, plus nette
         app.setWindowIcon(icone_application())

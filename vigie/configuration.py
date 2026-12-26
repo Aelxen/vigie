@@ -1,18 +1,17 @@
-"""Fenêtre de configuration : messages et motifs ajoutés par l'opérateur."""
+"""Page de la configuration : messages et motifs ajoutés par l'opérateur."""
 
 from dataclasses import replace
 from types import SimpleNamespace
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QDialog, QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QVBoxLayout,
+    QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QVBoxLayout,
     QWidget,
 )
 
 from .actions import MOTIFS, Message, message_accueil, message_motif, message_vandalisme
 from .composants import Bouton, Segments, etiquette
-from .dialogues import Dialogue, confirmer
-from .messages import GENRES, PAR_CLE, Personnel, completer, enregistrer
+from .messages import GENRES, PAR_CLE, Personnel, completer
 from .modele import Avertissements
 from .moderation import (
     CRITERES, DUREES, MOTIFS_BLOCAGE, DemandeBlocage, message_blocage, message_suppression,
@@ -41,12 +40,12 @@ def natifs(genre):
     if genre == "avertissement":
         return [
             (Personnel(genre, v.titre, "", v.wikicode), remarque) for v, remarque in (
-                (message_vandalisme("$page", Avertissements()), "Envoyé par la touche E."),
+                (message_vandalisme("$page", Avertissements()), "Envoyé par « Révoquer et avertir »."),
                 (message_vandalisme("$page", Avertissements(1, 1)),
-                 "Envoyé par la touche E à un compte averti depuis moins de sept jours."))
+                 "Envoyé par « Révoquer et avertir » à un compte averti depuis moins de sept jours."))
         ] + [
             (Personnel(genre, x.libelle, x.resume, message_motif(m, "$version", x).wikicode),
-             "Proposé par la touche M.") for x in MOTIFS
+             "Proposé par « Motif ».") for x in MOTIFS
         ]
     if genre == "accueil":
         choix = []
@@ -70,13 +69,14 @@ def natifs(genre):
     return [(Personnel(genre, nom, motif), remarque) for nom, motif in MOTIFS_BLOCAGE]
 
 
-class Configuration(Dialogue):
+class PageMessages(QWidget):
     """Un onglet par genre : la liste à gauche, le message choisi à droite."""
 
     def __init__(self, parent, messages, apercevoir=None, genre="avertissement"):
-        super().__init__(parent, "Configuration", "Messages et motifs")
-        self.setFixedWidth(780)
-        self.depart = messages
+        super().__init__(parent, objectName="transparent")
+        self.corps = QVBoxLayout(self)
+        self.corps.setContentsMargins(0, 0, 0, 0)
+        self.corps.setSpacing(10)
         self.messages = [replace(m) for m in messages]
         self.genre = genre
         self.actuel = None  # message de l'opérateur en cours de saisie
@@ -101,7 +101,7 @@ class Configuration(Dialogue):
         rang.addLayout(gauche)
 
         cote = QWidget(objectName="transparent")
-        cote.setFixedHeight(400)
+        cote.setFixedHeight(360)
         droite = QVBoxLayout(cote)
         droite.setContentsMargins(0, 0, 0, 0)
         self.fiche = QWidget(objectName="transparent")
@@ -139,9 +139,7 @@ class Configuration(Dialogue):
         self.corps.addLayout(rang)
         self.erreur = etiquette("", "eleve", True)
         self.corps.addWidget(self.erreur)
-        self.boutons("Annuler", "Enregistrer")
         self._changer_genre(genre)
-        self.liste.setFocus()
 
     def _ligne(self, disposition, nom, titre=None):
         disposition.addWidget(titre or etiquette(nom, "fort"))
@@ -238,28 +236,19 @@ class Configuration(Dialogue):
         self.messages = [m for m in self.messages if m is not self.actuel]
         self._changer_genre(self.genre)
 
-    def accept(self):
+    def ajouter_tous(self, messages):
+        """Ajoute ceux d'un fichier, sauf ceux déjà présents ; renvoie leur nombre."""
+        nouveaux = [m for m in messages if m not in self.messages]
+        self.messages += nouveaux
+        self._changer_genre(self.genre)
+        return len(nouveaux)
+
+    def valider(self):
+        """Montre le premier message incomplet, et renvoie faux s'il y en a un."""
         for m in self.messages:
             if m.erreur():
                 self.segments.choisir(m.genre)
                 self._changer_genre(m.genre, m)
                 self.erreur.setText(m.erreur())
-                return
-        try:
-            enregistrer(self.messages)
-        except OSError as e:
-            self.erreur.setText(f"L'enregistrement a échoué : {e.strerror or e}.")
-            return
-        super().accept()
-
-    def reject(self):
-        if self.messages == self.depart or confirmer(
-                self, "Fermer sans enregistrer tes changements ?"):
-            super().reject()
-
-
-def configurer(parent, messages, apercevoir):
-    """Messages enregistrés, ou `messages` inchangés si l'opérateur renonce."""
-    boite = Configuration(parent, messages, apercevoir)
-    accepte = boite.exec() == QDialog.DialogCode.Accepted
-    return boite.messages if accepte else messages
+                return False
+        return True

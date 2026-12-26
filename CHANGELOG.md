@@ -2,6 +2,15 @@
 
 Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2.0.0 pour un changement qui modifie les habitudes ou les réglages.
 
+## 1.18.0
+
+- **Configuration** (Ctrl+,) : la fenêtre a maintenant cinq pages. « Général » réunit le thème, la source du flux, l'aperçu, les notifications et la page d'attente. Rien ne change avant « Enregistrer », et « Réglages d'origine » remet la page affichée comme au premier jour.
+- **Tes seuils** : tu choisis à partir de quel score une modification passe en risque moyen ou élevé, quelles pages sont cochées d'avance après un blocage, et quand Vigie propose de protéger une page.
+- **Tes raccourcis** : toutes les touches d'action peuvent être changées ou retirées. Les boutons, les menus et l'aide montrent les tiennes.
+- **Exporter et importer** : un fichier emporte tes réglages, tes messages et, si tu veux, tes suivis, vers un autre ordinateur ou un collègue. Il ne contient ni nom de compte, ni mot de passe.
+- **Taille de l'interface** : de 90 à 125 %, à la prochaine ouverture.
+- **Mode Essai à chaque ouverture** : une option pour ne jamais commencer en mode Réel sans le vouloir.
+
 ## 1.17.0
 
 - **macOS** : Vigie existe pour Mac, à partir de macOS 14, dans un seul fichier pour les puces Apple et Intel. Ouvre `Vigie-1.17.0-macos.dmg`, puis glisse Vigie dans Applications. Elle se met ensuite à jour elle-même.

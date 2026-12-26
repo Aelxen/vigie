@@ -27,7 +27,6 @@ from .actions import (
     retablir,
 )
 from .api import LimiteAtteinte
-from .configuration import configurer
 from .dialogues import (
     ROBOTS,
     DialogueBlocage,
@@ -58,7 +57,7 @@ from .moderation import (
 )
 from .nettoyage import DialogueNettoyage
 from .outils import DialogueApercu
-from .systeme import touche
+from .preferences import Configuration, Etat
 
 SCORES_NETTOYAGE = 20  # scores demandés à Lift Wing avant de proposer un nettoyage
 ATTENTE_SCORES = 5000  # millisecondes
@@ -286,7 +285,8 @@ class Gestes:
         a = menu.addAction("&0   Autre motif…")
         a.triggered.connect(lambda: self._rediger_motif(m))
         menu.addSeparator()
-        menu.addAction("Ajouter un message…").triggered.connect(self._configurer)
+        menu.addAction("Ajouter un message…").triggered.connect(
+            lambda: self._configurer("messages"))
 
     def _motifs(self):
         return MOTIFS + [Motif(p.nom, p.motif, message=p.message)
@@ -300,8 +300,11 @@ class Gestes:
     def _personnels(self, genre):
         return [p for p in self.messages if p.genre == genre]
 
-    def _configurer(self):
-        self.messages = configurer(self, self.messages, self._apercevoir)
+    def _configurer(self, page="general"):
+        avant = Etat.lire(self.reglages, self.messages, self.file.suivis)
+        boite = Configuration(self, avant, self._apercevoir, page, self.demo)
+        if boite.exec() == QDialog.DialogCode.Accepted:
+            self._appliquer_configuration(avant, boite.etat)
 
     def _agir_si(self, m, motif):
         if self.courante is m:
@@ -509,7 +512,7 @@ class Gestes:
             return
         refus = ("Cette page n'existe plus." if m.supprimee
                  else "Ton compte n'a pas le droit de renommer une page." if not self._peut("move")
-                 else touche("Maj+B ne sert que pour une création de page.")
+                 else "Le renvoi au brouillon ne sert que pour une création de page."
                  if not est_creation(dossier.serie) else refus_brouillon(m, dossier.versions))
         if refus:
             self.annonce.montrer(refus)

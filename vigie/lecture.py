@@ -12,7 +12,7 @@ from .composants import Puce, vider
 from .diff import en_html
 from .liste import ModeleListe, ecart, il_y_a
 from .modele import AUTEUR_MASQUE, lire_date, retour_apres, retour_juste_avant
-from .systeme import touche
+from .raccourcis import avec
 from .volet import VERSIONS_MONTREES
 
 ONGLETS_MAX = 12
@@ -286,7 +286,7 @@ class Lecture:
         instable = self._instabilite(m)
         if instable:  # visible même si le panneau « Agir » est replié
             puce = Puce("Page souvent annulée", "eleve", "proteger")
-            puce.setToolTip(touche(f"{instable}. Maj+P pour la protection."))
+            puce.setToolTip(avec(f"{instable}. Protection possible", "Maj+P"))
             self.puces.addWidget(puce)
         precedent = serie and retour_juste_avant(dossier.versions, serie)
         if precedent and not self._est_operateur(precedent):
@@ -375,7 +375,7 @@ class Lecture:
             suite = "Le diff s'affichera tout seul."
             QTimer.singleShot(int(erreur.attente * 1000) + 500, lambda: self._reessayer(m))
         else:
-            suite = "F5 pour réessayer."
+            suite = "« Actualiser » pour réessayer."
         self.texte.setHtml(f"<p>{escape(str(erreur))}.</p><p>{suite}</p>")
 
     def _reessayer(self, m):

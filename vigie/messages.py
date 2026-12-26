@@ -23,24 +23,24 @@ class Genre:
 
 GENRES = [
     Genre("avertissement", "Avertissement",
-          "Touches E et M : retour sur la modification, puis message à son auteur. "
-          "Tes ajouts vont dans le menu de la touche M.",
+          "« Révoquer et avertir » et « Motif » : retour sur la modification, puis message à "
+          "son auteur. Tes ajouts vont dans le menu « Motif ».",
           "Ajouté au résumé de modification, facultatif", False,
           "Déposé sur la page de discussion du compte", True),
     Genre("suppression", "Suppression",
-          "Proposé avec la touche S, parmi les motifs de suppression.",
+          "Proposé avec « Supprimer », parmi les motifs de suppression.",
           "Inscrit au journal, ou dans la demande aux administrateurs", True,
           "Envoyé au créateur de la page, facultatif"),
     Genre("blocage", "Blocage",
-          "Proposé avec la touche B, si ton compte peut bloquer.",
+          "Proposé avec « Bloquer », si ton compte peut bloquer.",
           "Inscrit au journal des blocages", True,
           "Déposé à la place de {{Bloqué}}, facultatif"),
     Genre("accueil", "Accueil",
-          "Proposé avec la touche N, pour un compte sans page de discussion.",
+          "Proposé avec « Accueillir », pour un compte sans page de discussion.",
           "Résumé de modification, facultatif", False,
           "Premier message sur la page de discussion du compte", True),
     Genre("signalement", "Signalement",
-          "Proposé avec la touche B, si ton compte ne peut pas bloquer.",
+          "Proposé avec « Signaler », si ton compte ne peut pas bloquer.",
           "Écrit sur Wikipédia:Vandalisme en cours, après « Type de dégâts »"),
 ]
 PAR_CLE = {g.cle: g for g in GENRES}

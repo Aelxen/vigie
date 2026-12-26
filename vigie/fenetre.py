@@ -6,7 +6,7 @@ from PySide6.QtCore import QRect, Qt, QTimer
 from PySide6.QtGui import QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QApplication, QMainWindow
 
-from . import messages, source
+from . import messages, seuils, source
 from .assistance import Assistance
 from .attente import FileAttente
 from .disposition import Disposition
@@ -42,6 +42,9 @@ class Fenetre(Disposition, Flux, Gestes, Lecture, Veille, Assistance, QMainWindo
     def __init__(self, client, reglages, demo=False):
         super().__init__()
         self.client, self.reglages, self.demo = client, reglages, demo
+        seuils.regler(reglages.seuils())
+        if reglages.ouvrir_en_essai:
+            reglages.essai = True
         self.file = FileAttente()
         self.executeur = Executeur(self)
         self.courante = None  # modification affichée : toutes les actions portent sur elle

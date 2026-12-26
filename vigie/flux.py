@@ -303,7 +303,7 @@ class Flux:
             self.pile_liste.setCurrentIndex(0)
         if lignes and not self.courante:
             self.titre.setText("Choisis une modification")
-            self.sous_titre.setText("Espace ouvre la première de la liste.")
+            self.sous_titre.setText("« Suivante » ouvre la première de la liste.")
         self._rafraichir_ages()
         self._signaler_changement()
         self._actualiser_commandes()
@@ -337,7 +337,7 @@ class Flux:
         if m.revid in self.file.modifications:
             return
         if self.file.suite(m):
-            self._avertir("Ce compte vient de modifier encore la page. F5 affiche la suite.")
+            self._avertir("Ce compte vient de modifier encore la page. « Actualiser » affiche la suite.")
         elif m.revid not in self.file.de_cote:
             self._avertir("Cette modification vient d'être annulée ou dépassée.")
         elif m.deja_annulee:

@@ -47,7 +47,7 @@ Une fois un compte bloqué, Vigie liste ses modifications encore en place. Vous 
 
 ### Une fenêtre à votre mesure
 
-Les panneaux se déplacent, s'empilent ou se détachent sur un second écran. Vigie retrouve votre disposition à l'ouverture suivante.
+Les panneaux se déplacent, s'empilent ou se détachent sur un second écran. Vigie retrouve votre disposition à l'ouverture suivante. Seuils d'alerte, raccourcis clavier et messages se règlent dans la configuration, qui s'exporte vers un autre ordinateur.
 
 <p align="center"><img src="docs/images/panneaux.png" width="760" alt="Vigie en thème sombre, avec une autre disposition des panneaux"></p>
 

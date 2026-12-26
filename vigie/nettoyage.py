@@ -10,7 +10,8 @@ from .composants import Bouton, Case, etiquette
 from .dialogues import Dialogue
 from .diff import en_html
 from .liste import il_y_a
-from .risque import SEUIL_ELEVE, evaluer
+from .risque import evaluer
+from .seuils import JAMAIS, actuels
 from .volet import Ligne
 
 LARGEUR, HAUTEUR = 980, 400
@@ -32,7 +33,7 @@ class _Page(QWidget):
             self.case = Case("")
             self.case.setAccessibleName(f"Annuler sur {m.page}")
             # Un score faible peut cacher une bonne modification : à l'opérateur de choisir.
-            self.case.setChecked(risque.score >= SEUIL_ELEVE)
+            self.case.setChecked(risque.score >= actuels().nettoyage)
             h.addWidget(self.case)
         quand = f"il y a {il_y_a(m.date)}"
         self.ligne = Ligne(m.page, f"{quand} · {m.commentaire}" if m.commentaire else quand,
@@ -57,7 +58,9 @@ class DialogueNettoyage(Dialogue):
         self.setFixedWidth(min(LARGEUR, ecran.width() - 40))
 
         texte = ("Le compte est bloqué. " if apres_blocage and not essai else "") + (
-            "Coche les pages à nettoyer. Celles au score élevé le sont déjà."
+            "Coche les pages à nettoyer." + (
+                f" Celles dont le score atteint {actuels().nettoyage} le sont déjà."
+                if actuels().nettoyage < JAMAIS else "")
             if restes.modifications else "Il ne reste que des pages qu'il a créées.")
         if restes.partiel:
             texte += (f" Seules ses {source.RESTES_LUS} modifications et créations les plus "

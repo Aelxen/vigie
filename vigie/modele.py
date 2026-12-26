@@ -5,13 +5,12 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
+from . import seuils
+
 BALISES_RETOUR = {"mw-undo", "mw-rollback", "mw-manual-revert", "app-rollback"}
 GROUPES_CONFIANCE = {"autopatrolled", "rollbacker", "sysop", "bureaucrat", "bot"}
 AUTEUR_MASQUE = "(nom masqué)"
 EFFETS_BLOQUANTS = {"disallow", "block", "rangeblock", "blockautopromote", "degroup"}
-DUREE_INSTABILITE = timedelta(days=5)
-COMPTES_INSTABILITE = 3  # comptes différents dont une modification a été annulée
-RETOURS_INSTABILITE = 2
 DUREE_AVERTISSEMENT = timedelta(days=7)  # comme la configuration Huggle de frwiki
 MOIS = ("janvier février mars avril mai juin juillet août septembre octobre novembre "
         "décembre").split()
@@ -221,14 +220,15 @@ class Instabilite:
         """None si la page est calme, ou déjà protégée en modification."""
         if any(p["type"] == "edit" for p in protections):
             return None
+        s = seuils.actuels()
         maintenant = maintenant or datetime.now(timezone.utc)
         recentes = [v for v in versions
-                    if maintenant - lire_date(v["timestamp"]) <= DUREE_INSTABILITE]
+                    if maintenant - lire_date(v["timestamp"]) <= timedelta(days=s.jours)]
         annulees = [v for v in recentes if "mw-reverted" in v.get("tags", ())]
         comptes = {v["user"] for v in annulees if "user" in v}
         # Un seul retour peut annuler d'un coup une longue série de modifications.
         retours = sum(bool(BALISES_RETOUR & set(v.get("tags", ()))) for v in recentes)
-        if len(comptes) < COMPTES_INSTABILITE or retours < RETOURS_INSTABILITE:
+        if not s.jours or len(comptes) < s.comptes or retours < s.retours:
             return None
         duree = maintenant - min(lire_date(v["timestamp"]) for v in annulees)
         return cls(len(annulees), len(comptes), max(1, math.ceil(duree / timedelta(days=1))))

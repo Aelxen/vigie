@@ -5,7 +5,7 @@ from PySide6.QtGui import QAction, QIcon, QPainter, QPixmap
 
 from .composants import Bouton
 from .icones import dessiner
-from .systeme import touche as nom_touche
+from .raccourcis import nom as nom_touche
 
 # Une couleur par famille ; le rouge reste aux actions les plus lourdes.
 TEINTES = {
@@ -45,7 +45,7 @@ class Commandes(QObject):
                 libelle=""):
         a = QAction(self)
         a.setCheckable(a_cocher)
-        a.setProperty("touche", nom_touche(touche))
+        a.setProperty("touche", touche)
         a.setProperty("icone", icone)
         a.setProperty("libelle", libelle)
         a.triggered.connect(lambda *_: action())
@@ -60,10 +60,15 @@ class Commandes(QObject):
         a = self._actes[cle]
         if libelle:
             a.setProperty("libelle", libelle)
-        touche = a.property("touche")
+        a.setProperty("texte", texte)
+        touche = a.property("touche") and nom_touche(a.property("touche"))
         # La tabulation place la touche dans la colonne de droite du menu.
         a.setText(f"{texte}\t{touche}" if touche else texte)
         a.setToolTip(f"{texte} ({touche})" if touche else texte)
+
+    def renommer_touches(self):
+        for cle, a in self._actes.items():
+            self.nommer(cle, a.property("texte"))
 
     def peindre(self, couleurs):
         """Accorde les icônes des menus au thème."""

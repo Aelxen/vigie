@@ -14,45 +14,9 @@ from .dialogues import Authentification, DialogueVersion, Fugace
 from .modele import AUTEUR_MASQUE
 from .nouveautes import DialogueNouveautes, depuis, versions
 from .outils import DialogueProbleme
+from .raccourcis import EFFETS, FIXES, nom
 from .source import WIKI
-from .systeme import touche as nom_touche
-
-RACCOURCIS = [
-    ("Espace", "Marquer comme vue et passer à la suivante"),
-    ("K", "Marquer comme relue, sur frwiki si ton compte le permet"),
-    ("Retour arrière", "Revenir à la précédente"),
-    ("↑ ↓", "Parcourir la liste sans marquer"),
-    ("Ctrl+T", "Ouvrir la suivante de la liste dans un nouvel onglet"),
-    ("O", "Garder la modification dans un onglet"),
-    ("Ctrl+Tab", "Passer à l'onglet suivant"),
-    ("Ctrl+W", "Fermer l'onglet affiché"),
-    ("R", "Révoquer, ou annuler si la révocation est impossible"),
-    ("E", "Faire de même et avertir le compte pour vandalisme"),
-    ("M", "Choisir un motif et laisser un message de bonne foi"),
-    ("L", "Avertir sans révoquer"),
-    ("N", "Accueillir un nouveau compte"),
-    ("S", "Supprimer une nouvelle page, ou demander sa suppression"),
-    ("Maj+B", "Renvoyer un article au brouillon de son créateur"),
-    ("Maj+P", "Protéger la page, ou demander sa protection"),
-    ("B", "Bloquer le compte, ou le signaler aux administrateurs"),
-    ("I", "Ignorer ce compte jusqu'à la fermeture"),
-    ("V", "Diff côte à côte ou sur une colonne"),
-    ("F5", "Actualiser la liste et la modification affichée"),
-    ("P", "Mettre le flux en pause ou le reprendre"),
-    ("C", "Afficher ou masquer la console"),
-    ("D", "Ouvrir le diff dans le navigateur"),
-    ("A", "Ouvrir l'article"),
-    ("H", "Ouvrir l'historique"),
-    ("U", "Ouvrir les contributions du compte"),
-    ("T", "Ouvrir la page de discussion du compte"),
-    ("Maj+U, Maj+A", "Suivre le compte ou la page"),
-    ("Ctrl+L", "Comptes et pages suivis"),
-    ("Ctrl+J", "Voir tes actions"),
-    ("Ctrl+Z", "Annuler ta dernière révocation, faite par erreur"),
-    ("Ctrl+,", "Ajouter tes messages et tes motifs"),
-    ("F1", "Afficher cette aide"),
-]
-
+from .systeme import touche as nom_fixe
 
 class Assistance:
     """Partie de `Fenetre`, qui réunit toutes ces classes."""
@@ -146,7 +110,9 @@ class Assistance:
         grille = QGridLayout()
         grille.setHorizontalSpacing(18)
         grille.setVerticalSpacing(8)
-        for i, (touche, effet) in enumerate((nom_touche(t), e) for t, e in RACCOURCIS):
+        touches = [*((nom(t), e) for t, e in EFFETS.items() if nom(t)),
+                   *((nom_fixe(t), e) for t, e in FIXES)]
+        for i, (touche, effet) in enumerate(touches):
             grille.addWidget(entiere(Puce(touche)), i, 0, Qt.AlignmentFlag.AlignRight)
             grille.addWidget(etiquette(effet), i, 1)
         gauche.addLayout(grille)

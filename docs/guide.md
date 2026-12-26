@@ -15,6 +15,7 @@ Tout ce que fait Vigie, en détail. Pour l'installer, voir le [README](../README
 - [Page d'attente](#page-dattente)
 - [Console](#console)
 - [Plantages](#plantages)
+- [Configuration](#configuration)
 - [Score](#score)
 - [Fonctionnement](#fonctionnement)
 - [Lancer le code sous Windows](#lancer-le-code-sous-windows)
@@ -165,7 +166,7 @@ Le panneau « Agir » signale une page souvent annulée : au moins trois comptes
 
 Une fois le compte bloqué, Vigie montre ce qu'il laisse en place : les modifications qui sont toujours la dernière version de leur page, et les pages qu'il a créées. Un clic sur une ligne affiche son diff. Coche les pages à nettoyer, puis valide : Vigie les traite une par une, sans envoyer de message.
 
-- Les pages au score de 60 ou plus sont cochées d'avance. Vérifie-les quand même.
+- Les pages au score de 60 ou plus sont cochées d'avance, un seuil réglable dans la [configuration](#configuration). Vérifie-les quand même.
 - Les modifications successives du compte sur une page sont annulées ensemble.
 - Une page modifiée entre-temps n'est pas touchée.
 - Une page créée par le compte ne peut pas être révoquée : « Examiner » l'ouvre dans un onglet.
@@ -191,7 +192,7 @@ Sans le droit de blocage, B prépare une demande sur [Wikipédia:Vandalisme en c
 
 ### Tes messages et tes motifs
 
-Le menu Vigie, « Configuration… » (Ctrl+,) permet d'ajouter les tiens. Ils sont proposés à la suite de ceux de frwiki. La fenêtre montre aussi les messages fournis par Vigie, en lecture seule ; « Copier pour modifier » en fait une version à toi.
+La page « Messages » de la [configuration](#configuration) (Ctrl+,) permet d'ajouter les tiens. Ils sont proposés à la suite de ceux de frwiki. La fenêtre montre aussi les messages fournis par Vigie, en lecture seule ; « Copier pour modifier » en fait une version à toi.
 
 | Genre | Où il apparaît | Ce qu'il contient |
 | --- | --- | --- |
@@ -208,7 +209,7 @@ Le menu Vigie, « Configuration… » (Ctrl+,) permet d'ajouter les tiens. Ils s
 
 ## Autres raccourcis
 
-Sur un Mac, ⌘ remplace Ctrl, sauf pour Ctrl+Tab.
+Ce sont les touches d'origine : la [configuration](#configuration) permet de les changer. Sur un Mac, ⌘ remplace Ctrl, sauf pour Ctrl+Tab.
 
 | Touche | Effet |
 | --- | --- |
@@ -230,7 +231,7 @@ Sur un Mac, ⌘ remplace Ctrl, sauf pour Ctrl+Tab.
 | Ctrl+L | Comptes et pages suivis |
 | Ctrl+J | Panneau « Tes actions » |
 | Ctrl+Z | Annuler ta dernière révocation, faite par erreur |
-| Ctrl+, | Configuration : tes messages et tes motifs |
+| Ctrl+, | Configuration |
 | F1 | Aide |
 
 ## Vider la liste
@@ -310,6 +311,22 @@ Le système ne copie pas la mémoire de Vigie si elle plante, car le mot de pass
 
 `vigie.log`, dans le dossier des réglages, et la console ne contiennent ni mot de passe ni jeton, mais citent des comptes et des pages.
 
+## Configuration
+
+Menu Vigie > « Configuration… », ou Ctrl+,. Rien ne change avant « Enregistrer ». « Réglages d'origine » remet la page affichée comme à la première ouverture.
+
+| Page | Ce qu'elle règle |
+| --- | --- |
+| Général | Thème, taille de l'interface (à la prochaine ouverture), noms sous les icônes, page d'attente, source du flux, retour au mode Essai à chaque ouverture, aperçu des messages, notifications |
+| Alertes | Scores à partir desquels le risque est moyen ou élevé, pages cochées d'avance après un blocage, et conditions pour proposer une protection |
+| Raccourcis | Touche de chaque action |
+| Messages | [Tes messages et tes motifs](#tes-messages-et-tes-motifs) |
+| Sauvegarde | Export, import et dossier des fichiers de Vigie |
+
+- **Raccourcis** : clique sur une touche, puis presse la nouvelle. Suppr n'en laisse aucune, Échap renonce. Si la touche sert déjà, Vigie demande avant de la retirer à l'autre action. Les combinaisons avec Alt, les flèches, Tab et Entrée ne sont pas acceptées.
+- **Export** : le fichier contient ce que tu coches, tel que la fenêtre le montre. Il n'a ni nom de compte, ni mot de passe, ni image de la page d'attente. Tes suivis ne sont pas cochés d'avance : ce sont des noms de comptes et de pages.
+- **Import** : les réglages remplacent les tiens, les messages et les suivis s'ajoutent. Relis les messages venus de quelqu'un d'autre avant d'enregistrer.
+
 ## Score
 
 Le score va de 0 à 100. C'est la moyenne de deux modèles de Wikimedia, ORES (« damaging », entraîné pour frwiki) et Lift Wing (« revert risk »), corrigée par quelques règles :
@@ -324,6 +341,8 @@ Le score va de 0 à 100. C'est la moyenne de deux modèles de Wikimedia, ORES (�
 | Compte de confiance (autopatrouillé, révocateur, administrateur) | −30 |
 
 Lift Wing compare une version à la précédente : une page tout juste créée n'a que le score d'ORES.
+
+Un score passe en risque moyen à 35 et en risque élevé à 60. La [configuration](#configuration) permet de changer ces seuils.
 
 Le panneau « Score » détaille chaque score. Un score élevé signale une modification à regarder, il ne prouve pas un vandalisme.
 
@@ -407,7 +426,10 @@ cd vigie
 | `vigie/outils.py` | Aperçu, journal des actions et suivis |
 | `vigie/suivis.py` | Comptes et pages suivis |
 | `installateur/` | Fabrication des installateurs, lancée par GitHub à chaque version |
-| `vigie/messages.py`, `vigie/configuration.py` | Messages de l'opérateur et leur fenêtre |
+| `vigie/preferences.py` | Fenêtre de configuration |
+| `vigie/raccourcis.py`, `vigie/seuils.py` | Touches et seuils choisis par l'opérateur |
+| `vigie/echange.py` | Export et import de la configuration |
+| `vigie/messages.py`, `vigie/configuration.py` | Messages de l'opérateur et leur page |
 | `vigie/dialogues.py` | Fenêtre d'authentification et autres dialogues |
 | `vigie/fenetre.py`, `liste.py`, `composants.py`, `icones.py`, `theme.py`, `taches.py` | Interface |
 | `vigie/demo.py` | Données de démonstration |

@@ -234,7 +234,7 @@ class Volet(QObject):
         for i, b in enumerate(self.actions):  # dès maintenant : sans parent, ce seraient des fenêtres
             self.grille.addWidget(b, i // 2, i % 2)
         for b in (*self.actions, self.brouillon, self.supprimer):
-            b.clicked.connect(lambda _=False, t=b.touche: actions[t]())
+            b.clicked.connect(lambda _=False, t=b.cle_touche: actions[t]())
         for b in (self.brouillon, self.supprimer):  # noms longs, sur toute la largeur
             corps_retour.addWidget(b)
         self.suite = etiquette("", "petit", True)
@@ -410,8 +410,8 @@ class Volet(QObject):
         if possible:
             message = message_vandalisme(m.page, recus)
             self.suite.setText(
-                f"Message prévu avec E : «\u00a0{message.titre}\u00a0»" if message else
-                "Ce compte a déjà reçu un dernier avertissement : E ne laisse pas de message."
+                f"Message prévu avec « Avertir » : «\u00a0{message.titre}\u00a0»" if message else
+                "Ce compte a déjà reçu un dernier avertissement : « Avertir » ne laisse pas de message."
             )
 
         droits = operateur.droits if operateur else ()

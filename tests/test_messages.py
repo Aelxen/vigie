@@ -10,10 +10,12 @@ from test_onglets import attendre, f, prete  # noqa: F401
 
 from vigie import messages
 from vigie.actions import Motif, executer
-from vigie.configuration import Configuration, natifs
+from vigie.configuration import natifs
 from vigie.dialogues import DialogueBlocage, DialogueSignalement, DialogueSuppression
 from vigie.messages import Personnel, completer
 from vigie.moderation import DUREES, Critere, DemandeBlocage, bloquer, supprimer
+from vigie.preferences import Configuration, Etat
+from vigie.suivis import Suivis
 
 
 @pytest.fixture
@@ -97,18 +99,21 @@ def test_choix_proposes_dans_les_dialogues(f):  # noqa: F811
 
 
 def test_configurer_puis_avertir(f, monkeypatch):  # noqa: F811
-    def saisir(d):
+    def saisir(boite):
+        d = boite.messages
+        boite.ouvrir("general")
         d.ajout.click()
-        d.accept()
-        assert "nom" in d.erreur.text() and d.result() != QDialog.DialogCode.Accepted
+        boite.accept()
+        assert boite.page == "messages"
+        assert "nom" in d.erreur.text() and boite.result() != QDialog.DialogCode.Accepted
         d.nom.setText("Bac & sable")
         d.message.setPlainText("Bonjour $compte")  # note aussi le nom
         d._changer_genre("signalement")
         assert d.actuel is None and not d.message.isVisibleTo(d)
         d.ajout.click()
         d.retrait.click()
-        d.accept()
-        return d.result()
+        boite.accept()
+        return boite.result()
 
     monkeypatch.setattr(Configuration, "exec", saisir)
     f.commandes["configurer"].trigger()
@@ -126,19 +131,20 @@ def test_configurer_puis_avertir(f, monkeypatch):  # noqa: F811
 
 def test_fermer_demande_avant_de_perdre_une_saisie(f, monkeypatch):  # noqa: F811
     questions = []
-    monkeypatch.setattr("vigie.configuration.confirmer", lambda *a: questions.append(a) or False)
-    d = Configuration(f, [])
+    monkeypatch.setattr("vigie.preferences.confirmer", lambda *a: questions.append(a) or False)
+    d = Configuration(f, Etat.lire(f.reglages, [], Suivis()))
     d.show()
-    d.ajout.click()
+    d.messages.ajout.click()
     d.reject()
     assert questions and d.isVisible()
-    d.retrait.click()
+    d.messages.retrait.click()
     d.reject()
     assert len(questions) == 1 and not d.isVisible()
 
 
 def test_messages_fournis_affiches_en_lecture_seule(f):  # noqa: F811
-    d = Configuration(f, [])
+    boite = Configuration(f, Etat.lire(f.reglages, [], Suivis()), page="messages")
+    d = boite.messages
     noms = [d.liste.item(i).text() for i in range(d.liste.count())]
     assert noms[:4] == ["Fournis par Vigie", "Avertissement vandalisme", "Dernier avertissement",
                         "Ajout sans source"]

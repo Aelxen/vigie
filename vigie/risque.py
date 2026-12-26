@@ -7,8 +7,7 @@ que sur ce que l'interface peut expliquer en une ligne.
 
 from dataclasses import dataclass
 
-SEUIL_ELEVE = 60
-SEUIL_MOYEN = 35
+from . import seuils
 
 
 @dataclass(frozen=True)
@@ -19,9 +18,10 @@ class Risque:
 
     @property
     def niveau(self):
-        if self.score >= SEUIL_ELEVE:
+        s = seuils.actuels()
+        if self.score >= s.eleve:
             return "eleve"
-        return "moyen" if self.score >= SEUIL_MOYEN else "faible"
+        return "moyen" if self.score >= s.moyen else "faible"
 
 
 def _pourcent(p):

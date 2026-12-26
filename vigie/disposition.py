@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import VERSION, journal, maj, plantage
+from . import VERSION, journal, maj, messages, plantage, raccourcis, seuils
 from .accueil import Accueil, chemin_image, personnaliser
 from .actes import PanneauActes
 from .commandes import TEINTES, Commandes, icone_menu
@@ -48,6 +48,7 @@ from .liste import DessinLigne, Liste, ModeleListe
 from .modele import AUTEUR_MASQUE
 from .moderation import est_creation, refus_brouillon
 from .panneaux import Atelier
+from .raccourcis import avec
 from .systeme import MACOS
 from .theme import accorder, feuille
 from .volet import Volet
@@ -64,7 +65,6 @@ LIBELLES = {  # sous les icônes de la barre
 }
 PLACE_ETAT = 90  # largeur gardée pour « En direct »
 FILTRES = [
-    ("Score", "score_min", [("Tous", 0), ("35 ou plus", 35), ("60 ou plus", 60)]),
     ("Pages", "articles_seuls", [("Articles", True), ("Toutes les pages", False)]),
     ("Contributions", "creations_seules", [("Toutes", False), ("Nouvelles pages", True)]),
     ("Comptes", "confiance", [("Sans les comptes de confiance", False), ("Tous", True)]),
@@ -175,7 +175,7 @@ class Disposition:
         self.bouton_theme = Bouton("", "lune", description="Changer de thème")
         self.bouton_theme.clicked.connect(self._basculer_theme)
         h.addWidget(self.bouton_theme)
-        aide = Bouton("", "aide", description="Raccourcis et icônes (F1)")
+        aide = self.bouton_aide = Bouton("", "aide", description=avec("Raccourcis et icônes", "F1"))
         aide.clicked.connect(self._aide)
         h.addWidget(aide)
         self.bouton_compte = Bouton("Compte", "compte")
@@ -275,7 +275,7 @@ class Disposition:
             return poser
 
         def motifs(parent):
-            self.menu_motifs = a_remplir("Avec un motif\tM", self._remplir_motifs)(parent)
+            self.menu_motifs = a_remplir("Avec un motif", self._remplir_motifs)(parent)
 
         filtres = a_remplir("Filtres", lambda m: self._remplir(m, self._choix_filtres()))
         sources = a_remplir("Source du flux", lambda m: self._remplir(m, self._choix_sources()))
@@ -323,11 +323,11 @@ class Disposition:
         self.bouton_source.clicked.connect(self._ouvrir_sources)
         self.bouton_source.setVisible(not self.demo)
         h.addWidget(self.bouton_source)
-        self.bouton_pause = Bouton("", "pause", description="Mettre le flux en pause (P)")
+        self.bouton_pause = Bouton("", "pause", description="Mettre le flux en pause")
         self.bouton_pause.setCheckable(True)
         self.bouton_pause.clicked.connect(self._basculer_pause)
         h.addWidget(self.bouton_pause)
-        self.bouton_console = Bouton("", "console", description="Afficher ou masquer la console (C)")
+        self.bouton_console = Bouton("", "console", description="Afficher ou masquer la console")
         self.bouton_console.setCheckable(True)
         self.bouton_console.clicked.connect(self._basculer_console)
         h.addWidget(self.bouton_console)
@@ -467,7 +467,7 @@ class Disposition:
         rang.setSpacing(2)
         rang.addWidget(self.barre_onglets)
         plus = self.bouton_plus = Bouton(
-            "", "plus", description="Ouvrir la suivante dans un nouvel onglet (Ctrl+T)")
+            "", "plus", description="Ouvrir la suivante dans un nouvel onglet")
         plus.setFixedSize(30, 30)
         plus.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         plus.clicked.connect(self._ouvrir_onglet)
@@ -484,7 +484,6 @@ class Disposition:
         haut.addWidget(self.titre, 1)
         self.segments_vue = Segments([("Côte à côte", True), ("Unifié", False)],
                                      self.reglages.cote_a_cote, self._choisir_vue)
-        self.segments_vue.setToolTip("Raccourci : V")
         haut.addWidget(self.segments_vue, 0, Qt.AlignmentFlag.AlignTop)
         tete.addLayout(haut)
         self.sous_titre = etiquette("", "discret", True)
@@ -594,34 +593,92 @@ class Disposition:
         }[touche]
 
     def _raccourcis(self):
-        def lier(touche, action, besoin=False):
-            r = QShortcut(QKeySequence(touche), self)
+        liaisons = {
+            "Espace": self._suivante, "⌫": self._precedente, "V": self._basculer_vue,
+            "P": lambda: self.bouton_pause.click(), "C": self._basculer_console,
+            "F1": self._aide, "F5": self._actualiser, "Ctrl+W": self._fermer_affiche,
+            "Ctrl+,": self._configurer, "Ctrl+T": self._ouvrir_onglet,
+            "Ctrl+J": self._montrer_actes, "Ctrl+Z": self._annuler_dernier,
+            "Ctrl+L": self._montrer_suivis,
+        }
+        affichee = {  # sans effet tant qu'aucune modification n'est affichée
+            "O": lambda: self._garder_onglet(self.courante),
+            "Maj+U": lambda: self._suivre("comptes"), "Maj+A": lambda: self._suivre("pages"),
+            **{t: self._action(t) for t in (*"DAHUTIREMLNSBK", "Maj+B", "Maj+P")},
+        }
+
+        def lier(action, besoin=False):
+            r = QShortcut(self)
             r.setAutoRepeat(False)  # une touche maintenue n'agit qu'une fois
             r.activated.connect(lambda: action() if self.courante or not besoin else None)
+            return r
 
-        lier(Qt.Key.Key_Space, self._suivante)
-        lier(Qt.Key.Key_Backspace, self._precedente)
-        lier("V", self._basculer_vue)
-        lier("P", lambda: self.bouton_pause.click())
-        lier("C", self._basculer_console)
-        lier("F1", self._aide)
-        lier("F5", self._actualiser)
-        lier("O", lambda: self._garder_onglet(self.courante), True)
-        lier("Ctrl+W", self._fermer_affiche)
-        lier("Ctrl+,", self._configurer)
-        lier("Ctrl+T", self._ouvrir_onglet)
+        self.liaisons = {**{t: lier(a) for t, a in liaisons.items()},
+                         **{t: lier(a, True) for t, a in affichee.items()}}
         controle = "Meta" if MACOS else "Ctrl"  # la vraie touche Contrôle, sur les deux
-        lier(f"{controle}+Tab", lambda: self.barre_onglets.decaler(1))
-        lier(f"{controle}+Shift+Tab", lambda: self.barre_onglets.decaler(-1))
-        lier("Ctrl+J", self._montrer_actes)
-        lier("Ctrl+Z", self._annuler_dernier)
-        lier("Ctrl+L", self._montrer_suivis)
-        lier("Shift+U", lambda: self._suivre("comptes"), True)
-        lier("Shift+A", lambda: self._suivre("pages"), True)
-        lier("Shift+B", self._action("Maj+B"), True)
-        lier("Shift+P", self._action("Maj+P"), True)
-        for t in "DAHUTIREMLNSBK":
-            lier(t, self._action(t), True)
+        for touche, pas in ((f"{controle}+Tab", 1), (f"{controle}+Shift+Tab", -1)):
+            lier(lambda pas=pas: self.barre_onglets.decaler(pas)).setKey(QKeySequence(touche))
+        self._regler_touches()
+
+    def _regler_touches(self):
+        """Accorde les raccourcis, et tout ce qui les nomme, aux touches choisies."""
+        raccourcis.regler(self.reglages.raccourcis)
+        for r in self.liaisons.values():  # d'abord toutes libres : deux ont pu s'échanger
+            r.setKey(QKeySequence())
+        for cle, sequence in raccourcis.actuelles().items():
+            self.liaisons[cle].setKey(QKeySequence(sequence))
+        self.commandes.renommer_touches()
+        self._actualiser_commandes()
+        self.menu_motifs.setTitle(f"Avec un motif\t{raccourcis.nom('M')}".rstrip())
+        for bouton, texte, cle in (
+                (self.bouton_aide, "Raccourcis et icônes", "F1"),
+                (self.bouton_pause, "Mettre le flux en pause", "P"),
+                (self.bouton_console, "Afficher ou masquer la console", "C"),
+                (self.bouton_plus, "Ouvrir la suivante dans un nouvel onglet", "Ctrl+T"),
+                (self.segments_vue, "Côte à côte ou sur une colonne", "V")):
+            bouton.setToolTip(raccourcis.avec(texte, cle))
+            bouton.setAccessibleName(raccourcis.avec(texte, cle))
+        for b in self.findChildren(Bouton):
+            if b.cle_touche:
+                b.changer()
+        self._ajuster_barre()
+
+    def _appliquer_configuration(self, avant, apres):
+        """Met en service ce que la fenêtre de configuration vient d'accepter."""
+        r = self.reglages
+        source = apres.reglages["source"]
+        if r.score_min:  # le filtre suit le seuil qu'il désignait
+            r.score_min = apres.reglages["seuil_eleve" if r.score_min == r.seuil_eleve
+                                         else "seuil_moyen"]
+        for champ, valeur in apres.reglages.items():
+            if champ != "source":
+                setattr(r, champ, valeur)
+        self.messages, self.file.suivis = apres.messages, apres.suivis
+        try:
+            r.enregistrer()
+            if apres.messages != avant.messages:
+                messages.enregistrer(apres.messages)
+            if apres.suivis != avant.suivis:
+                apres.suivis.enregistrer()
+        except OSError as e:
+            self.annonce.montrer(f"L'enregistrement a échoué : {e.strerror or e}. Tes choix ne "
+                                 "valent que jusqu'à la fermeture.", durable=True)
+        else:
+            if r.taille != avant.reglages["taille"]:
+                self.annonce.montrer("La nouvelle taille s'appliquera à la prochaine ouverture.")
+        seuils.regler(r.seuils())
+        self._regler_touches()
+        self._ajuster_libelles()
+        self._choisir_source(source)
+        if r.notifications != avant.reglages["notifications"]:
+            self.notification.hide()
+            self._lire_notifications()
+        self._actualiser_liste()
+        self._appliquer_theme()  # redessine aussi le diff et les fiches, avec leurs scores
+        if r.seuils().alerte() != avant.seuils().alerte():
+            self.dossiers.clear()  # l'alerte de protection y est déjà calculée
+            if self.courante:
+                self._recharger()
 
     # --- thème et réglages ----------------------------------------------------
 
@@ -680,10 +737,13 @@ class Disposition:
                 a.triggered.connect(lambda _=False, f=action, v=valeur: f(v))
 
     def _choix_filtres(self):
+        s = seuils.actuels()
+        scores = ("Score", "score_min", [("Tous", 0), *(
+            (f"{n} ou plus", n) for n in (s.moyen, s.eleve))])
         return [
             (titre, options, getattr(self.reglages, champ),
              lambda valeur, c=champ: self._regler(c, valeur))
-            for titre, champ, options in FILTRES
+            for titre, champ, options in (scores, *FILTRES)
         ]
 
     def _choix_sources(self):
