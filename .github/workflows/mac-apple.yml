@@ -2,27 +2,37 @@ name: Essai sur puce Apple
 on:
   push:
     branches: [mac-apple]
-permissions:
-  actions: read
-  contents: read
 jobs:
-  ouvrir:
-    strategy:
-      fail-fast: false
-      matrix:
-        systeme: [macos-14, macos-15, macos-latest]
-    runs-on: ${{ matrix.systeme }}
+  captures:
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - uses: actions/setup-python@v7
         with:
-          name: mac
-          run-id: 51936137454
-          github-token: ${{ github.token }}
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - run: QT_QPA_PLATFORM=cocoa python essai/diag.py
       - run: |
-          uname -m; sw_vers
-          hdiutil attach -nobrowse -readonly -mountpoint /tmp/vigie *.dmg
-          ditto /tmp/vigie/Vigie.app /Applications/Vigie.app
-          /Applications/Vigie.app/Contents/MacOS/Vigie --diagnostic
-          QT_QPA_PLATFORM=cocoa python3 installateur/construire.py --essayer /Applications/Vigie.app/Contents/MacOS/Vigie
-          echo OUVERTE
+          for f in *.png; do sips -Z 1500 -s format jpeg -s formatOptions 60 "$f" --out "$f.jpg" >/dev/null; echo "IMG $f"; base64 -i "$f.jpg" -b 200; echo "FIN"; done
+  tests:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt pytest pytest-xdist
+      - run: python installateur/tester.py -n 3 --dist loadfile
+  mac:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt pyinstaller
+      - run: python installateur/construire.py
+      - run: dist/Vigie.app/Contents/MacOS/Vigie --diagnostic
+      - run: QT_QPA_PLATFORM=cocoa python installateur/construire.py --essayer dist/Vigie.app/Contents/MacOS/Vigie
+      - run: python installateur/essayer_mac.py dist/*.dmg
+      - run: lipo -archs dist/Vigie.app/Contents/MacOS/Vigie
