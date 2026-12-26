@@ -91,7 +91,8 @@ class Disposition:
         self.volet = Volet({t: self._action(t) for t in (*"UTREMSBLN", "Maj+B", "Maj+P", "connexion")})
         self.saisie.returnPressed.connect(
             lambda: self._agir() if self.saisie.text().strip() else None)
-        self.saisie.abandon.connect(self.vue.setFocus)
+        self.saisie.abandon.connect(self._quitter_motif)
+        self._motif_demande = False  # le champ reste caché jusqu'à « Motif »
         self.volet.contribution.connect(self._ouvrir_dans_onglet)
         self.volet.filtre.connect(self._ouvrir_filtre)
         self.console = Console()
@@ -105,7 +106,7 @@ class Disposition:
         self.panneau_actes.choisi.connect(lambda acte: self._ouvrir(**acte.lien))
         self.panneau_actes.annulation.connect(self._retablir)
         self.panneau_actes.tout_voir.connect(self._ouvrir_mes_contributions)
-        a.ajouter("actes", "Tes actions", self.panneau_actes)
+        a.ajouter("actes", "Mes actions", self.panneau_actes)
         a.change.connect(self._panneaux_changes)
         v.addWidget(a, 1)
         self.setCentralWidget(corps)
@@ -198,7 +199,7 @@ class Disposition:
             ("version", "Rechercher une mise à jour…", self._montrer_version, "", None),
             ("bureau", "Ajouter au menu des applications", self._ajouter_au_menu, "", None),
             ("configurer", "Configuration…", self._configurer, "Ctrl+,", "configurer"),
-            ("actes", "Tes actions", self._montrer_actes, "Ctrl+J", "liste"),
+            ("actes", "Mes actions", self._montrer_actes, "Ctrl+J", "liste"),
             ("annuler_dernier", "Annuler ma dernière révocation…", self._annuler_dernier, "Ctrl+Z",
              "precedente"),
             ("suivis", "Comptes et pages suivis…", self._montrer_suivis, "Ctrl+L", "oeil"),
@@ -448,7 +449,7 @@ class Disposition:
             "" if not compte else f"Montrer de nouveau les modifications de «\u00a0{m.auteur}\u00a0»"
             if masque else f"Ne plus montrer les modifications de «\u00a0{m.auteur}\u00a0», même "
             "après la fermeture")
-        self.rang_motif.setVisible(possible)
+        self.rang_motif.setVisible(possible and (self.reglages.champ_motif or self._motif_demande))
         self.saisie.setPlaceholderText("Motif personnalisé (facultatif)")
         self.bouton_motif.changer(f"{verbe} avec ce motif")
         self.saisie.setToolTip("Le motif va dans le résumé, sans message au compte. Il vaut aussi "
@@ -731,6 +732,7 @@ class Disposition:
         seuils.regler(r.seuils())
         messages.regler_caches(r.caches)
         self.dessin.fonds = r.fonds
+        self._actualiser_commandes()
         self._regler_reunion()
         self._regler_touches()
         self._ajuster_libelles()

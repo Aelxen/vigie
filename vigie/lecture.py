@@ -245,6 +245,7 @@ class Lecture:
 
     def _montrer(self, m):
         if not m or not self.courante or m.revid != self.courante.revid:
+            self._motif_demande = False
             self.saisie.clear()  # un motif ne vaut que pour la modification qu'il vise
             if self.saisie.hasFocus():
                 self.vue.setFocus()

@@ -120,6 +120,7 @@ class PageGeneral(_Page):
         source = self.liste("source", "Source du flux",
                             [(complet, cle) for cle, (_, complet, _) in SOURCES.items()])
         source.setEnabled(not demo)
+        self.case("champ_motif", "Garder le champ « Motif personnalisé » sous le diff")
         self.case("ouvrir_en_essai", "Revenir au mode Essai à chaque ouverture")
         self.case("apercu", "Montrer chaque message avant de l'envoyer")
         self.case("notifications", "Prévenir des notifications de Wikipédia")

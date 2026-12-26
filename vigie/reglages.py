@@ -41,6 +41,7 @@ class Reglages:
     editions_max: int = 0  # contributions du compte au plus, 0 sans limite
     cote_a_cote: bool = True
     reunir: bool = True  # une ligne et un diff pour les modifications d'un compte à la suite
+    champ_motif: bool = False  # champ du motif personnalisé toujours sous le diff
     fonds: bool = True  # fond léger des nouvelles pages et des révocations dans la liste
     console: bool = True  # activité en arrière-plan, en bas de la fenêtre
     disposition: str = ""  # place des panneaux, telle que Qt l'écrit

@@ -99,7 +99,7 @@ Vigie démarre en mode **Essai** : elle décrit chaque action sans rien publier.
 
 ### Motif de révocation
 
-Le champ « Motif personnalisé », sous le diff, reçoit un motif ajouté au résumé de la révocation. Écris-le, puis clique sur « Révoquer avec ce motif » ou appuie sur Entrée. Il vaut aussi pour R et pour E. Maj+M y place le curseur, Échap l'efface. M propose des motifs tout prêts, dont les tiens.
+« Motif » (M) propose des motifs tout prêts, dont les tiens, et montre sous le diff le champ « Motif personnalisé ». Ce que tu y écris va dans le résumé de la révocation : remplis-le, puis clique sur « Révoquer avec ce motif » ou appuie sur Entrée. Il vaut aussi pour R et pour E. Maj+M l'ouvre directement, Échap l'efface et le cache. Configuration > Général permet de le garder toujours affiché.
 
 Un motif n'envoie aucun message. Pour en laisser un, choisis-le avec L avant de révoquer : Vigie reste alors sur la modification.
 
@@ -152,9 +152,9 @@ Le panneau « Compte » montre les filtres que le compte a déclenchés en 90 jo
 
 Maj+U suit le compte affiché, Maj+A suit la page. Leurs modifications passent en haut de la liste, malgré les filtres, avec une icône en forme d'œil. Ctrl+L montre la liste des suivis. Ils sont gardés dans `suivis.json`, à côté des réglages. Vigie ne voit que les modifications publiées pendant qu'elle est ouverte.
 
-### Tes actions
+### Mes actions
 
-Le panneau « Tes actions » (Ctrl+J) montre ce que tu as fait depuis l'ouverture, échecs et essais compris, puis tes révocations et annulations plus anciennes, lues sur frwiki. Un clic ouvre le diff ou la page. Les échecs et les essais s'effacent à la fermeture.
+Le panneau « Mes actions » (Ctrl+J) montre ce que tu as fait depuis l'ouverture, échecs et essais compris, puis tes révocations et annulations plus anciennes, lues sur frwiki. Un clic ouvre le diff ou la page. Les échecs et les essais s'effacent à la fermeture.
 
 « Annuler » y remet en place une modification révoquée par erreur. Ctrl+Z vise la dernière. Vigie demande confirmation, et propose de retirer aussi le message envoyé avec la révocation. Rien n'est publié si la page a changé depuis, et le message reste si quelqu'un a écrit à la suite. Pour tes retours d'avant l'ouverture, le bouton n'apparaît que s'ils sont toujours la dernière version de la page ; un message éventuel est alors à retirer à la main.
 
@@ -259,7 +259,7 @@ Ce sont les touches d'origine : la [configuration](#configuration) permet de les
 | U, T | Ouvrir les contributions ou la discussion du compte |
 | Maj+U, Maj+A | Suivre le compte ou la page |
 | Ctrl+L | Comptes et pages suivis |
-| Ctrl+J | Panneau « Tes actions » |
+| Ctrl+J | Panneau « Mes actions » |
 | Ctrl+Z | Annuler ta dernière révocation, faite par erreur |
 | Ctrl+, | Configuration |
 | F1 | Aide |
@@ -328,7 +328,7 @@ Rien de ton compte n'est envoyé à XmlRcs ni à IRC.
 
 Le panneau « Agir » réunit les actions possibles sur la modification affichée, et dit pourquoi un retour est impossible ou quel message « Avertir » enverra. Comme ses actions sont aussi dans la barre du haut, il est fermé au départ : Affichage > Panneaux l'ouvre. Sans lui, le survol de « Révoquer » et « Avertir » donne les mêmes explications.
 
-Le diff reste au centre. Autour, huit panneaux se placent où tu veux : Liste, Score, Agir, Compte, Contributions, Historique, Console et Tes actions.
+Le diff reste au centre. Autour, huit panneaux se placent où tu veux : Liste, Score, Agir, Compte, Contributions, Historique, Console et Mes actions.
 
 - **Déplacer** : fais glisser le panneau par sa barre de titre. Un cadre bleu montre où il se posera.
 - **Empiler** : dépose-le sur un autre panneau, ils se partagent la place avec des onglets.
@@ -362,7 +362,7 @@ Menu Vigie > « Configuration… », ou Ctrl+,. Rien ne change avant « Enregist
 
 | Page | Ce qu'elle règle |
 | --- | --- |
-| Général | Thème, taille de l'interface (à la prochaine ouverture), noms sous les icônes, page d'attente, réunion des modifications, fonds de la liste, source du flux, retour au mode Essai à chaque ouverture, aperçu des messages, notifications |
+| Général | Thème, taille de l'interface (à la prochaine ouverture), noms sous les icônes, page d'attente, réunion des modifications, fonds de la liste, source du flux, champ du motif personnalisé, retour au mode Essai à chaque ouverture, aperçu des messages, notifications |
 | Alertes | Scores à partir desquels le risque est moyen ou élevé, pages cochées d'avance après un blocage, et conditions pour proposer une protection |
 | Raccourcis | Touche de chaque action |
 | Messages | [Tes messages et tes motifs](#tes-messages-et-tes-motifs) |
@@ -453,7 +453,7 @@ cd vigie
 | `vigie.sh` | Lancement sous Linux et ajout au menu |
 | `vigie/plantage.py` | Rapport de plantage, sans copie de la mémoire |
 | `vigie/nouveautes.py` | Journal des versions montré dans Vigie |
-| `vigie/actes.py` | Panneau « Tes actions » |
+| `vigie/actes.py` | Panneau « Mes actions » |
 | `vigie/maj.py` | Mises à jour depuis GitHub |
 | `vigie/systeme.py` | Différences entre systèmes : noms des touches |
 | `vigie/bureau.py` | Entrée du menu des applications, sous Linux |

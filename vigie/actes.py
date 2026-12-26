@@ -1,4 +1,4 @@
-"""Panneau « Tes actions » : celles de la session, puis tes révocations plus anciennes."""
+"""Panneau « Mes actions » : celles de la session, puis tes révocations plus anciennes."""
 
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -63,11 +63,11 @@ class PanneauActes(Fiche):
     tout_voir = Signal()
 
     def __init__(self):
-        super().__init__("Tes révocations, avertissements et autres actions s'afficheront ici.", 200)
+        super().__init__("Mes révocations, avertissements et autres actions s'afficheront ici.", 200)
         self.corps.setSpacing(4)
         self.bilan = etiquette("", "petit", True)
         self.corps.addWidget(self.bilan)
-        self.suite = Bouton("Toutes tes contributions")
+        self.suite = Bouton("Toutes mes contributions")
         self.suite.clicked.connect(self.tout_voir)
 
     def remplir(self, session, anciens):
@@ -84,7 +84,7 @@ class PanneauActes(Fiche):
         n = len(session)
         s = "s" if n > 1 else ""
         self.bilan.setText(f"{n} action{s} depuis l'ouverture" if n
-                           else "Tes révocations avant cette session")
+                           else "Mes révocations avant cette session")
         tons = {"échec": "eleve", "incomplète": "moyen"}
         for a in actes[:MONTRES]:
             texte = a.texte.removeprefix(ESSAI)

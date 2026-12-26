@@ -18,7 +18,7 @@ FORMAT = 1
 TAILLE_MAX = 2_000_000  # octets
 # Les seuls réglages échangés, et les seuls que montre la fenêtre de configuration.
 CHAMPS = ("theme", "taille", "source", "apercu", "notifications", "libelles", "ouvrir_en_essai",
-          "reunir", "fonds",
+          "reunir", "fonds", "champ_motif",
           *SEUILS, "caches", "raccourcis")
 PARTIES = ("reglages", "messages", "suivis")
 

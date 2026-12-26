@@ -295,6 +295,7 @@ class Gestes:
         m = self.courante
         if not m or not self.dossier_affiche:
             return
+        self._montrer_champ_motif()
         menu = self._menu()
         menu.setObjectName("choix")
         self._remplir_motifs(menu)
@@ -342,11 +343,22 @@ class Gestes:
             return
         if self._refuser_lecture_seule():
             return
-        if self.rang_motif.isHidden():
+        if not self._montrer_champ_motif():
             self.annonce.montrer("Aucun retour n'est possible sur cette modification.")
             return
         self.activateWindow()  # la touche a pu venir d'un panneau détaché
         self.saisie.setFocus()
+
+    def _montrer_champ_motif(self):
+        """Montre le champ jusqu'à la modification suivante ; faux si aucun retour n'est possible."""
+        self._motif_demande = self.commandes["motiver"].isEnabled()
+        self._actualiser_commandes()
+        return self._motif_demande
+
+    def _quitter_motif(self):
+        self._motif_demande = False
+        self._actualiser_commandes()
+        self.vue.setFocus()
 
     def _motif_ecrit(self):
         texte = self.saisie.text().strip()
@@ -791,7 +803,7 @@ class Gestes:
             if arret:
                 texte += f" Arrêt : {arret}."
             journal.noter("Action", texte, "direct" if faites == total else "moyen")
-            self.annonce.montrer(texte, "Tes actions", self._montrer_actes,
+            self.annonce.montrer(texte, "Mes actions", self._montrer_actes,
                                  durable=faites < total)
 
         lien = {"title": m.page, "action": "history"}

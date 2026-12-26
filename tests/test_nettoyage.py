@@ -129,7 +129,7 @@ def test_une_page_refusee_n_arrete_pas_les_autres(f, monkeypatch):  # noqa: F811
     faites = publier(f, monkeypatch, [71, ErreurApi("La page a changé", "perime"), 73])
     attendre(lambda: len(f.actes) == 3 and not f._actions_encours)
     assert len(faites) == 3 and [a.echec for a in f.actes] == [False, True, False]
-    assert f.actes[0].retour.revid == 71  # peut être annulée depuis « Tes actions »
+    assert f.actes[0].retour.revid == 71  # peut être annulée depuis « Mes actions »
     assert "2 pages sur 3" in f.annonce.texte.text() and m.revid not in f.file.modifications
 
 

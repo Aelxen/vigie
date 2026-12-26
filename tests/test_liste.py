@@ -286,6 +286,9 @@ def test_motif_ecrit_dans_le_panneau(f, monkeypatch):  # noqa: F811
     f._suivante()
     prete(f)
     saisie = f.saisie
+    assert not saisie.isVisible()  # caché jusqu'à « Motif »
+    monkeypatch.setattr(f, "_derouler", lambda *a: None)
+    f._choisir_motif()
     assert saisie.isVisible() and not f.bouton_motif.isVisible()
     saisie.setText("essai")
     assert f.bouton_motif.isVisible() and f.bouton_motif.text() == "Révoquer avec ce motif"
@@ -299,10 +302,14 @@ def test_motif_ecrit_dans_le_panneau(f, monkeypatch):  # noqa: F811
     assert demandes[0].motif.resume == "copie Remplie de sa brochure"
     assert not demandes[0].vandalisme and saisie.text() == ""
     prete(f)
+    assert not saisie.isVisible()  # une autre modification le cache
     f._ecrire_motif()
     QTest.keyClicks(saisie, "x")
     QTest.keyClick(saisie, Qt.Key.Key_Escape)
-    assert saisie.text() == "" and len(demandes) == 1
+    assert saisie.text() == "" and len(demandes) == 1 and not saisie.isVisible()
+    f.reglages.champ_motif = True
+    f._actualiser_commandes()
+    assert saisie.isVisible()
 
 
 def test_message_et_accueil_dans_la_barre(f):  # noqa: F811

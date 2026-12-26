@@ -1,4 +1,4 @@
-"""Panneau « Tes actions », contributeurs annulés récemment et notifications."""
+"""Panneau « Mes actions », contributeurs annulés récemment et notifications."""
 
 from datetime import datetime, timedelta
 
@@ -40,7 +40,7 @@ def test_panneau_sans_doublon(f):  # noqa: F811
     assert [x.etat for x in lignes(p)] == ["incomplète", "échec", "", ""]
     assert "3 actions" in p.bilan.text() and "Oui." in lignes(p)[0].detail
     p.remplir([], [ancien])
-    assert len(lignes(p)) == 1 and p.bilan.text() == "Tes révocations avant cette session"
+    assert len(lignes(p)) == 1 and p.bilan.text() == "Mes révocations avant cette session"
     p.deleteLater()
 
 
