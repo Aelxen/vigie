@@ -71,7 +71,8 @@ jobs:
           printf '#!/bin/sh\n%s\n' "$OUVRIR" > /tmp/t/ouvrir.sh
           Xvfb :9 -ac -screen 0 1600x1000x24 &
           sleep 3
-          options="-v /tmp/t:/t -v /tmp/.X11-unix:/tmp/.X11-unix --ipc=host -e DISPLAY=:9
+          # appimage-run, de NixOS, crée sa propre isolation : il lui faut ce droit.
+          options="--privileged -v /tmp/t:/t -v /tmp/.X11-unix:/tmp/.X11-unix --ipc=host -e DISPLAY=:9
             -e QT_QPA_PLATFORM=xcb -e APPIMAGE_EXTRACT_AND_RUN=1 -e APPDATA=/t"
           docker run $options vigie-essai sh /t/ouvrir.sh --diagnostic
           docker run -d --name vigie $options -e VIGIE_TEMOIN=/t/temoin vigie-essai sh /t/ouvrir.sh --demo
