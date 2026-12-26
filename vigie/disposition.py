@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import VERSION, journal, maj, messages, plantage, raccourcis, seuils
+from .actions import message_vandalisme
 from .accueil import Accueil, chemin_image, personnaliser
 from .actes import PanneauActes
 from .commandes import TEINTES, Commandes, icone_menu
@@ -36,6 +37,7 @@ from .composants import (
     Icone,
     PoigneeFenetre,
     Point,
+    Saisie,
     Segments,
     cadre,
     etiquette,
@@ -55,10 +57,10 @@ from .theme import accorder, feuille
 from .volet import Volet
 
 FICHES = [("score", "Score"), ("retour", "Agir"), ("compte", "Compte"),
-          ("contributions", "Contributions"), ("versions", "Versions")]
+          ("contributions", "Contributions"), ("versions", "Historique")]
 LIBELLES = {  # sous les icônes de la barre
     "precedente": "Précédente", "suivante": "Suivante", "relue": "Relue", "onglet": "Onglet",
-    "revoquer": "Révoquer", "avertir": "Avertir", "motiver": "Motif",
+    "revoquer": "Révoquer", "avertir": "Avertir", "motiver": "Motif", "message": "Message", "accueillir": "Accueillir",
     "discussion": "Discussion", "contributions": "Contributions",
     "bloquer": "Bloquer", "brouillon": "Brouillon", "proteger": "Protéger",
     "supprimer": "Supprimer",
@@ -86,9 +88,9 @@ class Disposition:
         self.panneau_diff.installEventFilter(self)
         self.barre_outils.installEventFilter(self)
         self.volet = Volet({t: self._action(t) for t in (*"UTREMSBLN", "Maj+B", "Maj+P", "connexion")})
-        self.volet.saisie.returnPressed.connect(
-            lambda: self._agir() if self.volet.saisie.text().strip() else None)
-        self.volet.saisie.abandon.connect(self.vue.setFocus)
+        self.saisie.returnPressed.connect(
+            lambda: self._agir() if self.saisie.text().strip() else None)
+        self.saisie.abandon.connect(self.vue.setFocus)
         self.volet.contribution.connect(self._ouvrir_dans_onglet)
         self.volet.filtre.connect(self._ouvrir_filtre)
         self.console = Console()
@@ -194,8 +196,10 @@ class Disposition:
             ("annuler_dernier", "Annuler ma dernière révocation…", self._annuler_dernier, "Ctrl+Z",
              "precedente"),
             ("suivis", "Comptes et pages suivis…", self._montrer_suivis, "Ctrl+L", "oeil"),
-            ("message", "Avertir sans révoquer", self._action("L"), "L", "discussion"),
-            ("accueillir", "Accueillir", self._action("N"), "N", "accueil"),
+            ("message", "Laisser un message", lambda: self._choisir_message(
+                self.icones["message"]), "L", "message"),
+            ("accueillir", "Accueillir", lambda: self._accueillir(
+                self.icones["accueillir"]), "N", "accueil"),
             ("suivre_compte", "Suivre ce compte", lambda: self._suivre("comptes"), "Maj+U", "oeil"),
             ("suivre_page", "Suivre cette page", lambda: self._suivre("pages"), "Maj+A", "oeil"),
             ("quitter", "Quitter Vigie", self.close, "", None),
@@ -210,7 +214,7 @@ class Disposition:
             ("fermer_onglet", "Fermer l'onglet", self._fermer_affiche, "Ctrl+W", None),
             ("revoquer", "Révoquer", self._action("R"), "R", "retour"),
             ("avertir", "Révoquer et avertir", self._action("E"), "E", "avertir"),
-            ("motiver", "Avec un motif", self._motiver_sous_icone, "M", "message"),
+            ("motiver", "Avec un motif", self._motiver_sous_icone, "M", "crayon"),
             ("recharger", "Actualiser", self._actualiser, "F5", "recharger"),
             ("diff", "Ouvrir le diff", self._action("D"), "D", "comparer"),
             ("article", "Ouvrir la page", self._action("A"), "A", "article"),
@@ -298,8 +302,8 @@ class Disposition:
     def _barre_outils(self):
         barre, h = cadre("panneau", (8, 4, 8, 4), 2, horizontal=True)
         self.icones, self.groupes_icones = {}, []
-        for groupe in (("precedente", "suivante", "relue", "onglet"), ("revoquer", "avertir", "motiver"),
-                       ("discussion", "contributions", "bloquer"), ("brouillon", "proteger", "supprimer"),
+        for groupe in (("precedente", "suivante", "relue", "onglet"), ("revoquer", "avertir", "motiver", "message"),
+                       ("discussion", "contributions", "accueillir", "bloquer"), ("brouillon", "proteger", "supprimer"),
                        ("diff", "article", "historique", "recharger")):
             if self.icones:
                 h.addSpacing(6)
@@ -378,7 +382,8 @@ class Disposition:
         serie = dossier.serie if m and dossier and not m.supprimee else None
         identifie = bool(operateur and self.client.connecte)
         agir = bool(m and identifie)
-        retour = choisir_action(operateur.droits, serie).action if agir and serie else Action.AUCUNE
+        decision = choisir_action(operateur.droits, serie) if agir and serie else None
+        retour = decision.action if decision else Action.AUCUNE
         possible = retour is not Action.AUCUNE
         compte = m and m.auteur != AUTEUR_MASQUE
         c = self.commandes
@@ -387,6 +392,15 @@ class Disposition:
                    else identifie and not self._peut("rollback"))
         verbe = "Annuler" if annuler else "Révoquer"
         c.nommer("revoquer", verbe, verbe)
+        refus = ""
+        if agir and dossier and not possible and not m.supprimee:
+            refus = (decision.motif if decision
+                     else "Modification trop ancienne : passe par l'historique.")
+        c.expliquer("revoquer", refus)
+        prevu = message_vandalisme(m.page, dossier.avertissements) if possible else None
+        c.expliquer("avertir", refus or (
+            f"Message prévu : «\u00a0{prevu.titre}\u00a0»" if prevu else
+            "Sans message : ce compte a déjà reçu un dernier avertissement." if possible else ""))
         c.nommer("relue", "Marquer comme relue" if self._peut("patrol") else "Marquer comme lue",
                  "Relue" if self._peut("patrol") else "Lue")
         c.nommer("avertir", f"{verbe} et avertir")
@@ -425,6 +439,11 @@ class Disposition:
             "" if not compte else f"Montrer de nouveau les modifications de «\u00a0{m.auteur}\u00a0»"
             if masque else f"Ne plus montrer les modifications de «\u00a0{m.auteur}\u00a0», même "
             "après la fermeture")
+        self.rang_motif.setVisible(possible)
+        self.saisie.setPlaceholderText("Motif personnalisé (facultatif)")
+        self.bouton_motif.changer(f"{verbe} avec ce motif")
+        self.saisie.setToolTip("Le motif va dans le résumé, sans message au compte. Il vaut aussi "
+                               f"pour « {verbe} » et « {verbe} et avertir ».")
         self.menu_motifs.menuAction().setEnabled(possible)
         c.nommer("suivante", "Fermer et passer à la suite" if self.onglet else "Suivante")
         self.bouton_relue.changer(c["relue"].property("libelle"))
@@ -524,9 +543,21 @@ class Disposition:
         self.pile_texte = QStackedWidget(objectName="transparent")
         self.pile_texte.addWidget(self.accueil)
         self.pile_texte.addWidget(self.texte)
+        self.pile_texte.setMinimumHeight(60)  # fenêtre basse : le titre reste entier
         v.addWidget(self.pile_texte, 1)
         v.addWidget(self._filet())
 
+        self.rang_motif, h = cadre("transparent", (18, 8, 18, 0), 0, horizontal=True)
+        self.saisie = Saisie()
+        h.addWidget(self.saisie)
+        h.addSpacing(8)
+        self.bouton_motif = Bouton("Révoquer avec ce motif", genre="secondaire")
+        self.bouton_motif.clicked.connect(self.saisie.returnPressed)
+        h.addWidget(self.bouton_motif)
+        self.bouton_motif.hide()  # rien à envoyer tant que le champ est vide
+        self.saisie.textChanged.connect(lambda t: self.bouton_motif.setVisible(bool(t.strip())))
+        self.rang_motif.hide()
+        v.addWidget(self.rang_motif)
         self.barre_actions, h = cadre("transparent", (14, 10, 14, 10), 2, horizontal=True)
         self.boutons_repliables = []
 
@@ -712,7 +743,7 @@ class Disposition:
         sombre = self.c["sombre"]
         self.setStyleSheet(feuille(self.c))
         self.commandes.peindre(self.c)
-        self.menu_motifs.setIcon(icone_menu("message", self.c[TEINTES["motiver"]]))
+        self.menu_motifs.setIcon(icone_menu("crayon", self.c[TEINTES["motiver"]]))
         self.bouton_theme.changer(icone="soleil" if sombre else "lune")
         self.vue.viewport().update()
         self._afficher_diff()

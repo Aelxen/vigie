@@ -10,6 +10,7 @@ from . import genres
 from .icones import dessiner
 from .theme import couleurs
 
+GRAND_ECART = 1000  # octets, écrits en gras
 NIVEAUX = {"eleve": "risque élevé", "moyen": "risque moyen", "faible": "risque faible"}
 
 
@@ -30,6 +31,12 @@ def il_y_a(date):
 def ecart(n):
     signe = "+" if n > 0 else "−" if n < 0 else "±"
     return signe + nombre(abs(n))
+
+
+def style_ecart(n):
+    """Clé de couleur d'un écart d'octets, et s'il s'écrit en gras."""
+    return ("octets_plus" if n > 0 else "octets_moins" if n < 0 else "discret",
+            abs(n) >= GRAND_ECART)
 
 
 def nombre(n):
@@ -134,11 +141,14 @@ class DessinLigne(QStyledItemDelegate):
         petit = QFont(option.font)
         petit.setPointSizeF(option.font.pointSizeF() - 1)
 
-        def ligne(y, police, couleur, texte, a_droite, retrait=0):
+        def ligne(y, police, couleur, texte, a_droite, retrait=0, ton="discret", gras=False):
             zone = QRectF(gauche + retrait, y, droite - gauche - retrait, 22)
             centre = Qt.AlignmentFlag.AlignVCenter
-            p.setFont(petit)
-            p.setPen(QColor(c["discret"]))
+            appuyee = QFont(petit)
+            if gras:
+                appuyee.setWeight(QFont.Weight.Bold)
+            p.setFont(appuyee)
+            p.setPen(QColor(c[ton]))
             p.drawText(zone, Qt.AlignmentFlag.AlignRight | centre, a_droite)
             place = zone.width() - p.fontMetrics().horizontalAdvance(a_droite) - 10
             p.setFont(police)
@@ -162,7 +172,8 @@ class DessinLigne(QStyledItemDelegate):
             p.drawText(QRectF(gauche + retrait, r.top() + 32, largeur + 2, 22),
                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, mot)
             retrait += largeur + 8
-        ligne(r.top() + 32, petit, c["discret"], auteur, ecart(m.ecart), retrait)
+        ligne(r.top() + 32, petit, c["discret"], auteur, ecart(m.ecart), retrait,
+              *style_ecart(m.ecart))
         p.restore()
 
 

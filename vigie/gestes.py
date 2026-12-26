@@ -330,21 +330,19 @@ class Gestes:
             self._agir(motif=motif)
 
     def _ecrire_motif(self):
-        """Place le curseur dans le champ du panneau « Agir »."""
+        """Place le curseur dans le champ sous le diff."""
         if not self.client.connecte:
             self._demander_compte()
             return
-        if self.volet.saisie.isHidden():
+        if self.rang_motif.isHidden():
             self.annonce.montrer("Aucun retour n'est possible sur cette modification.")
             return
-        panneau = self.atelier.panneaux["retour"]
-        self._montrer_panneau(panneau, True)
-        panneau.activateWindow()  # il peut être détaché
-        self.volet.saisie.setFocus()
+        self.activateWindow()  # la touche a pu venir d'un panneau détaché
+        self.saisie.setFocus()
 
     def _motif_ecrit(self):
-        texte = self.volet.saisie.text().strip()
-        return motif_resume(texte) if texte and not self.volet.saisie.isHidden() else None
+        texte = self.saisie.text().strip()
+        return motif_resume(texte) if texte and not self.rang_motif.isHidden() else None
 
     # --- messages seuls -------------------------------------------------------
 
@@ -371,7 +369,7 @@ class Gestes:
             return False
         return bool(m) and m.auteur not in (AUTEUR_MASQUE, self.operateur.nom)
 
-    def _choisir_message(self):
+    def _choisir_message(self, bouton=None):
         """Menu des messages envoyés sans revenir sur la modification."""
         m, dossier = self.courante, self.dossier_affiche
         if not self._peut_ecrire_a(m) or not dossier:
@@ -396,10 +394,10 @@ class Gestes:
                 self._envoyer(m, message_motif(m, revid, boite.motif), dossier.avertissements)
 
         menu.addAction("&0   Autre motif…").triggered.connect(libre)
-        self._derouler(menu, self.volet.message)
+        self._derouler(menu, bouton or self.volet.message)
         menu.deleteLater()
 
-    def _accueillir(self):
+    def _accueillir(self, bouton=None):
         m = self.courante
         if (not self._peut_ecrire_a(m) or not self.dossier_affiche
                 or time.monotonic() - self._diff_visible_depuis < DELAI_LECTURE):
@@ -418,7 +416,7 @@ class Gestes:
         for i, message in enumerate(choix, 1):
             menu.addAction(self._numeroter(i, message.titre)).triggered.connect(
                 lambda _=False, x=message: self._envoyer(m, x, accueil=True))
-        self._derouler(menu, self.volet.accueillir)
+        self._derouler(menu, bouton or self.volet.accueillir)
         menu.deleteLater()
 
     def _envoyer(self, m, message, recus=None, accueil=False):

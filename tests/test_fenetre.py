@@ -35,6 +35,7 @@ def attendre(condition, delai=8):
 def f(app, tmp_path, monkeypatch):
     monkeypatch.setenv("APPDATA", str(tmp_path))
     fenetre = Fenetre(ClientDemo(), Reglages(), demo=True)
+    fenetre.atelier.panneaux["retour"].show()  # fermé au départ
     fenetre.show()
     fenetre.demarrer()
     # Cinq scènes : la sixième vient d'un compte de confiance, donc filtrée.

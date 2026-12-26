@@ -245,8 +245,8 @@ class Lecture:
 
     def _montrer(self, m):
         if not m or not self.courante or m.revid != self.courante.revid:
-            self.volet.saisie.clear()  # un motif ne vaut que pour la modification qu'il vise
-            if self.volet.saisie.hasFocus():
+            self.saisie.clear()  # un motif ne vaut que pour la modification qu'il vise
+            if self.saisie.hasFocus():
                 self.vue.setFocus()
         self.courante = m
         self.dossier_affiche = None
@@ -597,3 +597,5 @@ class Lecture:
                                None if m.supprimee else self.dossier_affiche, self.operateur,
                                self.client.connecte, self._instabilite(m),
                                self.file.annulees.get(m.auteur, 0))
+            # Étroite, la fenêtre laisserait la colonne de droite couvrir le diff.
+            QTimer.singleShot(0, self._ajuster_largeur)

@@ -4,13 +4,16 @@ Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2
 
 ## 1.18.0
 
-- **Révoquer avec un motif, sans message** (M) : le motif va dans le résumé, et rien n'est déposé sur la discussion du compte. Un champ du panneau « Agir » reçoit directement ton motif : écris, puis Entrée. Pour prévenir le compte, choisis un message avec « Message » (L) avant de révoquer.
+- **Révoquer avec un motif, sans message** (M) : le motif va dans le résumé, et rien n'est déposé sur la discussion du compte. Le champ « Motif personnalisé », sous le diff, reçoit directement le tien : écris-le, puis clique sur « Révoquer avec ce motif » ou appuie sur Entrée. Pour prévenir le compte, choisis un message avec « Message » (L) avant de révoquer.
+- **« Message » et « Accueillir » dans la barre du haut** : toutes les actions y sont désormais. Le panneau « Agir », qui faisait double emploi, est fermé dans la disposition d'origine. Si tu as déjà la tienne, sa croix le ferme ; Affichage > Panneaux le remontre. Le survol de « Révoquer » dit pourquoi un retour est impossible, celui d'« Avertir » quel message partira.
+- **Fenêtre étroite** : la colonne de droite ne couvre plus le bord du diff.
+- **« Versions » devient « Historique »** : c'est bien l'historique de la page.
 - **Messages de Vigie à cacher** : dans Configuration > Messages, « Ne plus proposer » retire un message ou un motif fourni que tu n'utilises pas.
 - **Filtres plus précis** : coche les comptes à montrer (temporaires, non autoconfirmés, autoconfirmés, autopatrouillés, robots), fixe un maximum de contributions, et affiche les nouvelles pages avec le reste, seules, ou pas du tout. Tes anciens filtres sont repris.
 - **Masquer un compte pour de bon** : « Masquer ce compte », sous le diff, vaut même après la fermeture. La liste se modifie dans Configuration > Comptes masqués.
 - **Une ligne par modification** : une option sépare les modifications qu'un même compte fait à la suite. Avant de révoquer, Vigie dit combien seront enlevées et propose d'annuler seulement celle affichée.
 - **Aperçu de la page** : à côté de « Côte à côte » et « Unifié », il montre la page mise en forme. Il s'ouvre d'office pour une nouvelle page. V passe d'une vue à l'autre.
-- **Liste plus lisible** : les nouvelles pages et les révocations ont un fond léger et un mot qui les nomme. L'icône des espaces utilisateur, discussion, modèle et module a sa couleur. Le fond se retire dans la configuration.
+- **Liste plus lisible** : les nouvelles pages et les révocations ont un fond léger et un mot qui les nomme. L'icône des espaces utilisateur, discussion, modèle et module a sa couleur. Les octets ajoutés sont en vert, les octets retirés en rouge, et en gras à partir de 1 000. Le fond se retire dans la configuration.
 - **Longues séries** : l'étiquette dit « 30 modifications d'affilée ou plus » quand Vigie n'a pas pu lire le début, et une question te prévient avant de tout révoquer.
 - **Tes actions** : les simples corrections de tes propres modifications n'y figurent plus parmi tes révocations.
 - **Configuration** (Ctrl+,) : la fenêtre a maintenant six pages. « Général » réunit le thème, la source du flux, l'aperçu, les notifications et la page d'attente. Rien ne change avant « Enregistrer », et « Réglages d'origine » remet la page affichée comme au premier jour.

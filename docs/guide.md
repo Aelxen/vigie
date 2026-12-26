@@ -80,7 +80,7 @@ Vigie démarre en mode **Essai** : elle décrit chaque action sans rien publier.
 | R | Révoquer, ou annuler si la révocation est impossible |
 | E | Faire de même, puis avertir pour vandalisme |
 | M | Révoquer avec un motif, sans message |
-| Maj+M | Écrire un motif dans le panneau « Agir » |
+| Maj+M | Écrire un motif, sous le diff |
 | L | Choisir un message à laisser au compte, sans révoquer |
 | N | Accueillir un nouveau compte |
 | S | Supprimer une nouvelle page, ou demander sa suppression |
@@ -95,7 +95,7 @@ Vigie démarre en mode **Essai** : elle décrit chaque action sans rien publier.
 
 ### Motif de révocation
 
-Le champ en haut du panneau « Agir » reçoit un motif, ajouté au résumé de la révocation. Écris-le, puis appuie sur Entrée. Il vaut aussi pour R et pour E. Maj+M y place le curseur, Échap l'efface. M propose des motifs tout prêts, dont les tiens.
+Le champ « Motif personnalisé », sous le diff, reçoit un motif ajouté au résumé de la révocation. Écris-le, puis clique sur « Révoquer avec ce motif » ou appuie sur Entrée. Il vaut aussi pour R et pour E. Maj+M y place le curseur, Échap l'efface. M propose des motifs tout prêts, dont les tiens.
 
 Un motif n'envoie aucun message. Pour en laisser un, choisis-le avec L avant de révoquer : Vigie reste alors sur la modification.
 
@@ -302,9 +302,11 @@ Certains espaces ont leur couleur : utilisateur en vert, discussion en turquoise
 
 Une nouvelle page a un fond bleu pâle et la mention « Nouvelle page », une révocation un fond violet pâle et la mention « Révocation ». Configuration > Général permet de retirer ce fond et ces mentions.
 
+À droite, les octets ajoutés sont en vert et les octets retirés en rouge, en gras à partir de 1 000.
+
 Un compte est « nouveau » s'il a moins de 10 modifications ou moins de 4 jours. Ces seuils se règlent en haut de `vigie/genres.py`. Les administrateurs et les révocateurs ont l'icône des autopatrouillés, avec leur propre nom.
 
-« Création de page » vaut aussi pour les retouches du créateur, tant que personne d'autre n'a modifié la page. Le panneau « Versions » donne le statut de chaque compte.
+« Création de page » vaut aussi pour les retouches du créateur, tant que personne d'autre n'a modifié la page. Le panneau « Historique » donne le statut de chaque compte.
 
 Les pages de discussion des utilisateurs, modèles, modules et catégories gardent l'icône de leur espace.
 
@@ -325,9 +327,9 @@ Rien de ton compte n'est envoyé à XmlRcs ni à IRC.
 
 ## Panneaux
 
-Le panneau « Agir » réunit les actions possibles sur la modification affichée. Le survol d'un bouton précise son effet.
+Le panneau « Agir » réunit les actions possibles sur la modification affichée, et dit pourquoi un retour est impossible ou quel message « Avertir » enverra. Comme ses actions sont aussi dans la barre du haut, il est fermé au départ : Affichage > Panneaux l'ouvre. Sans lui, le survol de « Révoquer » et « Avertir » donne les mêmes explications.
 
-Le diff reste au centre. Autour, huit panneaux se placent où tu veux : Liste, Score, Agir, Compte, Contributions, Versions, Console et Tes actions.
+Le diff reste au centre. Autour, huit panneaux se placent où tu veux : Liste, Score, Agir, Compte, Contributions, Historique, Console et Tes actions.
 
 - **Déplacer** : fais glisser le panneau par sa barre de titre. Un cadre bleu montre où il se posera.
 - **Empiler** : dépose-le sur un autre panneau, ils se partagent la place avec des onglets.

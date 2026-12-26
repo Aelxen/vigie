@@ -43,16 +43,18 @@ def actives(f):
 def test_icones_grisees_selon_la_situation(f):
     assert actives(f) == {"suivante", "recharger"}
     navigation = {"suivante", "relue", "onglet", "diff", "article", "historique", "recharger", "contributions",
-                  "discussion", "bloquer", "proteger"}
+                  "discussion", "message", "accueillir", "bloquer", "proteger"}
     ouvrir(f, "Rivière Aubrette")
     assert actives(f) == navigation | {"revoquer", "avertir", "motiver"}
+    assert "Message prévu" in f.icones["avertir"].toolTip()
     assert f.menu_motifs.menuAction().isEnabled()
     ouvrir(f, "Utilisateur:Exemple-Nouveau/Brouillon")  # création : rien à rétablir
     assert actives(f) == navigation | {"supprimer"}
+    assert "\n" in f.icones["revoquer"].toolTip()  # dit pourquoi
     assert not f.menu_motifs.menuAction().isEnabled()
     f.client.connecte = False
     f._actualiser_commandes()
-    assert actives(f) == navigation - {"bloquer", "proteger"}
+    assert actives(f) == navigation - {"message", "accueillir", "bloquer", "proteger"}
 
 
 def test_noms_selon_les_droits(f):

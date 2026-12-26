@@ -10,7 +10,7 @@ from .raccourcis import nom as nom_touche
 # Une couleur par famille ; le rouge reste aux actions les plus lourdes.
 TEINTES = {
     "precedente": "info", "suivante": "info",
-    "configurer": "violet", "actes": "info", "annuler_dernier": "orange", "suivis": "info", "message": "violet",
+    "configurer": "violet", "actes": "info", "annuler_dernier": "orange", "suivis": "info", "message": "turquoise",
     "accueillir": "direct", "suivre_compte": "info", "suivre_page": "info",
     "relue": "direct", "onglet": "info", "nouvel_onglet": "info",
     "revoquer": "orange", "avertir": "eleve", "motiver": "violet",
@@ -65,7 +65,15 @@ class Commandes(QObject):
         touche = a.property("touche") and nom_touche(a.property("touche"))
         # La tabulation place la touche dans la colonne de droite du menu.
         a.setText(f"{texte}\t{touche}" if touche else texte)
-        a.setToolTip(f"{texte} ({touche})" if touche else texte)
+        bulle = f"{texte} ({touche})" if touche else texte
+        detail = a.property("detail")
+        a.setToolTip(f"{bulle}\n{detail}" if detail else bulle)
+
+    def expliquer(self, cle, detail):
+        """Ajoute une ligne à l'infobulle, visible même quand la commande est grisée."""
+        a = self._actes[cle]
+        a.setProperty("detail", detail)
+        self.nommer(cle, a.property("texte"))
 
     def renommer_touches(self):
         for cle, a in self._actes.items():
@@ -90,7 +98,7 @@ class Commandes(QObject):
         def suivre():
             b.setEnabled(a.isEnabled())
             b.setToolTip(a.toolTip())
-            b.setAccessibleName(a.toolTip())
+            b.setAccessibleName(a.toolTip().replace("\n", ". "))
             b.nommer(a.property("libelle"))
 
         a.changed.connect(suivre)

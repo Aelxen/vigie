@@ -2,7 +2,7 @@
 
 from PySide6.QtCore import QObject, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter
-from PySide6.QtWidgets import QAbstractButton, QGridLayout, QHBoxLayout, QLineEdit, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QAbstractButton, QGridLayout, QHBoxLayout, QVBoxLayout, QWidget
 
 from .composants import (
     Avatar, Bouton, Flot, Frise, Icone, Jauge, Mesure, Puce, etiquette, vider,
@@ -28,24 +28,6 @@ CONTRIBUTIONS_MONTREES = 8
 FILTRES_MONTRES = 3
 TONS_FILTRE = {"bloquée": "eleve", "avertie": "moyen"}
 ICONES_ACTION = {Action.REVOQUER: "retour", Action.ANNULER: "retour", Action.AUCUNE: "ignorer"}
-
-
-class Saisie(QLineEdit):
-    """Motif de révocation. Échap l'efface et rend le clavier à la liste."""
-
-    abandon = Signal()
-
-    def __init__(self):
-        super().__init__()
-        self.setMaxLength(400)
-        self.setAccessibleName("Motif de la révocation")
-
-    def keyPressEvent(self, evenement):
-        if evenement.key() == Qt.Key.Key_Escape:
-            self.clear()
-            self.abandon.emit()
-        else:
-            super().keyPressEvent(evenement)
 
 
 class Ligne(QAbstractButton):
@@ -242,8 +224,6 @@ class Volet(QObject):
         self.supprimer = Bouton("", "corbeille", touche="S", genre="secondaire", teinte="eleve")
         self.motiver.setToolTip("Révoquer avec un motif tout prêt, sans laisser de message")
         self.message.setToolTip("Choisir un message à laisser au compte, sans toucher à la page")
-        self.saisie = Saisie()
-        corps_retour.addWidget(self.saisie)
         self.actions = (self.revenir, self.avertir, self.motiver, self.message, self.bloquer,
                         self.accueillir)
         self.grille = QGridLayout()
@@ -407,9 +387,6 @@ class Volet(QObject):
                 verbe = "Révoquer" if decision.action is Action.REVOQUER else "Annuler"
                 utile = decision.action is not Action.REVOQUER or not connecte
                 self.revenir.changer(texte=verbe)
-                self.saisie.setPlaceholderText(f"Motif, puis Entrée pour {verbe.lower()}")
-                self.saisie.setToolTip("Le motif va dans le résumé, sans message au compte. Il vaut "
-                                       f"aussi pour les boutons « {verbe} » et « Et avertir ».")
                 self.avertir.setToolTip(f"{verbe} et avertir le compte pour vandalisme")
                 self.action.setText({
                     Action.REVOQUER: "Révocation possible", Action.ANNULER: "Annulation possible",
@@ -428,7 +405,7 @@ class Volet(QObject):
         self.icone_action.update()
         self.constat.setVisible(utile)
         self.connexion.setVisible(not connecte)
-        for b in (self.revenir, self.avertir, self.motiver, self.suite, self.saisie):
+        for b in (self.revenir, self.avertir, self.motiver, self.suite):
             b.setVisible(possible)
         if possible:
             message = message_vandalisme(m.page, recus)

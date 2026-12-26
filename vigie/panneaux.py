@@ -164,10 +164,11 @@ class Atelier(QMainWindow):
             self.addDockWidget(Zone.RightDockWidgetArea, p[nom])
             self.tabifyDockWidget(p["compte"], p[nom])
         for nom, x in p.items():
-            x.setVisible(nom != "console" or console)
+            # « Agir » répète la barre du haut : il ne s'ouvre qu'à la demande.
+            x.setVisible(nom != "retour" and (nom != "console" or console))
         p["compte"].raise_()
         self.resizeDocks([p["liste"], p["score"]], [320, 330], Qt.Orientation.Horizontal)
-        self.resizeDocks([p["score"], p["retour"], p["compte"]], [200, 228, 284],
+        self.resizeDocks([p["score"], p["compte"]], [200, 512],
                          Qt.Orientation.Vertical)
         self.resizeDocks([p["liste"], p["actes"]], [500, 212], Qt.Orientation.Vertical)
         self.resizeDocks([p["console"]], [170], Qt.Orientation.Vertical)

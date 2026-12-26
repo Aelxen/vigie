@@ -17,6 +17,7 @@ def places(fenetre):
 
 
 def test_disposition_gardee_puis_remise_a_l_origine(f):  # noqa: F811
+    f.atelier.origine()
     p, depart = f.atelier.panneaux, places(f)
     f.atelier.addDockWidget(Zone.LeftDockWidgetArea, p["score"])
     p["compte"].setFloating(True)
@@ -40,12 +41,20 @@ def test_disposition_abimee_ignoree(app, tmp_path, monkeypatch):  # noqa: F811
     g.close()
 
 
+def test_agir_ferme_au_depart(app, tmp_path, monkeypatch):  # noqa: F811
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    g = Fenetre(ClientDemo(), Reglages(), demo=True)
+    g.show()
+    assert places(g)["retour"][0] and not places(g)["compte"][0]
+    g.close()
+
+
 def test_menu_remontre_un_panneau_masque(f):  # noqa: F811
     p = f.atelier.panneaux["versions"]
     p.close()
     menu = QMenu()
     f._remplir_panneaux(menu)
-    a = next(a for a in menu.actions() if a.text() == "Versions")
+    a = next(a for a in menu.actions() if a.text() == "Historique")
     assert not a.isChecked()
     a.trigger()
     assert not p.isHidden()

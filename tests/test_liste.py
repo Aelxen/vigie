@@ -3,9 +3,9 @@
 import json
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QDialog
+from PySide6.QtWidgets import QApplication, QDialog
 from test_actions import ADMIN, client, wiki  # noqa: F401
 from test_coeur import TOUS, mod
 from test_onglets import attendre, f, prete  # noqa: F401
@@ -15,6 +15,7 @@ from vigie.actions import Demande, executer
 from vigie.attente import FileAttente
 from vigie.dialogues import DialogueSerie
 from vigie.filtres import Filtres, type_compte
+from vigie.liste import style_ecart
 from vigie.modele import Auteur, Avertissements, Serie
 from vigie.outils import DialogueFiltres
 from vigie.preferences import Configuration, Etat
@@ -238,6 +239,12 @@ def test_mots_et_tons():
         assert "ligne_info" in c and "ligne_violet" in c
 
 
+def test_octets_en_couleur():
+    assert [style_ecart(n) for n in (12, -12, 0, 1000, -4500)] == [
+        ("octets_plus", False), ("octets_moins", False), ("discret", False),
+        ("octets_plus", True), ("octets_moins", True)]
+
+
 # --- aperçu de la page --------------------------------------------------------
 
 def test_apercu_sans_rien_de_dangereux():
@@ -278,7 +285,12 @@ def test_motif_ecrit_dans_le_panneau(f, monkeypatch):  # noqa: F811
     monkeypatch.setattr(f, "_action_en_echec", lambda *a: None)
     f._suivante()
     prete(f)
-    saisie = f.volet.saisie
+    saisie = f.saisie
+    assert saisie.isVisible() and not f.bouton_motif.isVisible()
+    saisie.setText("essai")
+    assert f.bouton_motif.isVisible() and f.bouton_motif.text() == "Révoquer avec ce motif"
+    saisie.clear()
+    f.atelier.panneaux["retour"].close()  # le champ ne dépend pas de « Agir »
     f._ecrire_motif()
     QTest.keyClicks(saisie, "copie Remplie de sa brochure")  # aucune lettre n'agit
     assert saisie.text() == "copie Remplie de sa brochure"
@@ -291,3 +303,19 @@ def test_motif_ecrit_dans_le_panneau(f, monkeypatch):  # noqa: F811
     QTest.keyClicks(saisie, "x")
     QTest.keyClick(saisie, Qt.Key.Key_Escape)
     assert saisie.text() == "" and len(demandes) == 1
+
+
+def test_message_et_accueil_dans_la_barre(f):  # noqa: F811
+    f.atelier.panneaux["retour"].close()
+    f._suivante()
+    prete(f)
+    vus = []
+
+    def lire():
+        menu = QApplication.activePopupWidget()
+        vus.extend(a.text() for a in menu.actions())
+        menu.close()
+
+    QTimer.singleShot(100, lire)
+    f.icones["message"].click()
+    assert "Message seul" in vus[0] and f.icones["accueillir"].isEnabled()

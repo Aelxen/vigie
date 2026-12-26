@@ -4,7 +4,7 @@ from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, QSize, Qt, QTimer, 
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen
 from PySide6.QtWidgets import (
     QAbstractButton, QApplication, QButtonGroup, QCheckBox, QComboBox, QFrame, QHBoxLayout,
-    QLabel, QLayout, QSizePolicy, QTabBar, QVBoxLayout, QWidget,
+    QLabel, QLayout, QLineEdit, QSizePolicy, QTabBar, QVBoxLayout, QWidget,
 )
 
 from .icones import dessiner
@@ -327,6 +327,24 @@ class Jauge(QWidget):
         p.setPen(QColor(c["texte"]))
         p.setFont(_police(self.font(), 9, QFont.Weight.Bold))
         p.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, str(self.score))
+
+
+class Saisie(QLineEdit):
+    """Motif de révocation. Échap l'efface et rend le clavier à la liste."""
+
+    abandon = Signal()
+
+    def __init__(self):
+        super().__init__()
+        self.setMaxLength(400)
+        self.setAccessibleName("Motif de la révocation")
+
+    def keyPressEvent(self, evenement):
+        if evenement.key() == Qt.Key.Key_Escape:
+            self.clear()
+            self.abandon.emit()
+        else:
+            super().keyPressEvent(evenement)
 
 
 class Mesure(QWidget):
