@@ -4,6 +4,7 @@ import hashlib
 import http.client
 import logging
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -25,6 +26,9 @@ TELECHARGEMENTS = DEPOT + "/releases/download/v{version}/"
 ARCHIVE = DEPOT + "/archive/refs/heads/main.zip"
 WINDOWS = sys.platform == "win32"
 MACOS = sys.platform == "darwin"
+# À part, car les versions d'avant la 1.19.0 prendraient le paquet ARM de la liste commune.
+SOMMES = ("SHA256SUMS-arm64.txt" if sys.platform == "linux" and platform.machine() == "aarch64"
+          else "SHA256SUMS.txt")
 INSTALLEE = getattr(sys, "frozen", False)  # posée par un installateur, sans dépôt Git
 RACINE = Path(__file__).resolve().parent.parent
 LANCEUR = "Vigie.pyw"
@@ -187,7 +191,7 @@ def _installer_publication(version):
         shutil.rmtree(ancien, ignore_errors=True)
     travail = Path(tempfile.mkdtemp(prefix="vigie-installateur-"))  # à ce compte seul
     base = TELECHARGEMENTS.format(version=version)
-    sommes = travail / "SHA256SUMS.txt"
+    sommes = travail / SOMMES
     _telecharger(base + sommes.name, sommes)
     paquet = "exe" if WINDOWS else "dmg" if MACOS else _paquet()
     suffixe = ".AppImage" if paquet == "appimage" else f".{paquet}"

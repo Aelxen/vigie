@@ -33,9 +33,9 @@ def main():
         dossier = Path(dossier)
         publiee = dossier / "v99.0"
         publiee.mkdir()
-        shutil.copy(image, publiee / "Vigie-x86_64.AppImage")
+        shutil.copy(image, publiee)
         somme = hashlib.sha256(image.read_bytes()).hexdigest()
-        (publiee / "SHA256SUMS.txt").write_text(f"{somme}  Vigie-x86_64.AppImage\n", "utf-8")
+        (publiee / maj.SOMMES).write_text(f"{somme}  {image.name}\n", "utf-8")
         ancienne = dossier / "Mes logiciels" / "Vigie.AppImage"
         ancienne.parent.mkdir()
         ancienne.write_text("ancienne version")

@@ -19,6 +19,8 @@ def pyw(tmp_path, monkeypatch):
     chargeur = importlib.machinery.SourceFileLoader("demarrage", str(RACINE / "Vigie.pyw"))
     m = importlib.util.module_from_spec(importlib.util.spec_from_loader("demarrage", chargeur))
     chargeur.exec_module(m)
+    # Sinon, sous FreeBSD, le faux Python remplacerait celui du système.
+    monkeypatch.setattr(m, "FREEBSD", False)
     monkeypatch.setattr(m, "RACINE", tmp_path)
     monkeypatch.setattr(m, "VENV", tmp_path / ".venv")
     monkeypatch.setattr(m, "JOURNAL", tmp_path / ".venv" / "demarrage.log")

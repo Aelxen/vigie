@@ -1,0 +1,166 @@
+# Paquets Linux, pour PC et pour ARM : fabrication et essais. Appelé par « Publier », ou à la
+# main pour un essai qui ne publie rien.
+name: Paquets Linux
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  paquets:
+    strategy:
+      matrix:
+        # Une distribution ancienne : le paquet marche alors aussi sur les suivantes. Sous ARM,
+        # PySide6 demande au moins la glibc 2.39, donc Ubuntu 24.04 ou Debian 13.
+        include:
+          - machine: ubuntu-latest
+            base: "22.04"
+            python: libpython3.10
+          - machine: ubuntu-24.04-arm
+            base: "24.04"
+            python: libpython3.12
+    runs-on: ${{ matrix.machine }}
+    container: ubuntu:${{ matrix.base }}
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - run: |
+          apt-get update
+          apt-get install --yes --no-install-recommends git python3-venv python3-pip rpm squashfs-tools \
+            ${{ matrix.python }} binutils ca-certificates libgl1 libegl1 libfontconfig1 \
+            libdbus-1-3 libglib2.0-0 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 \
+            libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 libxcb-randr0 libxcb-image0
+      - uses: actions/checkout@v7
+      - run: |
+          python3 -m venv /tmp/env
+          /tmp/env/bin/pip install -r requirements.txt pyinstaller pytest
+      - name: Tests
+        run: /tmp/env/bin/python installateur/tester.py
+      - run: /tmp/env/bin/python installateur/construire.py
+      - name: Installation du paquet
+        run: |
+          apt-get install --yes ./dist/*.deb
+          test -x /usr/bin/vigie
+      - name: Mise à jour du paquet depuis Vigie
+        run: python3 installateur/essayer_paquet.py dist/*.deb
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-${{ matrix.machine }}
+          path: |
+            dist/*.deb
+            dist/*.rpm
+            dist/*.AppImage
+          if-no-files-found: error
+
+  rpm:
+    needs: paquets
+    runs-on: ${{ matrix.machine || 'ubuntu-latest' }}
+    strategy:
+      matrix:
+        include:
+          - systeme: fedora:latest
+            installer: dnf install --assumeyes
+            ecran: xorg-x11-server-Xvfb
+          - systeme: fedora:latest
+            machine: ubuntu-24.04-arm
+            installer: dnf install --assumeyes
+            ecran: xorg-x11-server-Xvfb
+          - systeme: opensuse/tumbleweed
+            installer: zypper --non-interactive install --allow-unsigned-rpm
+            ecran: xorg-x11-server-Xvfb
+          - systeme: opensuse/leap:16.0
+            installer: zypper --non-interactive install --allow-unsigned-rpm
+            ecran: xorg-x11-server-Xvfb
+    container: ${{ matrix.systeme }}
+    steps:
+      - run: ${{ matrix.installer }} tar gzip python3 ${{ matrix.ecran }}
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-${{ matrix.machine || 'ubuntu-latest' }}
+          path: paquets
+      - name: Installation du paquet
+        run: ${{ matrix.installer }} ./paquets/*.rpm
+      - name: Mise à jour du paquet depuis Vigie
+        run: python3 installateur/essayer_paquet.py paquets/*.rpm
+      - name: Connexions sécurisées
+        run: vigie --diagnostic
+      - name: Ouverture dans un bureau X11
+        run: |
+          Xvfb :9 -screen 0 1600x1000x24 &
+          sleep 3
+          DISPLAY=:9 QT_QPA_PLATFORM=xcb python3 installateur/construire.py --essayer /usr/bin/vigie
+
+  appimage:
+    needs: paquets
+    runs-on: ${{ matrix.machine || 'ubuntu-latest' }}
+    strategy:
+      matrix:
+        include:
+          - systeme: archlinux:latest
+            preparer: pacman -Syu --noconfirm python xorg-server-xvfb libglvnd ttf-dejavu
+          - systeme: debian:12
+            preparer: >-
+              apt-get update && apt-get install --yes --no-install-recommends
+              python3 xvfb libgl1 libegl1 fonts-dejavu-core ca-certificates
+          - systeme: debian:13
+            machine: ubuntu-24.04-arm
+            preparer: >-
+              apt-get update && apt-get install --yes --no-install-recommends
+              python3 xvfb libgl1 libegl1 fonts-dejavu-core ca-certificates
+    container: ${{ matrix.systeme }}
+    env:
+      APPIMAGE_EXTRACT_AND_RUN: "1"  # un conteneur n'a pas FUSE, qui sert à monter l'image
+    steps:
+      - run: ${{ matrix.preparer }}
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-${{ matrix.machine || 'ubuntu-latest' }}
+          path: paquets
+      - name: Connexions sécurisées
+        run: |
+          chmod +x paquets/*.AppImage
+          paquets/Vigie-*.AppImage --diagnostic
+      - name: Mise à jour de l'AppImage depuis Vigie
+        run: python3 installateur/essayer_appimage.py paquets/Vigie-*.AppImage
+      - name: Ouverture dans un bureau X11
+        run: |
+          Xvfb :9 -screen 0 1600x1000x24 &
+          sleep 3
+          DISPLAY=:9 QT_QPA_PLATFORM=xcb python3 installateur/construire.py --essayer paquets/Vigie-*.AppImage
+
+  # La base de Raspberry Pi OS et de l'environnement Linux de ChromeOS.
+  debian:
+    needs: paquets
+    runs-on: ${{ matrix.machine }}
+    strategy:
+      matrix:
+        include:
+          - {systeme: "debian:12", machine: ubuntu-latest}
+          - {systeme: "debian:13", machine: ubuntu-latest}
+          - {systeme: "debian:13", machine: ubuntu-24.04-arm}
+    container: ${{ matrix.systeme }}
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - run: >-
+          apt-get update && apt-get install --yes --no-install-recommends
+          python3 xvfb fonts-dejavu-core
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-${{ matrix.machine }}
+          path: paquets
+      - name: Installation du paquet
+        run: apt-get install --yes --no-install-recommends ./paquets/*.deb
+      - name: Connexions sécurisées
+        run: vigie --diagnostic
+      - name: Ouverture dans un bureau X11
+        run: |
+          Xvfb :9 -screen 0 1600x1000x24 &
+          sleep 3
+          DISPLAY=:9 QT_QPA_PLATFORM=xcb python3 installateur/construire.py --essayer /usr/bin/vigie

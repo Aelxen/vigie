@@ -2,8 +2,8 @@
 
 Windows : Vigie-<version>-windows.exe, avec Inno Setup.
 Linux : vigie_<version>_<architecture>.deb pour Debian, Ubuntu et Mint,
-vigie-<version>-1.<architecture>.rpm pour Fedora et openSUSE, Vigie-x86_64.AppImage pour
-les autres distributions.
+vigie-<version>-1.<architecture>.rpm pour Fedora et openSUSE, Vigie-<architecture>.AppImage
+pour les autres distributions. L'architecture est celle de la machine : x86_64 ou ARM.
 macOS : Vigie-<version>-macos.dmg, pour les Mac Apple et Intel.
 Il faut `pip install -r requirements.txt pyinstaller`, et sous Linux rpmbuild et mksquashfs.
 
@@ -12,6 +12,7 @@ Il faut `pip install -r requirements.txt pyinstaller`, et sous Linux rpmbuild et
 
 import hashlib
 import os
+import platform
 import plistlib
 import shutil
 import struct
@@ -36,8 +37,11 @@ from vigie import VERSION  # noqa: E402
 from vigie.bureau import FICHE  # noqa: E402
 
 # Programme placé en tête d'une AppImage : il la monte, puis lance AppRun.
-MONTEUR = "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64"
-EMPREINTE_MONTEUR = "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d"
+MONTEUR = "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-"
+EMPREINTES_MONTEUR = {
+    "x86_64": "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d",
+    "aarch64": "00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444",
+}
 CONTROLE = """\
 Package: vigie
 Version: {version}
@@ -263,9 +267,10 @@ def paquet_rpm():
 
 def image_autonome():
     """Une AppImage : un seul fichier, à rendre exécutable et à ouvrir."""
-    with urllib.request.urlopen(MONTEUR, timeout=60) as r:
+    machine = platform.machine()
+    with urllib.request.urlopen(MONTEUR + machine, timeout=60) as r:
         monteur = r.read()
-    if hashlib.sha256(monteur).hexdigest() != EMPREINTE_MONTEUR:
+    if hashlib.sha256(monteur).hexdigest() != EMPREINTES_MONTEUR[machine]:
         sys.exit("Le monteur d'AppImage reçu n'est pas celui attendu")
     racine = TRAVAIL / "appimage"
     shutil.rmtree(racine, ignore_errors=True)
@@ -280,7 +285,7 @@ def image_autonome():
     lancer("mksquashfs", racine, contenu, "-noappend", "-root-owned", "-quiet", "-no-progress",
            "-comp", "zstd", "-Xcompression-level", "19")
     # Sans numéro : Vigie remplace ce fichier sur place, son nom doit rester juste.
-    image = DIST / "Vigie-x86_64.AppImage"
+    image = DIST / f"Vigie-{machine}.AppImage"
     image.write_bytes(monteur + contenu.read_bytes())
     image.chmod(0o755)
 

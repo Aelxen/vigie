@@ -77,6 +77,7 @@ def publication(tmp_path, monkeypatch):
         (dossier / nom).write_bytes(nom.encode())
         lignes.append(f"{hashlib.sha256(nom.encode()).hexdigest()}  {nom}")
     (dossier / "SHA256SUMS.txt").write_text("\n".join(lignes))
+    monkeypatch.setattr(maj, "SOMMES", "SHA256SUMS.txt")
     monkeypatch.setattr(maj, "TELECHARGEMENTS", tmp_path.as_uri() + "/v{version}/")
     monkeypatch.setattr(maj, "INSTALLEE", True)
     monkeypatch.setattr(maj, "MACOS", False)
@@ -105,6 +106,20 @@ def test_version_installee(publication, monkeypatch, tmp_path, windows, paquet, 
     with pytest.raises(ErreurApi, match="abouti"):
         maj.installer("3.0")
     assert len(ouverts) == 2
+
+
+def test_paquet_arm(publication, monkeypatch, tmp_path):
+    """Une machine ARM ne lit que la liste de ses propres paquets."""
+    dossier, ouverts = publication
+    nom = "vigie_2.0_arm64.deb"
+    (dossier / nom).write_text(nom)
+    (dossier / "SHA256SUMS-arm64.txt").write_text(
+        f"{hashlib.sha256(nom.encode()).hexdigest()}  {nom}\n")
+    monkeypatch.setattr(maj.sys, "executable", str(tmp_path / "Vigie"))
+    monkeypatch.setattr(maj, "WINDOWS", False)
+    monkeypatch.setattr(maj, "SOMMES", "SHA256SUMS-arm64.txt")
+    maj.installer("2.0")
+    assert ouverts == [nom]
 
 
 def test_installable_selon_la_copie(tmp_path, monkeypatch):

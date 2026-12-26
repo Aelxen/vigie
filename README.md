@@ -63,6 +63,7 @@ Téléchargez le fichier de votre système sur la [page des versions](https://gi
 | **Fedora** | `sudo dnf install ./vigie-….x86_64.rpm` |
 | **openSUSE** Tumbleweed et Leap 16 | `sudo zypper install --allow-unsigned-rpm ./vigie-….x86_64.rpm` |
 | **Arch, Manjaro** et autres distributions depuis 2022 | `chmod +x Vigie-x86_64.AppImage`, puis ouvrir ce fichier |
+| **Linux sur ARM 64 bits** : Raspberry Pi OS 13, Debian 13, Ubuntu 24.04 et suivants | `sudo apt install ./vigie_…_arm64.deb`. Fedora et les autres : fichiers `aarch64` |
 
 Vigie signale ensuite les nouvelles versions et les installe avec votre accord. Elle peut aussi se lancer depuis son code, [sous Windows](docs/guide.md#lancer-le-code-sous-windows), [sous Linux](docs/guide.md#lancer-le-code-sous-linux) ou [sous FreeBSD](docs/guide.md#lancer-le-code-sous-freebsd).
 
