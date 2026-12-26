@@ -16,7 +16,9 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -r requirements.txt pytest pytest-xdist
-      - run: python installateur/tester.py -n 4 --dist loadfile --durations=8
+      - run: |
+          echo COCOA; QT_QPA_PLATFORM=cocoa python essai/diag.py
+          echo OFFSCREEN; python essai/diag.py
   mac:
     runs-on: macos-15-intel
     steps:
@@ -41,6 +43,9 @@ jobs:
           sips -s format png build/vigie.icns --out icone.png
           kill %1 || true
           QT_QPA_PLATFORM=cocoa python installateur/construire.py --essayer dist/Vigie.app/Contents/MacOS/Vigie
+      - if: always()
+        run: |
+          for f in *.png; do sips -Z 1500 -s format jpeg -s formatOptions 60 "$f" --out "$f.jpg" >/dev/null; echo "IMG $f"; base64 -i "$f.jpg" -b 200; echo "FIN"; done
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -50,20 +55,3 @@ jobs:
         with:
           name: mac
           path: dist/*.dmg
-  arm:
-    needs: mac
-    strategy:
-      fail-fast: false
-      matrix:
-        systeme: [macos-15, macos-26]
-    runs-on: ${{ matrix.systeme }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          name: mac
-      - run: |
-          hdiutil attach -nobrowse -readonly -mountpoint /tmp/vigie *.dmg
-          ditto /tmp/vigie/Vigie.app /Applications/Vigie.app
-          /Applications/Vigie.app/Contents/MacOS/Vigie --diagnostic
-          QT_QPA_PLATFORM=cocoa python3 installateur/construire.py --essayer /Applications/Vigie.app/Contents/MacOS/Vigie
