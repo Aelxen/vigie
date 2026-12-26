@@ -12,6 +12,7 @@ from test_onglets import attendre, f, prete  # noqa: F401
 from vigie import api, maj, source
 from vigie.actions import Bilan, Envoi, Message, envoyer, message_accueil
 from vigie.attente import FileAttente
+from vigie.filtres import Filtres
 from vigie.messages import Personnel
 from vigie.modele import Auteur, Avertissements
 from vigie.outils import DialogueApercu, DialogueSuivis
@@ -98,7 +99,7 @@ def test_suivis_en_haut_malgre_les_filtres():
     q.noter_auteurs([Auteur("A", groupes=frozenset({"sysop"})), Auteur("B")])
     assert q.visibles() == [b]
     q.suivis = Suivis(comptes={"A"})
-    assert q.visibles(score_min=90) == [a] and q.visibles(par_risque=False) == [a, b]
+    assert q.visibles(filtres=Filtres(score_min=90)) == [a] and q.visibles(par_risque=False) == [a, b]
 
 
 def test_suivis_gardes(tmp_path, monkeypatch):

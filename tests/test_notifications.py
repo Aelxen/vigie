@@ -40,7 +40,7 @@ def test_panneau_sans_doublon(f):  # noqa: F811
     assert [x.etat for x in lignes(p)] == ["incomplète", "échec", "", ""]
     assert "3 actions" in p.bilan.text() and "Oui." in lignes(p)[0].detail
     p.remplir([], [ancien])
-    assert len(lignes(p)) == 1 and "avant l'ouverture" in p.bilan.text()
+    assert len(lignes(p)) == 1 and p.bilan.text() == "Tes révocations avant cette session"
     p.deleteLater()
 
 
@@ -54,6 +54,7 @@ def test_retours_lus():
              "timestamp": "2026-12-24T10:00:00Z"}
     c = Faux({"query": {"usercontribs": [
         {**ligne, "revid": 5, "parentid": 4, "tags": ["mw-rollback"]},
+        {**ligne, "revid": 4, "parentid": 3, "tags": ["mw-manual-revert"]},
         {**ligne, "revid": 3, "parentid": 2, "tags": []}]}})
     assert [m.revid for m in source.retours(c, "Moi")] == [5]
 

@@ -6,6 +6,7 @@ Tout ce que fait Vigie, en détail. Pour l'installer, voir le [README](../README
 - [Connexion](#connexion)
 - [Agir](#agir)
 - [Autres raccourcis](#autres-raccourcis)
+- [Filtres](#filtres)
 - [Vider la liste](#vider-la-liste)
 - [Onglets](#onglets)
 - [Menus et barre d'icônes](#menus-et-barre-dicônes)
@@ -78,8 +79,9 @@ Vigie démarre en mode **Essai** : elle décrit chaque action sans rien publier.
 | --- | --- |
 | R | Révoquer, ou annuler si la révocation est impossible |
 | E | Faire de même, puis avertir pour vandalisme |
-| M | Choisir un motif, puis laisser {{Maladresse}} ou un de tes messages |
-| L | Avertir sans révoquer, par exemple si quelqu'un a déjà annulé |
+| M | Révoquer avec un motif, sans message |
+| Maj+M | Écrire un motif dans le panneau « Agir » |
+| L | Choisir un message à laisser au compte, sans révoquer |
 | N | Accueillir un nouveau compte |
 | S | Supprimer une nouvelle page, ou demander sa suppression |
 | Maj+P | Protéger la page, ou demander sa protection |
@@ -90,6 +92,24 @@ Vigie démarre en mode **Essai** : elle décrit chaque action sans rien publier.
 - E dépose {{Avertissement vandalisme}}, puis {{Dernier avertissement vandalisme}} si le compte a déjà été averti depuis moins de sept jours. Après un dernier avertissement, Vigie propose de bloquer ou de signaler le compte.
 - Si la page a changé depuis l'affichage du diff, rien n'est publié et la modification revient dans la liste.
 - Une confirmation est demandée pour un compte de confiance ou pour ta propre modification.
+
+### Motif de révocation
+
+Le champ en haut du panneau « Agir » reçoit un motif, ajouté au résumé de la révocation. Écris-le, puis appuie sur Entrée. Il vaut aussi pour R et pour E. Maj+M y place le curseur, Échap l'efface. M propose des motifs tout prêts, dont les tiens.
+
+Un motif n'envoie aucun message. Pour en laisser un, choisis-le avec L avant de révoquer : Vigie reste alors sur la modification.
+
+### Modifications à la suite
+
+Quand un compte modifie plusieurs fois une page sans que personne n'intervienne, Vigie réunit ses modifications sur une ligne et dans un seul diff. Une étiquette dit combien.
+
+- Vigie lit les 30 dernières versions de la page. « 30 modifications d'affilée ou plus » signifie que la série a pu commencer avant : la révocation l'enlève en entier, y compris ce que le diff ne montre pas. Vigie te prévient d'abord.
+- Affichage > « Réunir les modifications d'un même compte » se décoche pour avoir une ligne et un diff par modification.
+- La révocation de MediaWiki enlève toujours toute la série. Sans réunion, Vigie dit donc combien de modifications partiront, et propose d'annuler seulement celle affichée. frwiki peut refuser cette annulation si une modification suivante touche le même passage.
+
+### Aperçu de la page
+
+« Aperçu », au-dessus du diff, montre la page mise en forme, telle que cette version l'affiche. Il s'ouvre d'office pour une nouvelle page, et V passe d'une vue à l'autre. Cet aperçu est simplifié : ni images, ni palettes, et ses liens ne s'ouvrent pas. L'adresse d'un lien externe s'affiche au survol. A ouvre la vraie page.
 
 ### Messages
 
@@ -104,6 +124,12 @@ K marque la modification affichée comme relue, puis passe à la suite. Espace p
 - Avec le droit de relire (autopatrouillés et administrateurs), frwiki l'inscrit au journal des relectures, et les autres patrouilleurs le voient. Si le diff réunit plusieurs modifications du compte, elles sont toutes marquées.
 - Sans ce droit ou sans connexion, le bouton s'appelle « Lue » et rien n'est publié : seule Vigie s'en souvient, jusqu'à sa fermeture.
 - Un mot de passe de robot doit accorder ce droit : coche « Vérifier (patrouiller) des modifications ».
+
+### Masquer un compte
+
+« Masquer ce compte », sous le diff, retire ses modifications de la liste, même après la fermeture de Vigie. La même commande est dans le menu Contributeur et au clic droit sur une ligne. « Annuler » revient dessus aussitôt, et Configuration > « Comptes masqués » montre la liste complète.
+
+I ignore un compte seulement jusqu'à la fermeture. Suivre un compte masqué le réaffiche, et une page suivie montre toutes ses modifications.
 
 ### Contributions du compte
 
@@ -124,7 +150,7 @@ Maj+U suit le compte affiché, Maj+A suit la page. Leurs modifications passent e
 
 ### Tes actions
 
-Le panneau « Tes actions » (Ctrl+J) montre ce que tu as fait depuis l'ouverture, échecs et essais compris, puis tes annulations plus anciennes lues sur frwiki. Un clic ouvre le diff ou la page. Les échecs et les essais s'effacent à la fermeture.
+Le panneau « Tes actions » (Ctrl+J) montre ce que tu as fait depuis l'ouverture, échecs et essais compris, puis tes révocations et annulations plus anciennes, lues sur frwiki. Un clic ouvre le diff ou la page. Les échecs et les essais s'effacent à la fermeture.
 
 « Annuler » y remet en place une modification révoquée par erreur. Ctrl+Z vise la dernière. Vigie demande confirmation, et propose de retirer aussi le message envoyé avec la révocation. Rien n'est publié si la page a changé depuis, et le message reste si quelqu'un a écrit à la suite. Pour tes retours d'avant l'ouverture, le bouton n'apparaît que s'ils sont toujours la dernière version de la page ; un message éventuel est alors à retirer à la main.
 
@@ -143,7 +169,7 @@ Vigie vérifie chaque minute tes notifications et ta page de discussion, et t'av
 
 ### Nouvelles pages
 
-Le bouton « Filtres » permet de n'afficher que les nouvelles pages. S ouvre le choix du motif, repris des critères de suppression immédiate de frwiki.
+Les [filtres](#filtres) permettent de n'afficher que les nouvelles pages, ou de les retirer. S ouvre le choix du motif, repris des critères de suppression immédiate de frwiki.
 
 - Avec le droit de suppression, Vigie supprime la page.
 - Sans ce droit, Vigie pose {{Suppression Immédiate}} et inscrit la page sur [Wikipédia:Demande de suppression immédiate](https://fr.wikipedia.org/wiki/Wikipédia:Demande_de_suppression_immédiate).
@@ -192,11 +218,11 @@ Sans le droit de blocage, B prépare une demande sur [Wikipédia:Vandalisme en c
 
 ### Tes messages et tes motifs
 
-La page « Messages » de la [configuration](#configuration) (Ctrl+,) permet d'ajouter les tiens. Ils sont proposés à la suite de ceux de frwiki. La fenêtre montre aussi les messages fournis par Vigie, en lecture seule ; « Copier pour modifier » en fait une version à toi.
+La page « Messages » de la [configuration](#configuration) (Ctrl+,) permet d'ajouter les tiens. Ils sont proposés à la suite de ceux de frwiki. « Ne plus proposer » retire des menus un message ou un motif fourni par Vigie ; les deux avertissements de la touche E restent. La fenêtre montre aussi les messages fournis par Vigie, en lecture seule ; « Copier pour modifier » en fait une version à toi.
 
 | Genre | Où il apparaît | Ce qu'il contient |
 | --- | --- | --- |
-| Avertissement | Touche M | Message à l'auteur, et motif ajouté au résumé si tu veux |
+| Avertissement | Touche L, et touche M s'il a un motif | Message au compte, et motif de révocation si tu veux |
 | Suppression | Touche S | Motif du journal, et message au créateur si tu veux |
 | Blocage | Touche B | Motif du journal, et message à la place de {{Bloqué}} si tu veux |
 | Accueil | Touche N | Message au nouveau compte, et résumé si tu veux |
@@ -221,7 +247,7 @@ Ce sont les touches d'origine : la [configuration](#configuration) permet de les
 | O | Garder la modification dans un onglet |
 | Ctrl+Tab, Ctrl+W | Onglet suivant, fermer l'onglet |
 | I | Ignorer ce compte jusqu'à la fermeture |
-| V | Diff côte à côte ou sur une colonne |
+| V | Changer de vue : côte à côte, unifié ou aperçu de la page |
 | F5 | Actualiser la liste et la modification affichée |
 | P | Mettre le flux en pause ou le reprendre |
 | C | Afficher ou masquer la console |
@@ -233,6 +259,20 @@ Ce sont les touches d'origine : la [configuration](#configuration) permet de les
 | Ctrl+Z | Annuler ta dernière révocation, faite par erreur |
 | Ctrl+, | Configuration |
 | F1 | Aide |
+
+## Filtres
+
+« Filtres », en haut de la liste, choisit ce qu'elle montre. Chaque changement s'applique tout de suite et reste d'une session à l'autre.
+
+| Filtre | Choix |
+| --- | --- |
+| Score | Tous, ou à partir du risque moyen ou élevé |
+| Pages | Articles seulement, ou toutes |
+| Nouvelles pages | Avec le reste, sans elles, ou seulement elles |
+| Comptes | Temporaires, non autoconfirmés, autoconfirmés mais pas autopatrouillés, autopatrouillés et plus, robots |
+| Contributions du compte | Sans limite, ou un maximum de ton choix |
+
+Un compte ou une page que tu suis reste toujours visible. Les robots n'apparaissent qu'à partir du moment où tu coches leur case.
 
 ## Vider la liste
 
@@ -254,9 +294,13 @@ Chaque ligne de la liste porte trois icônes. Le survol de la ligne et l'aide (F
 
 | Ordre | Types |
 | --- | --- |
-| Contribution | Modification, création de page |
+| Contribution | Modification, création de page, révocation ou annulation |
 | Espace de noms | Principal, utilisateur, modèle ou module, catégorie, page de discussion, autre |
 | Contributeur | Compte temporaire, nouveau compte, autopatrouillé, robot, compte enregistré |
+
+Certains espaces ont leur couleur : utilisateur en vert, discussion en turquoise, modèle et module en brun. Les autres restent gris.
+
+Une nouvelle page a un fond bleu pâle et la mention « Nouvelle page », une révocation un fond violet pâle et la mention « Révocation ». Configuration > Général permet de retirer ce fond et ces mentions.
 
 Un compte est « nouveau » s'il a moins de 10 modifications ou moins de 4 jours. Ces seuils se règlent en haut de `vigie/genres.py`. Les administrateurs et les révocateurs ont l'icône des autopatrouillés, avec leur propre nom.
 
@@ -317,15 +361,16 @@ Menu Vigie > « Configuration… », ou Ctrl+,. Rien ne change avant « Enregist
 
 | Page | Ce qu'elle règle |
 | --- | --- |
-| Général | Thème, taille de l'interface (à la prochaine ouverture), noms sous les icônes, page d'attente, source du flux, retour au mode Essai à chaque ouverture, aperçu des messages, notifications |
+| Général | Thème, taille de l'interface (à la prochaine ouverture), noms sous les icônes, page d'attente, réunion des modifications, fonds de la liste, source du flux, retour au mode Essai à chaque ouverture, aperçu des messages, notifications |
 | Alertes | Scores à partir desquels le risque est moyen ou élevé, pages cochées d'avance après un blocage, et conditions pour proposer une protection |
 | Raccourcis | Touche de chaque action |
 | Messages | [Tes messages et tes motifs](#tes-messages-et-tes-motifs) |
+| Comptes masqués | Comptes que la liste ne montre jamais |
 | Sauvegarde | Export, import et dossier des fichiers de Vigie |
 
 - **Raccourcis** : clique sur une touche, puis presse la nouvelle. Suppr n'en laisse aucune, Échap renonce. Si la touche sert déjà, Vigie demande avant de la retirer à l'autre action. Les combinaisons avec Alt, les flèches, Tab et Entrée ne sont pas acceptées.
-- **Export** : le fichier contient ce que tu coches, tel que la fenêtre le montre. Il n'a ni nom de compte, ni mot de passe, ni image de la page d'attente. Tes suivis ne sont pas cochés d'avance : ce sont des noms de comptes et de pages.
-- **Import** : les réglages remplacent les tiens, les messages et les suivis s'ajoutent. Relis les messages venus de quelqu'un d'autre avant d'enregistrer.
+- **Export** : le fichier contient ce que tu coches, tel que la fenêtre le montre. Il n'a ni nom de compte, ni mot de passe, ni image de la page d'attente. Tes suivis et tes comptes masqués ne sont pas cochés d'avance : ce sont des noms de comptes et de pages.
+- **Import** : les réglages remplacent les tiens, les messages, les suivis et les comptes masqués s'ajoutent. Relis les messages venus de quelqu'un d'autre avant d'enregistrer.
 
 ## Score
 
@@ -418,13 +463,15 @@ cd vigie
 | `vigie/journal.py`, `vigie/console.py` | Activité en arrière-plan et son affichage |
 | `vigie/direct.py` | Sources en temps réel |
 | `vigie/attente.py` | File des modifications à examiner |
+| `vigie/filtres.py` | Ce que la liste montre |
+| `vigie/rendu.py` | Page simplifiée pour l'aperçu |
 | `vigie/commandes.py` | Commandes communes aux menus et à la barre d'icônes |
 | `vigie/genres.py` | Types de contribution, d'espace et de contributeur |
 | `vigie/risque.py` | Calcul du score |
 | `vigie/droits.py` | Choix entre révocation et annulation |
 | `vigie/diff.py` | Lecture et affichage des diffs |
-| `vigie/outils.py` | Aperçu, journal des actions et suivis |
-| `vigie/suivis.py` | Comptes et pages suivis |
+| `vigie/outils.py` | Aperçu d'un message, filtres et suivis |
+| `vigie/suivis.py` | Comptes et pages suivis, comptes masqués |
 | `installateur/` | Fabrication des installateurs, lancée par GitHub à chaque version |
 | `vigie/preferences.py` | Fenêtre de configuration |
 | `vigie/raccourcis.py`, `vigie/seuils.py` | Touches et seuils choisis par l'opérateur |

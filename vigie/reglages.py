@@ -5,6 +5,7 @@ import os
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
+from .filtres import COMPTES, COMPTES_ORIGINE, CREATIONS, EDITIONS_MAX
 from .seuils import Seuils
 from .systeme import MACOS
 
@@ -35,9 +36,12 @@ class Reglages:
     par_risque: bool = True
     score_min: int = 0
     articles_seuls: bool = True
-    creations_seules: bool = False
-    confiance: bool = False
+    creations: str = "avec"  # nouvelles pages : avec, sans ou seules
+    comptes: list = field(default_factory=lambda: list(COMPTES_ORIGINE))  # voir filtres.COMPTES
+    editions_max: int = 0  # contributions du compte au plus, 0 sans limite
     cote_a_cote: bool = True
+    reunir: bool = True  # une ligne et un diff pour les modifications d'un compte à la suite
+    fonds: bool = True  # fond léger des nouvelles pages et des révocations dans la liste
     console: bool = True  # activité en arrière-plan, en bas de la fenêtre
     disposition: str = ""  # place des panneaux, telle que Qt l'écrit
     fenetre: str = ""  # taille et position de la fenêtre
@@ -58,6 +62,7 @@ class Reglages:
     alerte_comptes: int = Seuils.comptes
     alerte_retours: int = Seuils.retours
     alerte_jours: int = Seuils.jours
+    caches: list = field(default_factory=list)  # messages de Vigie à ne plus proposer
     raccourcis: dict = field(default_factory=dict)  # touches changées, voir raccourcis.py
 
     def seuils(self):
@@ -72,6 +77,18 @@ class Reglages:
             self.taille = 100
         if self.score_min not in (0, self.seuil_moyen, self.seuil_eleve):
             self.score_min = 0
+        self.caches = sorted({x for x in self.caches if isinstance(x, str)})
+        self.comptes = [cle for cle, _ in COMPTES if cle in self.comptes]
+        if self.creations not in (cle for _, cle in CREATIONS):
+            self.creations = "avec"
+        self.editions_max = max(0, min(self.editions_max, EDITIONS_MAX))
+
+    def _reprendre(self, donnees):
+        """Filtres d'avant la 1.18.0."""
+        if donnees.get("confiance") is True and "comptes" not in donnees:
+            self.comptes.append("confiance")
+        if donnees.get("creations_seules") is True and "creations" not in donnees:
+            self.creations = "seules"
 
     @classmethod
     def charger(cls):
@@ -85,6 +102,7 @@ class Reglages:
                 valeur = donnees.get(champ.name)
                 if type(valeur) is type(getattr(reglages, champ.name)):
                     setattr(reglages, champ.name, valeur)
+            reglages._reprendre(donnees)
         reglages.verifier()
         return reglages
 

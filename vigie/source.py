@@ -12,6 +12,7 @@ from .modele import (
     AUTEUR_MASQUE, Auteur, Avertissements, Declenchement, Instabilite, Modification, Serie,
     lire_date, lire_ores,
 )
+from .rendu import simplifier
 
 PROPS_RC = "title|ids|sizes|flags|user|userid|comment|timestamp|tags|oresscores"
 PAGES_MAX = 5
@@ -28,6 +29,7 @@ class Dossier:
     lignes: list
     avertissements: Avertissements
     instabilite: Instabilite | None = None
+    seule: bool = False  # le diff montre une modification, et non toute la série
 
 
 def modifications_recentes(client, depuis=None):
@@ -205,14 +207,18 @@ def filtres(client, nom):
 
 
 def retours(client, nom):
-    """Dernières annulations et révocations faites par ce compte, de la plus récente."""
+    """Dernières annulations et révocations faites par ce compte, de la plus récente.
+
+    Un retour fait à la main n'en est pas : MediaWiki en voit dès qu'une page retrouve un
+    état antérieur, même si le compte n'a fait que corriger sa propre modification.
+    """
     reponse = client.lire(
         fond=True, action="query", list="usercontribs", ucuser=nom, uclimit="100",
         ucprop="ids|title|timestamp|comment|size|tags|flags",
     )
     lues = (Modification.depuis_contribution(c, False)
             for c in reponse["query"]["usercontribs"] if c.get("revid"))
-    return [m for m in lues if m.est_retour]
+    return [m for m in lues if m.est_revocation]
 
 
 def comptes_annules(client):
@@ -283,6 +289,13 @@ def apercu(client, wikicode, titre):
     return Apercu(html, tuple(dict.fromkeys(manquants)))
 
 
+def rendu(client, revid):
+    """Page telle que la version `revid` l'affiche, simplifiée. Rien n'est enregistré."""
+    p = client.lire(action="parse", oldid=revid, prop="text", disablelimitreport="1",
+                    disableeditsection="1", disabletoc="1")["parse"]
+    return simplifier(p["text"])
+
+
 def avertissements(client, nom, fond=False):
     """Messages préformatés récents sur la page de discussion du compte."""
     return Avertissements.lire(contenu(client, f"Discussion utilisateur:{nom}", fond))
@@ -306,12 +319,15 @@ def diff(client, avant, apres, fond=False):
     return page_creee(versions[0]["slots"]["main"].get("content", ""))
 
 
-def dossier(client, m, fond=False):
-    """Historique, série, diff cumulé et avertissements déjà reçus."""
+def dossier(client, m, fond=False, reunir=True):
+    """Historique, série, diff et avertissements déjà reçus.
+
+    `reunir` : le diff montre toute la série du compte, et non la seule modification `m`.
+    """
     page = _page(client, m.page, fond)
     versions = page.get("revisions", [])
     serie = Serie.depuis_historique(versions, m.revid)
-    if serie:
+    if serie and reunir:
         lignes = diff(client, serie.base, serie.derniere, fond)
     else:  # version plus ancienne que l'historique lu, ou page renommée
         lignes = diff(client, m.parent, m.revid, fond)
@@ -321,4 +337,4 @@ def dossier(client, m, fond=False):
     # Les pages de discussion et du projet, dont le bac à sable, suivent d'autres usages.
     concernee = m.espace % 2 == 0 and m.espace != 4
     instabilite = Instabilite.lire(versions, page.get("protection", ())) if concernee else None
-    return Dossier(versions, serie, lignes, recus, instabilite)
+    return Dossier(versions, serie, lignes, recus, instabilite, not reunir)

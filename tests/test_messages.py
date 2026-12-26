@@ -2,19 +2,23 @@
 
 import pytest
 from PySide6.QtWidgets import QDialog
-from test_actions import ADMIN, client, demande, signature, wiki  # noqa: F401
+from test_actions import client, signature, wiki  # noqa: F401
+from test_coeur import mod
 from test_moderation import ADMIN as SYSOP
 from test_moderation import demande as a_supprimer
 from test_moderation import nouvelle  # noqa: F401
 from test_onglets import attendre, f, prete  # noqa: F401
 
 from vigie import messages
-from vigie.actions import Motif, executer
+from vigie.actions import Motif, message_motif
 from vigie.configuration import natifs
-from vigie.dialogues import DialogueBlocage, DialogueSignalement, DialogueSuppression
+from vigie.dialogues import (
+    DialogueBlocage, DialogueSignalement, DialogueSuppression, motifs_blocage,
+)
 from vigie.messages import Personnel, completer
-from vigie.moderation import DUREES, Critere, DemandeBlocage, bloquer, supprimer
+from vigie.moderation import DUREES, MOTIFS_BLOCAGE, Critere, DemandeBlocage, bloquer, supprimer
 from vigie.preferences import Configuration, Etat
+from vigie.reglages import Reglages
 from vigie.suivis import Suivis
 
 
@@ -52,17 +56,10 @@ def test_fichier_garde_puis_mis_a_l_abri(dossier):
     assert (dossier / "messages.illisible.json").read_text() == "[{"
 
 
-def test_avertissement_personnel(wiki, client):  # noqa: F811
+def test_avertissement_personnel():
     motif = Motif("Test", "essai de [[WP:BAS|bac à sable]]", message="Bonjour $compte : $page, $version")
-    executer(client, demande(wiki, motif=motif), ADMIN, essai=False)
-    retour, message = wiki.ecritures
-    assert retour["summary"].endswith(": essai de [[WP:BAS|bac à sable]]")
-    assert message["appendtext"] == "\n\nBonjour Vandale : Phare, 12 ~~~~"
-
-
-def test_avertissement_sans_motif_garde_le_resume_de_mediawiki(wiki, client):  # noqa: F811
-    executer(client, demande(wiki, motif=Motif("Test", "", message="Bonjour")), ADMIN, essai=False)
-    assert "summary" not in wiki.ecritures[0] and len(wiki.ecritures) == 2
+    m = mod(12, "Phare", "Vandale")
+    assert message_motif(m, 12, motif).wikicode == "Bonjour Vandale : Phare, 12 ~~~~"
 
 
 def test_suppression_personnelle(nouvelle, client):  # noqa: F811
@@ -107,6 +104,7 @@ def test_configurer_puis_avertir(f, monkeypatch):  # noqa: F811
         assert boite.page == "messages"
         assert "nom" in d.erreur.text() and boite.result() != QDialog.DialogCode.Accepted
         d.nom.setText("Bac & sable")
+        d.motif.setText("essai manifeste")
         d.message.setPlainText("Bonjour $compte")  # note aussi le nom
         d._changer_genre("signalement")
         assert d.actuel is None and not d.message.isVisibleTo(d)
@@ -117,7 +115,7 @@ def test_configurer_puis_avertir(f, monkeypatch):  # noqa: F811
 
     monkeypatch.setattr(Configuration, "exec", saisir)
     f.commandes["configurer"].trigger()
-    attendu = [Personnel("avertissement", "Bac & sable", "", "Bonjour $compte")]
+    attendu = [Personnel("avertissement", "Bac & sable", "essai manifeste", "Bonjour $compte")]
     assert f.messages == attendu == messages.charger()
 
     f._suivante()
@@ -126,7 +124,7 @@ def test_configurer_puis_avertir(f, monkeypatch):  # noqa: F811
     f.menu_motifs.actions()[5].trigger()
     assert f.menu_motifs.actions()[5].text().endswith("Bac && sable")
     attendre(lambda: f.annonce.isVisible())
-    assert "message «\u00a0Bac & sable\u00a0»" in f.annonce.texte.text()
+    assert "Essai" in f.annonce.texte.text() and "message" not in f.annonce.texte.text()
 
 
 def test_fermer_demande_avant_de_perdre_une_saisie(f, monkeypatch):  # noqa: F811
@@ -164,3 +162,27 @@ def test_messages_fournis_affiches_en_lecture_seule(f):  # noqa: F811
 def test_une_copie_est_toujours_utilisable(genre):
     for m, _ in natifs(genre):
         assert not m.erreur(), m
+
+
+def test_cacher_un_message_de_vigie(f, monkeypatch):  # noqa: F811
+    def cacher(boite):
+        d = boite.messages
+        d.liste.setCurrentRow(1)
+        assert d.cacher.isHidden()  # l'avertissement pour vandalisme sert toujours à E
+        d.liste.setCurrentRow([d.liste.item(i).text() for i in range(d.liste.count())].index(
+            "Ajout sans source"))
+        d.cacher.click()
+        assert "(caché)" in d.liste.currentItem().text() and "nouveau" in d.cacher.text()
+        boite.accept()
+        return boite.result()
+
+    monkeypatch.setattr(Configuration, "exec", cacher)
+    f.commandes["configurer"].trigger()
+    assert Reglages.charger().caches == ["avertissement:Ajout sans source"]
+    assert "Ajout sans source" not in [x.libelle for x in f._motifs()]
+    noms = [nom for nom, _ in MOTIFS_BLOCAGE]
+    messages.regler_caches(messages.cle_native("blocage", n) for n in noms[1:])
+    assert [nom for nom, _ in motifs_blocage([])] == noms[:1]
+    messages.regler_caches(messages.cle_native("blocage", n) for n in noms)
+    assert len(motifs_blocage([])) == len(noms)  # il en faut au moins un
+    messages.regler_caches(())

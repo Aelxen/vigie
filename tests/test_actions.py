@@ -5,13 +5,14 @@ import threading
 import urllib.parse
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from types import SimpleNamespace
 
 import pytest
 
 from vigie import api, source
 from vigie.actions import (
-    MOTIFS, Demande, Retablissement, executer, marquer_relues, message_vandalisme, motif_libre,
-    retablir,
+    MOTIFS, Demande, Retablissement, executer, marquer_relues, message_motif,
+    message_vandalisme, motif_libre, motif_resume, retablir,
 )
 from vigie.modele import MOIS, Avertissements, Modification, Serie
 
@@ -226,11 +227,22 @@ def test_retour_puis_avertissement(wiki, client):
     assert message["appendtext"] == "\n\n{{subst:Avertissement vandalisme|1=Phare}} ~~~~"
 
 
-def test_retour_motive(wiki, client):
+def test_retour_motive_sans_message(wiki, client):
     executer(client, demande(wiki, motif=MOTIFS[0]), ADMIN, essai=False)
-    retour, message = wiki.ecritures
+    (retour,) = wiki.ecritures
     assert retour["summary"].endswith(": ajout [[WP:REF|non sourcé]]")
-    assert message["appendtext"].strip() == "{{subst:Maladresse|1=Phare|2=12|sources=oui}} ~~~~"
+
+
+def test_motif_et_avertissement(wiki, client):
+    executer(client, demande(wiki, motif=motif_resume(" vu |  ailleurs "), vandalisme=True), ADMIN,
+             essai=False)
+    retour, message = wiki.ecritures
+    assert retour["summary"].endswith(": vu | ailleurs")
+    assert "Avertissement vandalisme" in message["appendtext"]
+
+
+def test_message_de_maladresse():
+    assert message_motif(SimpleNamespace(page="Phare", auteur="Vandale"), 12, MOTIFS[0]).wikicode == "{{subst:Maladresse|1=Phare|2=12|sources=oui}} ~~~~"
 
 
 def test_echec_du_retour_pas_de_message(wiki, client):

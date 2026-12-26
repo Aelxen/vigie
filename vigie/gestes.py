@@ -23,6 +23,7 @@ from .actions import (
     message_motif,
     message_prevu,
     message_vandalisme,
+    motif_resume,
     nettoyer,
     retablir,
 )
@@ -35,11 +36,13 @@ from .dialogues import (
     DialogueMotif,
     DialogueProtection,
     DialogueRetablissement,
+    DialogueSerie,
     DialogueSignalement,
     DialogueSuppression,
     confirmer,
 )
-from .droits import Action, choisir_action
+from .droits import Action, annuler_seule, choisir_action
+from .messages import montre
 from .modele import AUTEUR_MASQUE, Avertissements
 from .moderation import (
     DemandeBrouillon,
@@ -97,6 +100,14 @@ class Gestes:
         if decision.action is Action.AUCUNE:
             self.annonce.montrer(decision.motif)
             return
+        seule = False
+        if dossier.serie.nombre > 1 and (dossier.seule or not dossier.serie.complete):
+            boite = DialogueSerie(self, m, dossier.serie, decision.action,
+                                  dossier.seule and annuler_seule(
+                                      self.operateur.droits, m).action is not Action.AUCUNE)
+            if boite.exec() != QDialog.DialogCode.Accepted or self.courante is not m:
+                return
+            seule = boite.seule
         auteur = self.file.auteurs.get(m.auteur)
         soi_meme = m.auteur == self.operateur.nom
         if soi_meme:
@@ -109,16 +120,23 @@ class Gestes:
             return
         if self.courante is not m:  # la liste a pu changer pendant la question
             return
+        motif = motif or self._motif_ecrit()
         demande = Demande(m, dossier.serie, dossier.avertissements,
-                          vandalisme and not soi_meme, None if soi_meme else motif)
+                          vandalisme and not soi_meme, None if soi_meme else motif, seule)
         droits = self.operateur.droits
         essai = self.demo or self.reglages.essai
         if not self._message_accepte(m, message_prevu(demande)) or self.courante is not m:
             return
         self._suivante()
         self._publier(lambda: executer(self.client, demande, droits, essai),
-                      lambda bilan: self._action_faite(m, bilan),
+                      lambda bilan: self._retour_fait(demande, bilan),
                       lambda erreur: self._action_en_echec(m, erreur))
+
+    def _retour_fait(self, demande, bilan):
+        if bilan.revid and not demande.seule:  # les autres lignes de la série n'ont plus d'objet
+            self.file.retirer_serie(demande.modification, demande.serie.derniere)
+            self._actualiser_liste()
+        self._action_faite(demande.modification, bilan)
 
     def _marquer_relue(self):
         """Relue sur frwiki avec le droit `patrol`, sinon seulement dans Vigie."""
@@ -138,7 +156,8 @@ class Gestes:
             return
         if not dossier or time.monotonic() - self._diff_visible_depuis < DELAI_LECTURE:
             return
-        revids = m.versions_lues(dossier.versions, dossier.serie) if dossier.serie else [m.revid]
+        revids = (m.versions_lues(dossier.versions, dossier.serie)
+                  if dossier.serie and not dossier.seule else [m.revid])
         essai = self.demo or self.reglages.essai
         m.relue = True
         self._suivante()
@@ -278,18 +297,18 @@ class Gestes:
 
     def _remplir_motifs(self, menu):
         m = self.courante
-        menu.addAction("Retour et message de bonne foi").setEnabled(False)
-        for i, motif in enumerate(self._motifs(), 1):
+        menu.addAction("Révoquer avec un motif, sans message").setEnabled(False)
+        for i, motif in enumerate((x for x in self._motifs() if x.resume), 1):
             a = menu.addAction(self._numeroter(i, motif.libelle))
             a.triggered.connect(lambda _=False, x=motif: self._agir_si(m, x))
-        a = menu.addAction("&0   Autre motif…")
-        a.triggered.connect(lambda: self._rediger_motif(m))
+        a = menu.addAction("&0   Écrire un motif")
+        a.triggered.connect(self._ecrire_motif)
         menu.addSeparator()
-        menu.addAction("Ajouter un message…").triggered.connect(
+        menu.addAction("Ajouter un motif…").triggered.connect(
             lambda: self._configurer("messages"))
 
     def _motifs(self):
-        return MOTIFS + [Motif(p.nom, p.motif, message=p.message)
+        return [x for x in MOTIFS if montre("avertissement", x.libelle)] + [Motif(p.nom, p.motif, message=p.message)
                          for p in self._personnels("avertissement")]
 
     @staticmethod
@@ -310,10 +329,22 @@ class Gestes:
         if self.courante is m:
             self._agir(motif=motif)
 
-    def _rediger_motif(self, m):
-        boite = DialogueMotif(self)
-        if boite.exec() == QDialog.DialogCode.Accepted:
-            self._agir_si(m, boite.motif)
+    def _ecrire_motif(self):
+        """Place le curseur dans le champ du panneau « Agir »."""
+        if not self.client.connecte:
+            self._demander_compte()
+            return
+        if self.volet.saisie.isHidden():
+            self.annonce.montrer("Aucun retour n'est possible sur cette modification.")
+            return
+        panneau = self.atelier.panneaux["retour"]
+        self._montrer_panneau(panneau, True)
+        panneau.activateWindow()  # il peut être détaché
+        self.volet.saisie.setFocus()
+
+    def _motif_ecrit(self):
+        texte = self.volet.saisie.text().strip()
+        return motif_resume(texte) if texte and not self.volet.saisie.isHidden() else None
 
     # --- messages seuls -------------------------------------------------------
 
@@ -360,7 +391,7 @@ class Gestes:
                 m, message_motif(m, revid, x), dossier.avertissements))
 
         def libre():
-            boite = DialogueMotif(self, retour=False)
+            boite = DialogueMotif(self)
             if boite.exec() == QDialog.DialogCode.Accepted:
                 self._envoyer(m, message_motif(m, revid, boite.motif), dossier.avertissements)
 
@@ -374,14 +405,17 @@ class Gestes:
                 or time.monotonic() - self._diff_visible_depuis < DELAI_LECTURE):
             return
         personnels = self._personnels("accueil")
-        if not personnels:
-            self._envoyer(m, message_accueil(m), accueil=True)
+        natif = message_accueil(m)
+        choix = [message_accueil(m, p) for p in personnels]
+        if not choix or montre("accueil", natif.titre):
+            choix.append(natif)
+        if len(choix) == 1:
+            self._envoyer(m, choix[0], accueil=True)
             return
         menu = self._menu()
         menu.setObjectName("choix")
         menu.addAction("Message d'accueil").setEnabled(False)
-        for i, p in enumerate([*personnels, None], 1):
-            message = message_accueil(m, p)
+        for i, message in enumerate(choix, 1):
             menu.addAction(self._numeroter(i, message.titre)).triggered.connect(
                 lambda _=False, x=message: self._envoyer(m, x, accueil=True))
         self._derouler(menu, self.volet.accueillir)

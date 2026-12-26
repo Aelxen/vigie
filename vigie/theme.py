@@ -22,6 +22,9 @@ CLAIR = {
     "retrait": "#fdf1ec", "retrait_vif": "#f8c9b8", "retrait_encre": "#8a2a0d",
     "bulle": "#15181d", "bulle_trait": "#15181d", "sur_bulle": "#ffffff",
     "bulle_survol": "#343a42",
+    "violet_fond": "#efe8fa", "turquoise_fond": "#e0f3f4",
+    "vert": "#4d7a12", "vert_fond": "#edf5df", "brun": "#7a5636", "brun_fond": "#f4ece4",
+    "ligne_info": "#eef5fd", "ligne_violet": "#f5f0fc",  # fonds de la liste
     "ajout": "#ebf5fd", "ajout_vif": "#b4daf6", "ajout_encre": "#0b4672",
 }
 SOMBRE = {
@@ -36,6 +39,9 @@ SOMBRE = {
     "retrait": "#2b1c18", "retrait_vif": "#71341f", "retrait_encre": "#ffcdb8",
     "bulle": "#262b32", "bulle_trait": "#454d58", "sur_bulle": "#eceef1",
     "bulle_survol": "#39404a",
+    "violet_fond": "#2b2145", "turquoise_fond": "#123236",
+    "vert": "#a5cf62", "vert_fond": "#26310f", "brun": "#d0a884", "brun_fond": "#33271c",
+    "ligne_info": "#132033", "ligne_violet": "#201a30",
     "ajout": "#142534", "ajout_vif": "#1d5480", "ajout_encre": "#c4e4fc",
 }
 

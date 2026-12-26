@@ -333,7 +333,7 @@ def accepter(monkeypatch, classe, remplir):
 
 def test_filtre_nouvelles_pages_puis_suppression(f, monkeypatch):
     f._regler("articles_seuls", False)
-    f._regler("creations_seules", True)
+    f._regler("creations", "seules")
     assert [m.creation for m in f.modele.lignes] == [True]
     assert f.compteur.text() == "1 nouvelle page"
     m = pret(f)
@@ -352,7 +352,7 @@ def test_filtre_nouvelles_pages_puis_suppression(f, monkeypatch):
 
 def test_brouillon_en_essai(f, monkeypatch):
     f._regler("articles_seuls", False)
-    f._regler("creations_seules", True)
+    f._regler("creations", "seules")
     m = pret(f)
     assert m.espace != 0 and not f.volet.brouillon.isVisible()  # la scène crée un modèle ou autre
     assert not f.commandes["brouillon"].isEnabled()

@@ -2,12 +2,13 @@
 
 import math
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 
 from . import seuils
 
-BALISES_RETOUR = {"mw-undo", "mw-rollback", "mw-manual-revert", "app-rollback"}
+BALISES_REVOCATION = {"mw-undo", "mw-rollback", "app-rollback"}
+BALISES_RETOUR = BALISES_REVOCATION | {"mw-manual-revert"}
 GROUPES_CONFIANCE = {"autopatrolled", "rollbacker", "sysop", "bureaucrat", "bot"}
 AUTEUR_MASQUE = "(nom masqué)"
 EFFETS_BLOQUANTS = {"disallow", "block", "rangeblock", "blockautopromote", "degroup"}
@@ -82,6 +83,8 @@ class Modification:
     supprimee: bool = False  # la page n'existe plus
     recouverte: bool = False  # un autre compte a modifié la page depuis
     au_sommet: bool = False  # version actuelle de la page, connu pour les contributions seulement
+    # Modifications plus anciennes du même compte, que cette ligne représente aussi.
+    absorbees: list = field(default_factory=list, compare=False, repr=False)
 
     @classmethod
     def depuis_api(cls, e):
@@ -129,6 +132,11 @@ class Modification:
         return bool(self.balises & BALISES_RETOUR)
 
     @property
+    def est_revocation(self):
+        """Révocation ou annulation, et non un simple retour fait à la main."""
+        return bool(self.balises & BALISES_REVOCATION)
+
+    @property
     def deja_annulee(self):
         return "mw-reverted" in self.balises
 
@@ -144,6 +152,17 @@ class Serie:
     au_sommet: bool
     auteur_precedent: str | None
     annulee: bool
+
+    @property
+    def compte(self):
+        """« 3 modifications », ou « 30 modifications ou plus » si le début n'est pas lu."""
+        s = "s" if self.nombre > 1 else ""
+        return f"{self.nombre} modification{s}" + ("" if self.complete else " ou plus")
+
+    def reduite_a(self, m):
+        """La même série, ramenée à la seule modification `m`."""
+        return replace(self, base=m.parent, derniere=m.revid, nombre=1, complete=True,
+                       annulee=m.deja_annulee)
 
     @classmethod
     def depuis_historique(cls, versions, revid):

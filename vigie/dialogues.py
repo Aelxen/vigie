@@ -9,6 +9,8 @@ from PySide6.QtWidgets import (
 from . import VERSION, coffre, journal, maj, oauth
 from .actions import Message, motif_libre, texte_libre
 from .composants import Bouton, Case, Choix, Icone, cadre, etiquette
+from .droits import Action
+from .messages import montre
 from .modele import AUTEUR_MASQUE, lire_date
 from .moderation import (
     AUCUN, DUREE_TEMPORAIRE, DUREES, DUREES_PROTECTION, MOTIFS_BLOCAGE, MOTIFS_BROUILLON,
@@ -99,20 +101,41 @@ def confirmer(parent, question):
     return boite.exec() == QDialog.DialogCode.Accepted
 
 
-class DialogueMotif(Dialogue):
-    """Motif libre, repris dans le message, et dans le résumé s'il y a un retour."""
+class DialogueSerie(Dialogue):
+    """Avant d'enlever plus que ce que le diff montre. `seule` : la modification affichée suffit."""
 
-    def __init__(self, parent, retour=True):
-        super().__init__(parent, "Autre motif",
-                         "Pourquoi reviens-tu sur cette modification ?" if retour
-                         else "Que veux-tu signaler à ce compte ?")
+    def __init__(self, parent, m, serie, action, separable):
+        verbe = "Révoquer" if action is Action.REVOQUER else "Annuler"
+        super().__init__(parent, verbe, f"{serie.compte[:1].upper()}{serie.compte[1:]} "
+                         f"{'seront enlevées' if serie.nombre > 1 else 'sera enlevée'}")
+        self.seule = False
+        self.corps.addWidget(etiquette(
+            f"«\u00a0{m.auteur}\u00a0» les a faites à la suite sur «\u00a0{m.page}\u00a0». "
+            + ("Le diff ne montre que l'une d'elles." if separable or serie.complete else
+               "Le début de la série est trop ancien pour que Vigie l'ait lu : le diff ne montre "
+               "pas tout ce qui sera enlevé. Vérifie l'historique en cas de doute."), "discret", True))
+        if separable:
+            b = Bouton("Annuler seulement celle affichée", "retour", genre="secondaire")
+            b.clicked.connect(self._celle_ci)
+            self.corps.addWidget(b)
+        self.boutons("Ne rien faire", "Tout révoquer" if action is Action.REVOQUER
+                     else "Tout annuler")
+
+    def _celle_ci(self):
+        self.seule = True
+        self.accept()
+
+
+class DialogueMotif(Dialogue):
+    """Motif libre, repris dans le message."""
+
+    def __init__(self, parent):
+        super().__init__(parent, "Autre motif", "Que veux-tu signaler à ce compte ?")
         self.motif = None
         self.saisie = self.champ("Par exemple : date contredite par la source citée")
-        self.erreur = etiquette("Le texte figurera dans l'historique et dans le message." if retour
-                                else "Le texte figurera dans le message.",
-                                "discret", True)
+        self.erreur = etiquette("Le texte figurera dans le message.", "discret", True)
         self.corps.addWidget(self.erreur)
-        self.boutons("Ne rien faire", "Publier" if retour else "Envoyer")
+        self.boutons("Ne rien faire", "Envoyer")
 
     def accept(self):
         try:
@@ -486,7 +509,8 @@ class DialogueSuppression(Dialogue):
             self.corps.addWidget(etiquette(
                 "Vigie pose le bandeau {{Suppression Immédiate}} et inscrit la page sur "
                 "Wikipédia:Demande de suppression immédiate.", "discret", True))
-        self.choix = Choix([(c.titre, c) for c in criteres(m.espace)]
+        self.choix = Choix([(c.titre, c) for c in criteres(m.espace)
+                            if montre("suppression", c.titre)]
                            + [(p.nom, Critere("", p.nom, p.motif, personnel=p.message))
                               for p in personnels]
                            + [("Autre motif…", "autre")], "Choisis un motif")
@@ -700,10 +724,11 @@ class DialogueDemandeProtection(Dialogue):
             super().accept()
 
 
-def motifs_blocage(personnels):
+def motifs_blocage(personnels, genre="blocage"):
     """Choix (nom, (motif, message)) : ceux de frwiki, puis ceux de l'opérateur."""
-    return ([(nom, (motif, "")) for nom, motif in MOTIFS_BLOCAGE]
-            + [(p.nom, (p.motif, p.message)) for p in personnels])
+    choix = ([(nom, (motif, "")) for nom, motif in MOTIFS_BLOCAGE if montre(genre, nom)]
+             + [(p.nom, (p.motif, p.message)) for p in personnels])
+    return choix or [(nom, (motif, "")) for nom, motif in MOTIFS_BLOCAGE]  # il en faut un
 
 
 class DialogueBlocage(Dialogue):
@@ -771,7 +796,7 @@ class DialogueSignalement(Dialogue):
         self.corps.addWidget(etiquette(
             f"La demande ira sur Wikipédia:Vandalisme en cours, avec la modification de "
             f"«\u00a0{m.page}\u00a0» en exemple.", "discret", True))
-        self.choix = Choix(motifs_blocage(personnels))
+        self.choix = Choix(motifs_blocage(personnels, "signalement"))
         self.corps.addWidget(self.choix)
         self.precision = self.champ("Précision, facultative")
         self.pied(essai)

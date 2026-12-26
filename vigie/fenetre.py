@@ -50,7 +50,14 @@ class Fenetre(Disposition, Flux, Gestes, Lecture, Veille, Assistance, QMainWindo
         self.courante = None  # modification affichée : toutes les actions portent sur elle
         self.dossier_affiche = None
         self.messages = messages.charger()
+        messages.regler_caches(reglages.caches)
         self.file.suivis = Suivis.charger()
+        self.file.reunir = reglages.reunir
+        self.file.robots = "robot" in reglages.comptes
+        self.vue_apercu = False  # la page elle-même au lieu du diff
+        self._vue_choisie = False  # l'opérateur a changé de vue pour cette modification
+        self.rendus = {}  # version -> page simplifiée
+        self._rendus_demandes = set()
         self.contributions = {}  # compte -> (instant, dernières modifications)
         self.filtres = {}  # compte -> (instant, filtres anti-abus déclenchés)
         self.pages_traitees = set()  # protégées, ou protection demandée

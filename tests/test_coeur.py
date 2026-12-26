@@ -8,10 +8,14 @@ from vigie.api import Client, Limiteur, user_agent
 from vigie.attente import FileAttente
 from vigie.diff import analyser, en_html
 from vigie.droits import Action, choisir_action
+from vigie.filtres import COMPTES, Filtres
 from vigie.icones import TRACES
 from vigie.modele import Auteur, Modification, Serie
 from vigie.risque import evaluer
 from vigie.theme import CLAIR
+
+
+TOUS = Filtres(comptes=tuple(cle for cle, _ in COMPTES))
 
 
 def mod(n, page="P", auteur="A", ores=0.5, balises=(), **k):
@@ -115,7 +119,7 @@ def test_page_supprimee_sauf_si_recreee():
 def test_rien_ne_s_affiche_pour_disparaitre_aussitot(horloge):
     f = FileAttente()
     f.ajouter([mod(1, "P", "A"), mod(2, "Q", "B"), mod(3, "R", "C")])
-    assert f.visibles() == [] and len(f.visibles(confiance=True)) == 3
+    assert f.visibles() == [] and len(f.visibles(filtres=TOUS)) == 3
     f.noter_auteurs([Auteur("A"), Auteur("B", groupes=frozenset({"sysop"}))])
     assert [m.revid for m in f.visibles()] == [1]
     horloge[0] += 30  # compte C toujours sans réponse : la ligne ne doit pas se perdre
@@ -138,7 +142,7 @@ def test_tri_et_filtre_confiance():
     f.ajouter([mod(1, "P", "A", 0.2), mod(2, "Q", "B", 0.9), mod(3, "R", "C", 0.5)])
     f.noter_auteurs([Auteur("A"), Auteur("B", groupes=frozenset({"sysop"})), Auteur("C")])
     assert [m.revid for m in f.visibles()] == [3, 1]
-    assert [m.revid for m in f.visibles(par_risque=False, confiance=True)] == [3, 2, 1]
+    assert [m.revid for m in f.visibles(par_risque=False, filtres=TOUS)] == [3, 2, 1]
 
 
 # --- score --------------------------------------------------------------------

@@ -1,4 +1,4 @@
-"""Fenêtre de configuration : général, alertes, raccourcis, messages et sauvegarde."""
+"""Fenêtre de configuration : général, alertes, raccourcis, messages, comptes masqués et sauvegarde."""
 
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -6,7 +6,8 @@ from pathlib import Path
 from PySide6.QtCore import QEvent, Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
-    QFileDialog, QGridLayout, QHBoxLayout, QScrollArea, QStackedWidget, QVBoxLayout, QWidget,
+    QFileDialog, QGridLayout, QHBoxLayout, QLineEdit, QListWidget, QScrollArea, QStackedWidget,
+    QVBoxLayout, QWidget,
 )
 
 from . import echange, raccourcis
@@ -16,11 +17,11 @@ from .dialogues import Dialogue, confirmer
 from .direct import SOURCES
 from .reglages import TAILLES, dossier, lire_seuils
 from .seuils import JAMAIS
-from .suivis import Suivis
+from .suivis import Suivis, normaliser
 from .systeme import touche as nom_fixe
 
 PAGES = [("Général", "general"), ("Alertes", "alertes"), ("Raccourcis", "raccourcis"),
-         ("Messages", "messages"), ("Sauvegarde", "sauvegarde")]
+         ("Messages", "messages"), ("Comptes masqués", "masques"), ("Sauvegarde", "sauvegarde")]
 
 HAUTEUR = 480  # des pages, toutes de la même taille
 
@@ -37,7 +38,7 @@ class Etat:
     def lire(cls, reglages, messages, suivis):
         r = {c: getattr(reglages, c) for c in echange.CHAMPS}
         r["raccourcis"] = raccourcis.differences(raccourcis.completer(r["raccourcis"]))
-        return cls(r, [replace(m) for m in messages], Suivis(suivis.comptes, suivis.pages))
+        return cls(r, [replace(m) for m in messages], suivis.copie())
 
     def seuils(self):
         return lire_seuils(self.reglages)
@@ -112,6 +113,9 @@ class PageGeneral(_Page):
         attente = Bouton("Page d'attente…", "article", genre="secondaire")
         attente.clicked.connect(personnaliser)
         self.corps.addWidget(attente, 0, Qt.AlignmentFlag.AlignLeft)
+        self.titre("Liste")
+        self.case("reunir", "Réunir les modifications d'un même compte à la suite, en un seul diff")
+        self.case("fonds", "Teinter les nouvelles pages et les révocations")
         self.titre("Fonctionnement")
         source = self.liste("source", "Source du flux",
                             [(complet, cle) for cle, (_, complet, _) in SOURCES.items()])
@@ -297,6 +301,62 @@ class PageRaccourcis(_Page):
         return {"raccourcis": raccourcis.differences(self.touches)}
 
 
+class PageMasques(_Page):
+    """Comptes dont la liste ne montre jamais les modifications."""
+
+    def __init__(self, suivis):
+        super().__init__()
+        self.titre("Comptes masqués", "Leurs modifications ne s'affichent plus dans la liste. Le "
+                   "bouton « Masquer ce compte », sous le diff, en ajoute un.")
+        rang = QHBoxLayout()
+        self.saisie = QLineEdit()
+        self.saisie.setPlaceholderText("Nom du compte")
+        self.saisie.setAccessibleName("Nom du compte à masquer")
+        self.saisie.returnPressed.connect(self._ajouter)
+        rang.addWidget(self.saisie, 1)
+        ajout = Bouton("Masquer", genre="secondaire")
+        ajout.clicked.connect(self._ajouter)
+        rang.addWidget(ajout)
+        self.corps.addLayout(rang)
+        self.liste = QListWidget(objectName="messages")
+        self.liste.setAccessibleName("Comptes masqués")
+        self.corps.addWidget(self.liste, 1)
+        self.vide = etiquette("Aucun compte masqué.", "discret")
+        self.corps.addWidget(self.vide)
+        self.retrait = Bouton("Réafficher ce compte", "oeil", genre="secondaire")
+        self.retrait.clicked.connect(self._retirer)
+        self.corps.addWidget(self.retrait, 0, Qt.AlignmentFlag.AlignLeft)
+        self.poser(suivis)
+
+    def poser(self, suivis):
+        self.suivis = suivis
+        self.liste.clear()
+        self.liste.addItems(sorted(suivis.masques))
+        self.liste.setCurrentRow(0)
+        self.vide.setVisible(not suivis.masques)
+        self.retrait.setEnabled(bool(suivis.masques))
+
+    def _ajouter(self):
+        nom = normaliser(self.saisie.text())
+        if not nom:
+            return
+        if nom in self.suivis.comptes and not confirmer(
+                self.window(), f"Tu suis «\u00a0{nom}\u00a0». Ne plus le suivre et le masquer ?"):
+            return
+        if nom not in self.suivis.masques:
+            self._basculer(nom)
+        self.saisie.clear()
+
+    def _retirer(self):
+        if self.liste.currentItem():
+            self._basculer(self.liste.currentItem().text())
+
+    def _basculer(self, nom):
+        suivis = self.suivis.copie()  # rien ne change avant « Enregistrer »
+        suivis.basculer("masques", nom)
+        self.poser(suivis)
+
+
 class PageSauvegarde(_Page):
     """Écrit ou lit un fichier ; ce qui est lu n'est gardé qu'avec « Enregistrer »."""
 
@@ -307,7 +367,7 @@ class PageSauvegarde(_Page):
         self.cases = {}
         for cle, nom in (("reglages", "Réglages, alertes et raccourcis"),
                          ("messages", "Messages et motifs"),
-                         ("suivis", "Comptes et pages suivis")):
+                         ("suivis", "Comptes et pages suivis, comptes masqués")):
             self.cases[cle] = case = Case(nom)
             case.setChecked(cle != "suivis")
             case.toggled.connect(self._accorder)
@@ -347,13 +407,14 @@ class Configuration(Dialogue):
         super().__init__(parent, "Configuration", "Configuration")
         self.setFixedWidth(780)
         self.etat = self.depart = etat
-        self.suivis = etat.suivis
+        self.masques = PageMasques(etat.suivis)
         personnaliser = getattr(parent, "_personnaliser_accueil", lambda: None)
-        self.messages = PageMessages(self, etat.messages, apercevoir)
+        self.messages = PageMessages(self, etat.messages, apercevoir, caches=etat.reglages["caches"])
         self.sauvegarde = PageSauvegarde(self._exporter, self._importer)
         self.reglables = {"general": PageGeneral(lambda: personnaliser(), demo),
                           "alertes": PageAlertes(), "raccourcis": PageRaccourcis()}
-        self.pages = {**self.reglables, "messages": self.messages, "sauvegarde": self.sauvegarde}
+        self.pages = {**self.reglables, "messages": self.messages,
+                      "masques": self.masques, "sauvegarde": self.sauvegarde}
         self.segments = Segments(PAGES, page, self.ouvrir)
         self.corps.addWidget(self.segments)
         self.pile = QStackedWidget(objectName="transparent")
@@ -391,7 +452,8 @@ class Configuration(Dialogue):
 
     def lire(self):
         reglages = {c: v for p in self.reglables.values() for c, v in p.lire().items()}
-        return Etat(reglages, [replace(m) for m in self.messages.messages], self.suivis)
+        reglages["caches"] = sorted(self.messages.caches)
+        return Etat(reglages, [replace(m) for m in self.messages.messages], self.masques.suivis)
 
     def _valider(self):
         for cle, p in self.reglables.items():
@@ -450,6 +512,7 @@ class Configuration(Dialogue):
         faits = []
         if "reglages" in lu and "reglages" in voulues:
             self._montrer(lu["reglages"])
+            self.messages.poser_caches(lu["reglages"]["caches"])
             faits.append("les réglages")
         if "messages" in lu and "messages" in voulues:
             n = self.messages.ajouter_tous(lu["messages"])
@@ -457,11 +520,10 @@ class Configuration(Dialogue):
         else:
             ecartes = 0
         if "suivis" in lu and "suivis" in voulues:
-            avant = self.suivis
-            self.suivis = Suivis(avant.comptes | lu["suivis"].comptes,
-                                 avant.pages | lu["suivis"].pages)
-            n = sum(len(getattr(self.suivis, g)) - len(getattr(avant, g)) for g in Suivis.GENRES)
-            faits.append(f"{n} suivi{'s' if n > 1 else ''}")
+            avant = self.masques.suivis
+            self.masques.poser(avant.reunis(lu["suivis"]))
+            n = sum(len(getattr(self.masques.suivis, g) - getattr(avant, g)) for g in Suivis.GENRES)
+            faits.append(f"{n} compte{'s' if n > 1 else ''} ou page{'s' if n > 1 else ''}")
         texte = (f"Lu : {', '.join(faits)}. Vérifie les autres pages, puis enregistre." if faits
                  else "Ce fichier ne contient rien de ce que tu as coché.")
         if ecartes:

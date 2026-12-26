@@ -1,14 +1,17 @@
-"""Boîtes de dialogue annexes : aperçu d'un message, signalement d'un problème, suivis."""
+"""Boîtes de dialogue annexes : aperçu d'un message, signalement d'un problème, filtres, suivis."""
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QIntValidator
 from PySide6.QtWidgets import (
     QApplication, QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit,
     QTextBrowser,
 )
 
-from . import source
-from .composants import Bouton, Segments, etiquette
+from . import seuils, source
+from .composants import Bouton, Case, Choix, Segments, etiquette
 from .dialogues import Dialogue
+from .filtres import COMPTES, CREATIONS, EDITIONS, EDITIONS_MAX, Filtres
+from .liste import nombre
 from .suivis import normaliser
 
 
@@ -81,6 +84,104 @@ class DialogueProbleme(Dialogue):
     def _copier(self):
         QApplication.clipboard().setText(self.rapport)
         self.copie.changer(texte="Copié")
+
+
+class DialogueFiltres(Dialogue):
+    """Ce que la liste montre. Chaque changement vaut tout de suite."""
+
+    AUTRE = -1
+
+    def __init__(self, parent, reglages, changer):
+        super().__init__(parent, "Filtres", "Que montrer dans la liste ?")
+        self.setFixedWidth(560)
+        self.reglages, self.changer = reglages, changer
+        self.corps.addWidget(etiquette(
+            "Un compte ou une page que tu suis reste toujours visible.", "discret", True))
+        s = seuils.actuels()
+        self.score = self._rang("Score", Choix([("Tous", 0), *(
+            (f"{n} ou plus", n) for n in (s.moyen, s.eleve))]))
+        self.pages = self._rang("Pages", Choix([("Articles seulement", True),
+                                                ("Toutes les pages", False)]))
+        self.creations = self._rang("Nouvelles pages", Choix(list(CREATIONS)))
+        self.corps.addSpacing(4)
+        self.corps.addWidget(etiquette("Comptes", "fort"))
+        self.comptes = {}
+        for cle, nom in COMPTES:
+            self.comptes[cle] = case = Case(nom)
+            self.corps.addWidget(case)
+        self.corps.addSpacing(4)
+        self.editions = self._rang("Contributions du compte", Choix([
+            ("Sans limite", 0), *((f"{nombre(n)} au plus", n) for n in EDITIONS if n),
+            ("Un autre maximum…", self.AUTRE)]))
+        self.saisie = QLineEdit()
+        self.saisie.setValidator(QIntValidator(1, EDITIONS_MAX, self))
+        self.saisie.setPlaceholderText("Nombre de contributions au plus")
+        self.saisie.setAccessibleName("Nombre de contributions au plus")
+        self.corps.addWidget(self.saisie)
+        self.boutons("Filtres d'origine", "Fermer")
+        self.refus.clicked.disconnect()
+        self.refus.clicked.connect(self._remettre)
+        self.montrer()
+        for champ, choix in (("score_min", self.score), ("articles_seuls", self.pages),
+                             ("creations", self.creations)):
+            choix.currentIndexChanged.connect(
+                lambda _, c=champ, x=choix: self.changer(c, x.currentData()))
+        for case in self.comptes.values():
+            case.toggled.connect(self._changer_comptes)
+        self.editions.currentIndexChanged.connect(self._changer_editions)
+        self.saisie.textEdited.connect(self._lire_saisie)
+
+    def _rang(self, nom, choix):
+        rang = QHBoxLayout()
+        rang.addWidget(etiquette(nom), 1)
+        choix.setFixedWidth(270)
+        choix.setAccessibleName(nom)
+        rang.addWidget(choix)
+        self.corps.addLayout(rang)
+        return choix
+
+    def montrer(self):
+        r = self.reglages
+        elements = [self.score, self.pages, self.creations, self.editions, *self.comptes.values()]
+        for e in elements:
+            e.blockSignals(True)
+        for choix, valeur in ((self.score, r.score_min), (self.pages, r.articles_seuls),
+                              (self.creations, r.creations)):
+            choix.setCurrentIndex(max(0, choix.findData(valeur)))
+        for cle, case in self.comptes.items():
+            case.setChecked(cle in r.comptes)
+        connu = r.editions_max in EDITIONS
+        self.editions.setCurrentIndex(self.editions.findData(
+            r.editions_max if connu else self.AUTRE))
+        self.saisie.setText("" if connu else str(r.editions_max))
+        self.saisie.setVisible(not connu)
+        for e in elements:
+            e.blockSignals(False)
+
+    def _changer_comptes(self, *_):
+        self.changer("comptes", [cle for cle, case in self.comptes.items() if case.isChecked()])
+
+    def _changer_editions(self, *_):
+        autre = self.editions.currentData() == self.AUTRE
+        self.saisie.setVisible(autre)
+        self.ajuster()
+        if autre:
+            self.saisie.setFocus()
+            self._lire_saisie()
+        else:
+            self.changer("editions_max", self.editions.currentData())
+
+    def _lire_saisie(self, *_):
+        if self.saisie.hasAcceptableInput():
+            self.changer("editions_max", int(self.saisie.text()))
+
+    def _remettre(self):
+        origine = Filtres()
+        for champ in ("score_min", "articles_seuls", "creations", "editions_max"):
+            self.changer(champ, getattr(origine, champ))
+        self.changer("comptes", list(origine.comptes))
+        self.montrer()
+        self.ajuster()
 
 
 class DialogueSuivis(Dialogue):

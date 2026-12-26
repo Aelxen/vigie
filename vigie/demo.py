@@ -65,6 +65,18 @@ def _marquer(a, b, balise):
     return "".join(sortie)
 
 
+def _rendre(wikicode):
+    """Rendu sommaire des textes de la démonstration."""
+    html = escape(wikicode, quote=False)
+    html = re.sub(r"(?s)&lt;ref&gt;.*?&lt;/ref&gt;", "<sup>[1]</sup>", html)
+    html = re.sub(r"\[\[(?:[^]|]*\|)?([^]|]*)\]\]", r'<a href="/wiki/">\1</a>', html)
+    html = re.sub(r"'''(.+?)'''", r"<b>\1</b>", html)
+    html = re.sub(r"(?m)^== (.+) ==$", r"<h2>\1</h2>", html)
+    html = re.sub(r"(?m)^\* (.+)$", r"<ul><li>\1</li></ul>", html)
+    return "".join(x if x.startswith("<h2") or x.startswith("<ul") else f"<p>{x}</p>"
+                   for x in html.split("\n") if x)
+
+
 def _table(avant, apres):
     repere = '<td colspan="2" class="diff-lineno">Ligne 1 :</td>'
     rangs = [f"<tr>{repere}{repere}</tr>"]
@@ -139,6 +151,8 @@ class ClientDemo:
                 self._publier(len(self.lignes), maintenant)
             lignes = [e for e in self.lignes if e["type"] in p["rctype"].split("|")]
             return {"query": {"recentchanges": lignes[::-1]}}
+        if "oldid" in p:
+            return {"parse": {"text": _rendre(self._scene(p["oldid"])[7])}}
         if p["action"] == "parse":
             texte = escape(p["text"]).replace("\n", "<br>").replace("{{subst:", "{{<i>subst</i>:")
             return {"parse": {"text": f"<p>{texte}</p>", "templates": []}}

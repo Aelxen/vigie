@@ -23,9 +23,9 @@ class Genre:
 
 GENRES = [
     Genre("avertissement", "Avertissement",
-          "« Révoquer et avertir » et « Motif » : retour sur la modification, puis message à "
-          "son auteur. Tes ajouts vont dans le menu « Motif ».",
-          "Ajouté au résumé de modification, facultatif", False,
+          "Proposé avec « Message ». Si tu écris aussi un motif, il s'ajoute au menu « Motif », "
+          "qui révoque sans rien envoyer.",
+          "Résumé de la révocation, facultatif", False,
           "Déposé sur la page de discussion du compte", True),
     Genre("suppression", "Suppression",
           "Proposé avec « Supprimer », parmi les motifs de suppression.",
@@ -70,6 +70,23 @@ class Personnel:
             if self.message.count(ouvrant) != self.message.count(fermant):
                 return f"Le message n'a pas autant de {ouvrant} que de {fermant}."
         return ""
+
+
+# Choix fournis par Vigie que l'opérateur ne veut plus voir proposés, voir `cle_native`.
+_caches = frozenset()
+
+
+def regler_caches(cles):
+    global _caches
+    _caches = frozenset(cles)
+
+
+def cle_native(genre, nom):
+    return f"{genre}:{nom}"
+
+
+def montre(genre, nom):
+    return cle_native(genre, nom) not in _caches
 
 
 def completer(wikicode, **valeurs):

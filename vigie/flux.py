@@ -7,6 +7,7 @@ from PySide6.QtCore import QItemSelectionModel
 from . import journal, source
 from .api import LimiteAtteinte
 from .direct import SOURCES
+from .filtres import Filtres
 from .liste import ModeleListe, ecart
 from .modele import AUTEUR_MASQUE, Auteur
 
@@ -188,7 +189,7 @@ class Flux:
         candidats = []
         for revid in self.a_noter:
             m = self.file.trouver(revid)
-            if m is None or not m.parent:  # Lift Wing compare à la version précédente
+            if m is None or not m.parent or self.file.suivis.masque(m):  # Lift Wing compare à la version précédente
                 continue
             auteur = self.file.auteurs.get(m.auteur)
             if auteur is None and m.auteur != AUTEUR_MASQUE:
@@ -240,7 +241,7 @@ class Flux:
         self._relire_lots(None if self.client.connecte else 50)
 
     def _relire_lots(self, limite=None):
-        revids = [*self.file.de_cote, *(m.revid for m in self.file.visibles())][:limite]
+        revids = [*self.file.de_cote, *(m.revid for m in self._visibles())][:limite]
         for i in range(0, len(revids), 50):
             lot = revids[i:i + 50]
             self.executeur.lancer(
@@ -275,10 +276,11 @@ class Flux:
 
     # --- liste ----------------------------------------------------------------
 
+    def _visibles(self):
+        return self.file.visibles(self.reglages.par_risque, Filtres.depuis(self.reglages))
+
     def _actualiser_liste(self):
-        r = self.reglages
-        lignes = self.file.visibles(r.par_risque, r.score_min, r.articles_seuls, r.confiance,
-                                    r.creations_seules)
+        lignes = self._visibles()
         barre = self.vue.verticalScrollBar()
         position = barre.value()
         choix = self.vue.selectionModel()
@@ -294,8 +296,9 @@ class Flux:
         self.vue.viewport().update()
         if not lignes:
             self.liste_vide.setText(
-                "Rien à examiner pour l'instant.\nLes nouvelles modifications s'afficheront ici."
-            )
+                "Aucun type de compte n'est coché dans tes filtres." if not self.reglages.comptes
+                else "Rien à examiner pour l'instant.\n"
+                     "Les nouvelles modifications s'afficheront ici.")
         if lignes and self.pile_liste.currentIndex() == 0:
             self.pile_liste.setCurrentIndex(1)
             self.vue.setFocus()
@@ -312,7 +315,7 @@ class Flux:
     def _rafraichir_ages(self):
         n = len(self.modele.lignes)
         s = "s" if n > 1 else ""
-        self.compteur.setText(f"{n} nouvelle{s} page{s}" if self.reglages.creations_seules
+        self.compteur.setText(f"{n} nouvelle{s} page{s}" if self.reglages.creations == "seules"
                               else f"{n} à examiner")
         self.bouton_vider.setEnabled(n > 0)
         limite = self.client.limiteur
@@ -334,6 +337,7 @@ class Flux:
         if passage and self.dossier_affiche:
             self._signaler_passage(m, passage)
             return
+        self._suivre_serie(m)
         if m.revid in self.file.modifications:
             return
         if self.file.suite(m):

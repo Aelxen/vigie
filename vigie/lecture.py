@@ -6,13 +6,14 @@ from html import escape
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QTextLength, QTextTable
 
-from . import genres, journal, source
+from . import genres, journal, raccourcis, source
 from .api import LimiteAtteinte
 from .composants import Puce, vider
 from .diff import en_html
 from .liste import ModeleListe, ecart, il_y_a
 from .modele import AUTEUR_MASQUE, lire_date, retour_apres, retour_juste_avant
 from .raccourcis import avec
+from .rendu import habiller
 from .volet import VERSIONS_MONTREES
 
 ONGLETS_MAX = 12
@@ -72,6 +73,10 @@ class Lecture:
         m = index.data(ModeleListe.ROLE)
         menu = self._menu()
         menu.addAction("Garder dans un onglet").triggered.connect(lambda: self._garder_onglet(m))
+        if m.auteur != AUTEUR_MASQUE:
+            nom = m.auteur.replace("&", "&&")
+            menu.addAction(f"Masquer «\u00a0{nom}\u00a0»").triggered.connect(
+                lambda: self._masquer(m))
         menu.exec(self.vue.viewport().mapToGlobal(point))
         menu.deleteLater()
 
@@ -209,12 +214,45 @@ class Lecture:
         self.file.ignorer(self.courante.auteur)
         self._quitter_puis(rang)
 
+    def _masquer(self, m):
+        """Ne montre plus le compte de `m`, même après la fermeture, ou le réaffiche."""
+        if not m or m.auteur == AUTEUR_MASQUE:
+            return
+        nom = m.auteur
+        suivi = nom in self.file.suivis.comptes
+        if nom in self.file.suivis.masques:
+            self._changer_suivi("masques", nom)
+            self.annonce.montrer(f"«\u00a0{nom}\u00a0» n'est plus masqué.")
+            return
+        rang = max(0, self.modele.rang(self.courante.revid)) if self.courante else 0
+        self._changer_suivi("masques", nom)
+        for onglet in [x for x in self.onglets if x.auteur == nom]:
+            self._fermer_onglet(onglet)
+        if self.courante and self.courante.auteur == nom:
+            self._quitter_puis(rang)
+
+        def reafficher():
+            if nom in self.file.suivis.masques:
+                self._changer_suivi("masques", nom)
+            if suivi and nom not in self.file.suivis.comptes:
+                self._changer_suivi("comptes", nom)
+
+        self.annonce.montrer(
+            f"«\u00a0{nom}\u00a0» est masqué{', et tu ne le suis plus' if suivi else ''}. Tu peux le "
+            "réafficher dans Configuration > Comptes masqués.", "Annuler", reafficher, durable=True)
+
     # --- modification affichée ------------------------------------------------
 
     def _montrer(self, m):
+        if not m or not self.courante or m.revid != self.courante.revid:
+            self.volet.saisie.clear()  # un motif ne vaut que pour la modification qu'il vise
+            if self.volet.saisie.hasFocus():
+                self.vue.setFocus()
         self.courante = m
         self.dossier_affiche = None
         self._passage_vu = 0
+        self._vue_choisie = False
+        self._montrer_apercu(bool(m and m.creation))
         self._precharge_echecs.clear()
         self._avertir("")
         if m is None:
@@ -236,13 +274,19 @@ class Lecture:
         if dossier:
             self._recevoir_dossier(m, dossier)
             return
-        self.texte.setHtml(f'<p style="color:{self.c["discret"]}">Chargement du diff…</p>')
+        self._dire_au_centre("Chargement…")
         self.executeur.lancer(
-            lambda: source.dossier(self.client, m),
+            lambda: self._lire_dossier(m),
             lambda d: self._recevoir_dossier(m, d),
             lambda e: self._dossier_en_echec(m, e),
             priorite=3,
         )
+
+    def _lire_dossier(self, m, fond=False):
+        return source.dossier(self.client, m, fond, self.reglages.reunir)
+
+    def _dire_au_centre(self, texte):
+        self.texte.setHtml(f'<p style="color:{self.c["discret"]}">{escape(texte)}</p>')
 
     def _poser_puces(self, m):
         vider(self.puces)
@@ -271,6 +315,8 @@ class Lecture:
         if not self.courante or self.courante.revid != m.revid:
             return
         self.dossier_affiche = dossier
+        if not self._vue_choisie:  # l'historique vient de dire si la page est nouvelle
+            self._montrer_apercu(m.creation)
         self._diff_visible_depuis = time.monotonic()
         self._poser_puces(m)
         self._afficher_diff()
@@ -281,8 +327,7 @@ class Lecture:
         self.texte.verticalScrollBar().setValue(0)
         serie = dossier.serie
         if serie and serie.nombre > 1:
-            n = f"{serie.nombre}" if serie.complete else f"{serie.nombre} ou plus"
-            self.puces.addWidget(Puce(f"{n} modifications réunies", "moyen"))
+            self.puces.addWidget(self._puce_serie(serie, dossier.seule))
         instable = self._instabilite(m)
         if instable:  # visible même si le panneau « Agir » est replié
             puce = Puce("Page souvent annulée", "eleve", "proteger")
@@ -297,6 +342,24 @@ class Lecture:
             self.puces.addWidget(puce)
         self._annoncer_etat(m, dossier)
         self._precharger()
+
+    @staticmethod
+    def _puce_serie(serie, seule):
+        if seule:
+            puce = Puce(f"Fait partie de {serie.compte} d'affilée", "moyen")
+            puce.setToolTip("Le diff ne montre que celle-ci. Avant de révoquer, Vigie te demandera "
+                            "s'il faut enlever toute la série.")
+        elif serie.complete:
+            puce = Puce(f"{serie.compte} d'affilée, réunies", "moyen")
+            puce.setToolTip("Ce compte les a faites à la suite. Le diff les montre ensemble, et la "
+                            "révocation les enlève toutes.")
+        else:
+            puce = Puce(f"{serie.nombre} modifications d'affilée ou plus", "moyen")
+            puce.setToolTip(
+                f"Ce compte a fait les {serie.nombre} dernières modifications que Vigie a pu lire, "
+                "et peut-être d'autres avant. Le diff réunit seulement celles-là, mais la "
+                "révocation enlève toute la série.")
+        return puce
 
     def _est_operateur(self, version):
         return bool(self.operateur) and version.get("user") == self.operateur.nom
@@ -340,6 +403,14 @@ class Lecture:
         # Une version toute fraîche n'est pas encore lisible sur tous les serveurs.
         QTimer.singleShot(2000, lambda: self._relire_dossier(m, passage.revid))
 
+    def _suivre_serie(self, m):
+        """Sans réunion, le compte peut allonger sa série pendant qu'on lit un de ses diffs."""
+        d, p = self.dossier_affiche, self.file.passages.get(m.page)
+        if d and d.seule and p and p.auteur == m.auteur and p.revid > max(
+                self._passage_vu, d.versions[0]["revid"] if d.versions else 0):
+            self._passage_vu = p.revid
+            QTimer.singleShot(2000, lambda: self._relire_dossier(m, p.revid))
+
     def _relire_dossier(self, m, revid):
         """Accorde les boutons à l'état de la page, sans toucher au diff affiché."""
         def recevoir(dossier):
@@ -348,14 +419,15 @@ class Lecture:
                     or dossier.versions[0]["revid"] < revid):
                 return
             avant, apres = ancien.serie, dossier.serie
-            if avant and apres and (avant.base, avant.derniere) == (apres.base, apres.derniere):
+            if avant and apres and (dossier.seule or (avant.base, avant.derniere)
+                                    == (apres.base, apres.derniere)):
                 self._garder(m, dossier)
                 self.dossier_affiche = dossier
                 self._afficher_fiche()
                 self._annoncer_etat(m, dossier)
 
         if self.courante is m:
-            self.executeur.lancer(lambda: source.dossier(self.client, m), recevoir, priorite=2)
+            self.executeur.lancer(lambda: self._lire_dossier(m), recevoir, priorite=2)
 
     def _lire_statuts(self, dossier):
         """Lit les comptes de l'historique affiché, pour y montrer leur statut."""
@@ -384,7 +456,9 @@ class Lecture:
 
     def _garder(self, m, dossier):
         self.dossiers[m.revid] = (time.monotonic(), dossier)
-        if dossier.serie and m.creation != (dossier.serie.base == 0):
+        creation = not m.parent if dossier.seule else (
+            dossier.serie.base == 0 if dossier.serie else m.creation)
+        if m.creation != creation:
             m.creation = not m.creation  # l'historique fait foi
             QTimer.singleShot(0, self._actualiser_liste)
         while len(self.dossiers) > 30:
@@ -434,7 +508,7 @@ class Lecture:
                 self._precharger()
 
         self.executeur.lancer(
-            lambda: source.dossier(self.client, m, fond=True), recevoir, echec)
+            lambda: self._lire_dossier(m, fond=True), recevoir, echec)
 
     def _recharger(self):
         m = self.courante
@@ -450,7 +524,9 @@ class Lecture:
         self._actualiser_liste()
 
     def _afficher_diff(self):
-        if self.dossier_affiche:
+        if self.vue_apercu:
+            self._afficher_rendu()
+        elif self.dossier_affiche:
             position = self.texte.verticalScrollBar().value()
             self.texte.setHtml(
                 en_html(self.dossier_affiche.lignes, self.c, self.reglages.cote_a_cote)
@@ -459,6 +535,47 @@ class Lecture:
             # Une fois la barre de défilement apparue, la place a pu changer.
             QTimer.singleShot(0, self._equilibrer_colonnes)
             self.texte.verticalScrollBar().setValue(position)
+
+    def _montrer_apercu(self, actif):
+        self.vue_apercu = actif
+        self.segments_vue.choisir("apercu" if actif else self.reglages.cote_a_cote)
+
+    def _afficher_rendu(self):
+        """La page elle-même, lue une fois par version."""
+        m, dossier = self.courante, self.dossier_affiche
+        if not m or not dossier:
+            return
+        revid = dossier.serie.derniere if dossier.serie and not dossier.seule else m.revid
+        if revid in self.rendus:
+            position = self.texte.verticalScrollBar().value()
+            touche = raccourcis.nom("A")
+            self.texte.setHtml(habiller(
+                self.rendus[revid], self.c, "Aperçu simplifié, sans image. "
+                f"{'La touche ' + touche if touche else 'Le bouton « Article »'} ouvre la vraie "
+                "page."))
+            self.texte.verticalScrollBar().setValue(position)
+            return
+        self._dire_au_centre("Chargement de l'aperçu…")
+        if revid in self._rendus_demandes:
+            return
+        self._rendus_demandes.add(revid)
+
+        def recevoir(html):
+            self._rendus_demandes.discard(revid)
+            self.rendus[revid] = html
+            while len(self.rendus) > 10:
+                self.rendus.pop(next(iter(self.rendus)))
+            if self.courante is m and self.vue_apercu:
+                self._afficher_rendu()
+                self.texte.verticalScrollBar().setValue(0)
+
+        def echec(erreur):
+            self._rendus_demandes.discard(revid)
+            if self.courante is m and self.vue_apercu:
+                self._dire_au_centre(f"Aperçu impossible : {erreur}. "
+                                     "« Côte à côte » montre le wikicode.")
+
+        self.executeur.lancer(lambda: source.rendu(self.client, revid), recevoir, echec, priorite=3)
 
     def _equilibrer_colonnes(self):
         """Donne la même largeur aux deux versions, quel que soit leur contenu."""

@@ -42,3 +42,14 @@ def choisir_action(droits, serie):
     if "rollback" in droits:
         return Decision(Action.REVOQUER, "Ton compte a le droit de révocation.")
     return Decision(Action.ANNULER, "Ton compte n'a pas le droit de révocation.")
+
+
+def annuler_seule(droits, m):
+    """Même choix pour la seule modification `m`, prise au milieu d'une série."""
+    if "edit" not in droits:
+        return Decision(Action.AUCUNE, "Ce compte ne peut pas modifier.")
+    if m.deja_annulee:
+        return Decision(Action.AUCUNE, "Cette modification est déjà annulée.")
+    if not m.parent:
+        return Decision(Action.AUCUNE, "Cette modification a créé la page.")
+    return Decision(Action.ANNULER, "Les autres modifications du compte restent en place.")

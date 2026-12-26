@@ -18,6 +18,15 @@ from .raccourcis import EFFETS, FIXES, nom
 from .source import WIKI
 from .systeme import touche as nom_fixe
 
+ETIQUETTES = (
+    ("3 modifications d'affilée, réunies", "Le compte les a faites à la suite. Le diff les montre "
+     "ensemble, et la révocation les enlève toutes."),
+    ("30 modifications d'affilée ou plus", "Vigie lit les 30 dernières versions d'une page. La série "
+     "du compte a pu commencer avant : la révocation l'enlève en entier, y compris ce que le diff "
+     "ne montre pas. Vigie te prévient d'abord."),
+)
+
+
 class Assistance:
     """Partie de `Fenetre`, qui réunit toutes ces classes."""
 
@@ -106,6 +115,13 @@ class Assistance:
             droite.addWidget(etiquette(titre, "discret"))
             for g in liste:
                 droite.addWidget(entiere(Puce(g.libelle, g.ton, g.icone)))
+        droite.addSpacing(8)
+        droite.addWidget(etiquette("Étiquettes du diff", "discret"))
+        for texte, sens in ETIQUETTES:
+            droite.addWidget(entiere(Puce(texte, "moyen")))
+            explication = etiquette(sens, "petit", True)
+            explication.setFixedWidth(330)
+            droite.addWidget(explication)
         droite.addStretch(1)
         grille = QGridLayout()
         grille.setHorizontalSpacing(18)

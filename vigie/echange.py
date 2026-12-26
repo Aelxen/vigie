@@ -18,7 +18,8 @@ FORMAT = 1
 TAILLE_MAX = 2_000_000  # octets
 # Les seuls réglages échangés, et les seuls que montre la fenêtre de configuration.
 CHAMPS = ("theme", "taille", "source", "apercu", "notifications", "libelles", "ouvrir_en_essai",
-          *SEUILS, "raccourcis")
+          "reunir", "fonds",
+          *SEUILS, "caches", "raccourcis")
 PARTIES = ("reglages", "messages", "suivis")
 
 
@@ -53,6 +54,7 @@ def verifier_reglages(lus):
         r["source"] = "api"
     if not lire_seuils(r).valides():
         r.update({c: getattr(Reglages, c) for c in SEUILS})
+    r["caches"] = sorted({x for x in r["caches"] if isinstance(x, str)})
     r["raccourcis"] = raccourcis.differences(raccourcis.completer(r["raccourcis"]))
     return r
 

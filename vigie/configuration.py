@@ -4,6 +4,7 @@ from dataclasses import replace
 from types import SimpleNamespace
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QVBoxLayout,
     QWidget,
@@ -11,11 +12,12 @@ from PySide6.QtWidgets import (
 
 from .actions import MOTIFS, Message, message_accueil, message_motif, message_vandalisme
 from .composants import Bouton, Segments, etiquette
-from .messages import GENRES, PAR_CLE, Personnel, completer
+from .messages import GENRES, PAR_CLE, Personnel, cle_native, completer
 from .modele import Avertissements
 from .moderation import (
     CRITERES, DUREES, MOTIFS_BLOCAGE, DemandeBlocage, message_blocage, message_suppression,
 )
+from .theme import couleurs
 
 VARIABLES = {
     "avertissement": "$page, $compte et $version (numéro de la modification)",
@@ -45,7 +47,7 @@ def natifs(genre):
                  "Envoyé par « Révoquer et avertir » à un compte averti depuis moins de sept jours."))
         ] + [
             (Personnel(genre, x.libelle, x.resume, message_motif(m, "$version", x).wikicode),
-             "Proposé par « Motif ».") for x in MOTIFS
+             "Motif proposé par « Motif », message proposé par « Message ».") for x in MOTIFS
         ]
     if genre == "accueil":
         choix = []
@@ -72,12 +74,13 @@ def natifs(genre):
 class PageMessages(QWidget):
     """Un onglet par genre : la liste à gauche, le message choisi à droite."""
 
-    def __init__(self, parent, messages, apercevoir=None, genre="avertissement"):
+    def __init__(self, parent, messages, apercevoir=None, genre="avertissement", caches=()):
         super().__init__(parent, objectName="transparent")
         self.corps = QVBoxLayout(self)
         self.corps.setContentsMargins(0, 0, 0, 0)
         self.corps.setSpacing(10)
         self.messages = [replace(m) for m in messages]
+        self.caches = set(caches)  # choix de Vigie que l'opérateur ne veut plus voir
         self.genre = genre
         self.actuel = None  # message de l'opérateur en cours de saisie
         self.rangs = []  # (message, remarque, modifiable) par ligne, None pour un intertitre
@@ -130,6 +133,9 @@ class PageMessages(QWidget):
         bas.addWidget(self.apercu)
         bas.addStretch(1)
         bas.addWidget(self.retrait)
+        self.cacher = Bouton("Ne plus proposer", "ignorer")
+        self.cacher.clicked.connect(self._cacher)
+        bas.addWidget(self.cacher)
         self.copie = Bouton("Copier pour modifier", "plus")
         self.copie.clicked.connect(self._copier)
         bas.addWidget(self.copie)
@@ -170,11 +176,12 @@ class PageMessages(QWidget):
             if ligne:
                 self.liste.addItem(ligne[0].nom or "Sans nom")
                 self.liste.item(i).setToolTip(ligne[0].nom)
+                self._marquer(i)
             else:
                 titre = QListWidgetItem("Ajoutés par toi" if siens and i == 0 else "Fournis par Vigie")
                 titre.setFlags(Qt.ItemFlag.NoItemFlags)
                 self.liste.addItem(titre)
-        rang = next((i for i, x in enumerate(self.rangs) if x and x[0] is choisi), 1)
+        rang = next((i for i, x in enumerate(self.rangs) if x and choisi and (x[0] is choisi or not x[2] and x[0] == choisi)), 1)
         self.liste.setCurrentRow(rang)
         self.liste.blockSignals(False)
         self._choisir(rang)
@@ -204,7 +211,33 @@ class PageMessages(QWidget):
         self.retrait.setVisible(modifiable)
         self.apercu.setEnabled(bool(m.message))
         self.copie.setVisible(not modifiable)
+        self.cacher.setVisible(not modifiable and self._cachable(m))
+        self.cacher.changer("Proposer de nouveau" if self._est_cache(m) else "Ne plus proposer",
+                            "oeil" if self._est_cache(m) else "ignorer")
         self.actuel = m if modifiable else None
+
+    @staticmethod
+    def _cachable(m):
+        """Les avertissements pour vandalisme servent toujours à « Et avertir »."""
+        return m.genre != "avertissement" or any(m.nom == x.libelle for x in MOTIFS)
+
+    def _est_cache(self, m):
+        return cle_native(m.genre, m.nom) in self.caches
+
+    def _marquer(self, rang):
+        m, _, modifiable = self.rangs[rang]
+        if not modifiable and self._est_cache(m):
+            self.liste.item(rang).setText(f"{m.nom} (caché)")
+            self.liste.item(rang).setForeground(QColor(couleurs()["discret"]))
+
+    def _cacher(self):
+        rang = self.liste.currentRow()
+        self.caches ^= {cle_native(self.genre, self.rangs[rang][0].nom)}
+        self._changer_genre(self.genre, self.rangs[rang][0])
+
+    def poser_caches(self, caches):
+        self.caches = set(caches)
+        self._changer_genre(self.genre)
 
     def _noter(self, *_):
         m = self.actuel

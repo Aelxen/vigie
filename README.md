@@ -23,7 +23,7 @@ Vigie est un logiciel de lutte contre le vandalisme, conçu pour Wikipédia en f
 
 ## Fonctions
 
-**Trier.** Chaque modification reçoit un score de 0 à 100, calculé à partir d'ORES et de Lift Wing, les modèles de Wikimedia. Les diffs suivants se chargent d'avance.
+**Trier.** Vous choisissez les comptes et les pages à surveiller. Chaque modification reçoit un score de 0 à 100, calculé à partir d'ORES et de Lift Wing, les modèles de Wikimedia. Les diffs suivants se chargent d'avance.
 
 **Agir.** Révoquer, avertir, accueillir, protéger, bloquer : chaque action a sa touche et utilise les modèles de frwiki, ou vos propres messages. Une révocation faite par erreur s'annule avec Ctrl+Z.
 
@@ -83,8 +83,8 @@ Vigie signale ensuite les nouvelles versions et les installe avec votre accord. 
 | `Espace` | Passer à la suivante | `N` | Accueillir un nouveau compte |
 | `R` | Révoquer ou annuler | `B` | Bloquer ou signaler le compte |
 | `E` | Révoquer et avertir | `S` | Supprimer une nouvelle page, ou le demander |
-| `M` | Révoquer avec un motif | `Maj` `P` | Protéger la page, ou le demander |
-| `L` | Avertir sans révoquer | `Maj` `B` | Renvoyer un nouvel article au brouillon |
+| `M` | Révoquer avec un motif, sans message | `Maj` `P` | Protéger la page, ou le demander |
+| `L` | Laisser un message sans révoquer | `Maj` `B` | Renvoyer un nouvel article au brouillon |
 | `K` | Marquer comme relue | `F1` | Afficher tous les raccourcis |
 
 ## Sécurité et vie privée

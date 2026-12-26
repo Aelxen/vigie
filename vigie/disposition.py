@@ -47,6 +47,7 @@ from .icones import dessiner
 from .liste import DessinLigne, Liste, ModeleListe
 from .modele import AUTEUR_MASQUE
 from .moderation import est_creation, refus_brouillon
+from .outils import DialogueFiltres
 from .panneaux import Atelier
 from .raccourcis import avec
 from .systeme import MACOS
@@ -64,11 +65,6 @@ LIBELLES = {  # sous les icônes de la barre
     "diff": "Diff", "article": "Article", "historique": "Historique", "recharger": "Actualiser",
 }
 PLACE_ETAT = 90  # largeur gardée pour « En direct »
-FILTRES = [
-    ("Pages", "articles_seuls", [("Articles", True), ("Toutes les pages", False)]),
-    ("Contributions", "creations_seules", [("Toutes", False), ("Nouvelles pages", True)]),
-    ("Comptes", "confiance", [("Sans les comptes de confiance", False), ("Tous", True)]),
-]
 
 
 class Disposition:
@@ -90,6 +86,9 @@ class Disposition:
         self.panneau_diff.installEventFilter(self)
         self.barre_outils.installEventFilter(self)
         self.volet = Volet({t: self._action(t) for t in (*"UTREMSBLN", "Maj+B", "Maj+P", "connexion")})
+        self.volet.saisie.returnPressed.connect(
+            lambda: self._agir() if self.volet.saisie.text().strip() else None)
+        self.volet.saisie.abandon.connect(self.vue.setFocus)
         self.volet.contribution.connect(self._ouvrir_dans_onglet)
         self.volet.filtre.connect(self._ouvrir_filtre)
         self.console = Console()
@@ -204,6 +203,7 @@ class Disposition:
             ("suivante", "Suivante", self._suivante, "Espace", "suivante"),
             ("relue", "Marquer comme relue", self._action("K"), "K", "relue"),
             ("vider", "Vider la liste", self._vider_liste, "", None),
+            ("filtres", "Filtres…", self._ouvrir_filtres, "", "filtre"),
             ("nouvel_onglet", "Nouvel onglet", self._ouvrir_onglet, "Ctrl+T", "plus"),
             ("onglet", "Garder dans un onglet", lambda: self._garder_onglet(self.courante), "O",
              "onglet"),
@@ -221,6 +221,7 @@ class Disposition:
             ("contributions", "Ouvrir ses contributions", self._action("U"), "U", "liste"),
             ("discussion", "Ouvrir sa discussion", self._action("T"), "T", "discussion"),
             ("ignorer", "Ignorer jusqu'à la fermeture", self._action("I"), "I", "ignorer"),
+            ("masquer", "Masquer ce compte", lambda: self._masquer(self.courante), "", "ignorer"),
             ("nettoyer", "Nettoyer ses modifications…",
              lambda: self._nettoyer(self.courante), "", "vider"),
             ("bloquer", "Bloquer", self._action("B"), "B", "bloquer"),
@@ -235,7 +236,9 @@ class Disposition:
             c.ajouter(cle, texte, action, touche, icone, libelle=LIBELLES.get(cle, ""))
         for cle, texte, action, touche in (
             ("pause", "Flux en pause", lambda: self.bouton_pause.click(), "P"),
-            ("cote_a_cote", "Diff côte à côte", self._basculer_vue, "V"),
+            ("cote_a_cote", "Diff côte à côte", self._basculer_colonnes, ""),
+            ("apercu_page", "Aperçu de la page", self._basculer_apercu_page, ""),
+            ("reunir", "Réunir les modifications d'un même compte", self._basculer_reunion, ""),
             ("apercu", "Aperçu avant chaque message", self._basculer_apercu, ""),
             ("notifications", "Prévenir des notifications", self._basculer_notifications, ""),
             ("console", "Console", self._basculer_console, "C"),
@@ -277,18 +280,17 @@ class Disposition:
         def motifs(parent):
             self.menu_motifs = a_remplir("Avec un motif", self._remplir_motifs)(parent)
 
-        filtres = a_remplir("Filtres", lambda m: self._remplir(m, self._choix_filtres()))
         sources = a_remplir("Source du flux", lambda m: self._remplir(m, self._choix_sources()))
         menu("&Vigie", "compte", "deconnecter", None, "actes", "notifications", "configurer", "version",
              *(("bureau",) if maj.appimage() else ()), None, "quitter")
-        menu("&File", "suivante", "relue", "precedente", None, "nouvel_onglet", "onglet", "fermer_onglet", None, "vider", "pause", filtres,
+        menu("&File", "suivante", "relue", "precedente", None, "nouvel_onglet", "onglet", "fermer_onglet", None, "vider", "pause", "filtres",
              "suivis",
              *(() if self.demo else (sources,)))
         menu("&Modification", "revoquer", "avertir", motifs, "annuler_dernier", None, "apercu", None, "diff", "recharger")
         menu("&Page", "article", "historique", None, "suivre_page", "brouillon", "proteger", "supprimer")
         menu("&Contributeur", "contributions", "discussion", None, "message", "accueillir", None,
-             "suivre_compte", "ignorer", "bloquer", "nettoyer")
-        menu("&Affichage", "cote_a_cote", "console", "libelles", "sombre", None,
+             "suivre_compte", "ignorer", "masquer", "bloquer", "nettoyer")
+        menu("&Affichage", "cote_a_cote", "apercu_page", "reunir", None, "console", "libelles", "sombre", None,
              a_remplir("Panneaux", self._remplir_panneaux), "accueil")
         menu("A&ide", "aide", "nouveautes", "probleme", "code")
         return barre
@@ -361,10 +363,12 @@ class Disposition:
         c = self.commandes
         for cle, actif in (("pause", self.pause), ("apercu", self.reglages.apercu),
                            ("notifications", self.reglages.notifications), ("console", not self.atelier.panneaux["console"].isHidden()),
-                           ("cote_a_cote", self.reglages.cote_a_cote),
+                           ("cote_a_cote", self.reglages.cote_a_cote and not self.vue_apercu),
+                           ("apercu_page", self.vue_apercu), ("reunir", self.reglages.reunir),
                            ("sombre", self.c["sombre"]), ("libelles", self.reglages.libelles)):
             c[cle].setChecked(actif)
             c[cle].setIcon(self._coche() if actif else QIcon())
+        c.permettre(apercu_page=self.courante)
         c.nommer("compte", "Changer de compte…" if self.client.connecte else "Se connecter…")
         c.permettre(compte=not self.demo, deconnecter=self.client.connecte and not self.demo)
 
@@ -403,7 +407,7 @@ class Disposition:
             brouillon=agir and est_creation(serie) and self._peut("move")
             and refus_brouillon(m, dossier.versions) is None,
             bloquer=agir and compte and m.auteur != operateur.nom,
-            contributions=compte, discussion=compte, suivre_compte=compte, suivre_page=m,
+            contributions=compte, discussion=compte, suivre_compte=compte, suivre_page=m, masquer=compte,
             message=agir and compte and m.auteur != operateur.nom,
             nettoyer=agir and compte and m.auteur != operateur.nom,
             accueillir=agir and compte and m.auteur != operateur.nom,
@@ -413,6 +417,14 @@ class Disposition:
                  else "Suivre ce compte")
         c.nommer("suivre_page", "Ne plus suivre cette page" if m and m.page in suivis.pages
                  else "Suivre cette page")
+        masque = bool(m) and m.auteur in suivis.masques
+        c.nommer("masquer", "Réafficher ce compte" if masque else "Masquer ce compte")
+        self.bouton_masquer.changer("Réafficher ce compte" if masque else "Masquer ce compte")
+        self.bouton_masquer.setEnabled(bool(compte))
+        self.bouton_masquer.setToolTip(
+            "" if not compte else f"Montrer de nouveau les modifications de «\u00a0{m.auteur}\u00a0»"
+            if masque else f"Ne plus montrer les modifications de «\u00a0{m.auteur}\u00a0», même "
+            "après la fermeture")
         self.menu_motifs.menuAction().setEnabled(possible)
         c.nommer("suivante", "Fermer et passer à la suite" if self.onglet else "Suivante")
         self.bouton_relue.changer(c["relue"].property("libelle"))
@@ -442,7 +454,9 @@ class Disposition:
         self.vue.setVerticalScrollMode(QListView.ScrollMode.ScrollPerPixel)
         self.vue.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.vue.setAccessibleName("Modifications à examiner")
-        self.vue.setItemDelegate(DessinLigne(self.file, self.vue))
+        self.dessin = DessinLigne(self.file, self.vue)
+        self.dessin.fonds = self.reglages.fonds
+        self.vue.setItemDelegate(self.dessin)
         self.vue.selectionModel().currentChanged.connect(self._selection)
         self.vue.garder.connect(self._garder_onglet)
         self.vue.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -458,7 +472,7 @@ class Disposition:
 
     def _panneau_diff(self):
         panneau, v = cadre("panneau", (0, 0, 0, 0), 0)
-        panneau.setMinimumWidth(380)
+        panneau.setMinimumWidth(410)  # le bouton « Masquer ce compte » garde son texte
         self.barre_onglets = BarreOnglets()
         self.barre_onglets.choisi.connect(self._afficher_onglet)
         self.barre_onglets.ferme.connect(self._fermer_onglet)
@@ -482,7 +496,8 @@ class Disposition:
         self.titre = etiquette("Choisis une modification", "titre", True)
         self.titre.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         haut.addWidget(self.titre, 1)
-        self.segments_vue = Segments([("Côte à côte", True), ("Unifié", False)],
+        self.segments_vue = Segments([("Côte à côte", True), ("Unifié", False),
+                                      ("Aperçu", "apercu")],
                                      self.reglages.cote_a_cote, self._choisir_vue)
         haut.addWidget(self.segments_vue, 0, Qt.AlignmentFlag.AlignTop)
         tete.addLayout(haut)
@@ -533,6 +548,11 @@ class Disposition:
         ajouter("Article", "article", "A").setToolTip("Ouvrir l'article dans le navigateur")
         ajouter("Historique", "historique", "H").setToolTip("Ouvrir l'historique dans le navigateur")
         h.addStretch(1)
+        # Jamais replié : son effet dure, il doit se lire en entier.
+        self.bouton_masquer = Bouton("Masquer ce compte")
+        self.bouton_masquer.clicked.connect(lambda: self._masquer(self.courante))
+        h.addWidget(self.bouton_masquer)
+        h.addSpacing(6)
         self.bouton_relue = ajouter("Relue", "relue", "K")
         self.bouton_relue.setToolTip("Marquer comme relue et passer à la suite")
         h.addSpacing(6)
@@ -546,7 +566,8 @@ class Disposition:
         boutons = [self.bouton_suivante, *self.boutons_repliables]
         for b in boutons:
             b.compacter(False)
-        reste = disponible - sum(b.sizeHint().width() + 3 for b in boutons)
+        reste = disponible - self.bouton_masquer.sizeHint().width() - 9 - sum(
+            b.sizeHint().width() + 3 for b in boutons)
         precedente, *centre, relue = self.boutons_repliables
         for b in (*centre, precedente, relue, self.bouton_suivante):
             if reste >= 0:
@@ -604,6 +625,7 @@ class Disposition:
         affichee = {  # sans effet tant qu'aucune modification n'est affichée
             "O": lambda: self._garder_onglet(self.courante),
             "Maj+U": lambda: self._suivre("comptes"), "Maj+A": lambda: self._suivre("pages"),
+            "Maj+M": self._ecrire_motif,
             **{t: self._action(t) for t in (*"DAHUTIREMLNSBK", "Maj+B", "Maj+P")},
         }
 
@@ -635,7 +657,7 @@ class Disposition:
                 (self.bouton_pause, "Mettre le flux en pause", "P"),
                 (self.bouton_console, "Afficher ou masquer la console", "C"),
                 (self.bouton_plus, "Ouvrir la suivante dans un nouvel onglet", "Ctrl+T"),
-                (self.segments_vue, "Côte à côte ou sur une colonne", "V")):
+                (self.segments_vue, "Diff côte à côte, diff sur une colonne ou page elle-même", "V")):
             bouton.setToolTip(raccourcis.avec(texte, cle))
             bouton.setAccessibleName(raccourcis.avec(texte, cle))
         for b in self.findChildren(Bouton):
@@ -667,6 +689,9 @@ class Disposition:
             if r.taille != avant.reglages["taille"]:
                 self.annonce.montrer("La nouvelle taille s'appliquera à la prochaine ouverture.")
         seuils.regler(r.seuils())
+        messages.regler_caches(r.caches)
+        self.dessin.fonds = r.fonds
+        self._regler_reunion()
         self._regler_touches()
         self._ajuster_libelles()
         self._choisir_source(source)
@@ -736,22 +761,12 @@ class Disposition:
                 groupe.addAction(a)
                 a.triggered.connect(lambda _=False, f=action, v=valeur: f(v))
 
-    def _choix_filtres(self):
-        s = seuils.actuels()
-        scores = ("Score", "score_min", [("Tous", 0), *(
-            (f"{n} ou plus", n) for n in (s.moyen, s.eleve))])
-        return [
-            (titre, options, getattr(self.reglages, champ),
-             lambda valeur, c=champ: self._regler(c, valeur))
-            for titre, champ, options in (scores, *FILTRES)
-        ]
-
     def _choix_sources(self):
         options = [(complet, cle) for cle, (_, complet, _) in SOURCES.items()]
         return [("Source du flux", options, self.reglages.source, self._choisir_source)]
 
     def _ouvrir_filtres(self):
-        self._proposer(self.bouton_filtres, self._choix_filtres())
+        DialogueFiltres(self, self.reglages, self._regler).exec()
 
     def _ouvrir_sources(self):
         self._proposer(self.bouton_source, self._choix_sources())
@@ -759,17 +774,48 @@ class Disposition:
     def _regler(self, champ, valeur):
         setattr(self.reglages, champ, valeur)
         self.reglages.enregistrer()
+        self.file.robots = "robot" in self.reglages.comptes
         self._actualiser_liste()
         self.vue.scrollToTop()
 
-    def _choisir_vue(self, cote_a_cote):
-        self.reglages.cote_a_cote = cote_a_cote
-        self.reglages.enregistrer()
-        self._afficher_diff()
+    def _choisir_vue(self, vue):
+        """`vue` : diff côte à côte (True), unifié (False), ou « apercu »."""
+        self._vue_choisie = True
+        if vue != "apercu":
+            self.reglages.cote_a_cote = vue
+            self.reglages.enregistrer()
+        self._montrer_apercu(vue == "apercu")
+        if self.courante:
+            self._afficher_diff()
 
     def _basculer_vue(self):
-        self._choisir_vue(not self.reglages.cote_a_cote)
-        self.segments_vue.choisir(self.reglages.cote_a_cote)
+        vues = [True, False, "apercu"]
+        actuelle = "apercu" if self.vue_apercu else self.reglages.cote_a_cote
+        self._choisir_vue(vues[(vues.index(actuelle) + 1) % 3])
+
+    def _basculer_colonnes(self):
+        self._choisir_vue(self.vue_apercu or not self.reglages.cote_a_cote)
+
+    def _basculer_apercu_page(self):
+        self._choisir_vue(self.reglages.cote_a_cote if self.vue_apercu else "apercu")
+
+    def _basculer_reunion(self):
+        self.reglages.reunir = not self.reglages.reunir
+        self.reglages.enregistrer()
+        self._regler_reunion()
+        self.annonce.montrer(
+            "Les modifications d'un même compte à la suite sont réunies." if self.reglages.reunir
+            else "Chaque modification a maintenant sa ligne et son diff.")
+
+    def _regler_reunion(self):
+        if self.file.reunir == self.reglages.reunir:
+            return
+        self.file.regler_reunion(self.reglages.reunir)
+        self.dossiers.clear()  # leurs diffs suivent l'ancien choix
+        if self.courante:
+            self._recharger()
+        else:
+            self._actualiser_liste()
 
     def _basculer_console(self):
         p = self.atelier.panneaux["console"]

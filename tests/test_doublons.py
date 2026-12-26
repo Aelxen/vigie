@@ -110,12 +110,12 @@ def test_trois_diffs_d_avance(f, monkeypatch):  # noqa: F811
     encours, pires = [], []
     lire = source.dossier
 
-    def compter(client, m, fond=False):
+    def compter(client, m, fond=False, reunir=True):
         if fond:
             encours.append(m)
             pires.append(len(encours))
         try:
-            return lire(client, m, fond)
+            return lire(client, m, fond, reunir)
         finally:
             if fond:
                 encours.pop()
@@ -143,11 +143,11 @@ def test_echec_d_un_diff_d_avance(f, monkeypatch, erreur, attendu):  # noqa: F81
     lire, essais = source.dossier, []
     cible = f.modele.lignes[1].revid
 
-    def refuser(client, m, fond=False):
+    def refuser(client, m, fond=False, reunir=True):
         if fond and m.revid == cible:
             essais.append(m)
             raise erreur
-        return lire(client, m, fond)
+        return lire(client, m, fond, reunir)
 
     monkeypatch.setattr(source, "dossier", refuser)
     f._suivante()

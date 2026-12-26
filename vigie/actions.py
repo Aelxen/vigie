@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 from . import source
 from .api import ErreurApi
-from .droits import Action, choisir_action
+from .droits import Action, annuler_seule, choisir_action
 from .messages import completer
 from .modele import Avertissements
 
@@ -41,7 +41,13 @@ def texte_libre(texte):
     return texte
 
 
+def motif_resume(texte):
+    """Motif qui ne va que dans le résumé : tout y est permis."""
+    return Motif("Autre motif", " ".join(texte.split()))
+
+
 def motif_libre(texte):
+    """Motif repris dans {{Maladresse}}."""
     texte = texte_libre(texte)
     return Motif("Autre motif", texte, f"autre={texte}")
 
@@ -82,7 +88,13 @@ class Demande:
     serie: object
     avertissements: Avertissements  # tels qu'affichés à l'opérateur
     vandalisme: bool = False  # avertir après le retour
-    motif: Motif | None = None  # retour motivé, avec un message
+    motif: Motif | None = None  # ajouté au résumé ; il n'envoie aucun message
+    seule: bool = False  # annuler `modification`, sans le reste de la série
+
+    @property
+    def visee(self):
+        """Ce que le retour enlève."""
+        return self.serie.reduite_a(self.modification) if self.seule else self.serie
 
 
 @dataclass(frozen=True)
@@ -112,8 +124,6 @@ def resume_retour(action, auteur, serie, motif):
 
 def message_prevu(demande):
     """Message qui suivra le retour, ou None."""
-    if demande.motif:
-        return message_motif(demande.modification, demande.serie.derniere, demande.motif)
     if demande.vandalisme:
         return message_vandalisme(demande.modification.page, demande.avertissements)
     return None
@@ -183,11 +193,12 @@ def executer(client, demande, droits, essai):
         vue.base, vue.derniere, vue.au_sommet
     ):
         raise ErreurApi("La page a changé depuis l'affichage du diff, rien n'a été publié")
-    decision = choisir_action(droits, serie)
+    visee = demande.visee
+    decision = annuler_seule(droits, m) if demande.seule else choisir_action(droits, serie)
     if decision.action is Action.AUCUNE:
         raise ErreurApi(decision.motif.rstrip("."))
 
-    resume = resume_retour(decision.action, m.auteur, serie, demande.motif)
+    resume = resume_retour(decision.action, m.auteur, visee, demande.motif)
     message = message_prevu(demande)
     a_bloquer = demande.vandalisme and message is None
 
@@ -203,7 +214,7 @@ def executer(client, demande, droits, essai):
         reponse = client.ecrire("rollback", title=m.page, user=m.auteur, **options)
         revid = reponse["rollback"].get("revid")
     else:
-        reponse = client.ecrire("edit", title=m.page, undo=serie.derniere, undoafter=serie.base,
+        reponse = client.ecrire("edit", title=m.page, undo=visee.derniere, undoafter=visee.base,
                                 summary=resume, nocreate="1")
         if "nochange" in reponse["edit"]:
             raise ErreurApi("La page est déjà revenue à la version précédente")

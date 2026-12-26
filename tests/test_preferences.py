@@ -13,6 +13,7 @@ from vigie import echange, raccourcis, seuils
 from vigie.__main__ import regler_taille
 from vigie.fenetre import Fenetre
 from vigie.messages import Personnel
+from vigie.outils import DialogueFiltres
 from vigie.preferences import Configuration, Etat
 from vigie.reglages import Reglages
 from vigie.risque import Risque
@@ -83,7 +84,8 @@ def test_reglages_mis_en_service_et_gardes(f, monkeypatch):  # noqa: F811
     lus = Reglages.charger()
     assert (lus.taille, lus.seuil_eleve, lus.libelles) == (110, 40, False)
     assert lus.score_min == 40  # le filtre suit le seuil qu'il désignait
-    assert [v for _, v in f._choix_filtres()[0][1]] == [0, 20, 40]
+    d = DialogueFiltres(f, f.reglages, f._regler)
+    assert [d.score.itemData(i) for i in range(d.score.count())] == [0, 20, 40]
 
 
 def test_seuils_incoherents_refuses(f):  # noqa: F811

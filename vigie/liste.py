@@ -3,7 +3,7 @@
 from datetime import datetime, timezone
 
 from PySide6.QtCore import QAbstractListModel, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QPainter
+from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QAbstractScrollArea, QListView, QStyle, QStyledItemDelegate
 
 from . import genres
@@ -87,6 +87,7 @@ class DessinLigne(QStyledItemDelegate):
     def __init__(self, file, parent=None):
         super().__init__(parent)
         self.file = file
+        self.fonds = True  # teinte et mot des nouvelles pages et des révocations
 
     def sizeHint(self, option, index):
         return QSize(240, self.HAUTEUR)
@@ -96,15 +97,25 @@ class DessinLigne(QStyledItemDelegate):
         risque = self.file.risque(m)
         c = couleurs()
         r = QRectF(option.rect).adjusted(8, 1, -6, -1)
+        mot = genres.mot(m) if self.fonds else ""
+        ton = genres.contribution(m).ton  # du fond et du mot, s'il y en a un
         p.save()
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setPen(Qt.PenStyle.NoPen)
-        if option.state & QStyle.StateFlag.State_Selected:
-            p.setBrush(QColor(c["haut"]))
+        fond = (c["haut"] if option.state & QStyle.StateFlag.State_Selected
+                else c["survol"] if option.state & QStyle.StateFlag.State_MouseOver else None)
+        if mot and fond:  # la ligne choisie garde sa teinte, plus soutenue
+            fond = c[ton + "_fond"]
+        elif mot:
+            fond = c["ligne_" + ton]
+        if fond:
+            p.setBrush(QColor(fond))
             p.drawRoundedRect(r, 10, 10)
-        elif option.state & QStyle.StateFlag.State_MouseOver:
-            p.setBrush(QColor(c["survol"]))
-            p.drawRoundedRect(r, 10, 10)
+        if mot and option.state & QStyle.StateFlag.State_Selected:
+            p.setPen(QPen(QColor(c[ton]), 1.2))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRoundedRect(r.adjusted(0.6, 0.6, -0.6, -0.6), 10, 10)
+            p.setPen(Qt.PenStyle.NoPen)
 
         # Le chiffre porte l'information, la couleur ne fait que l'accompagner.
         pastille = QRectF(r.left() + 10, r.top() + (r.height() - 40) / 2, 40, 40)
@@ -141,7 +152,17 @@ class DessinLigne(QStyledItemDelegate):
         for genre in index.model().genres(m):
             dessiner(p, genre.icone, QRectF(x, r.top() + 35, 16, 16), genres.couleur(genre, c), 1.9)
             x += 21
-        ligne(r.top() + 32, petit, c["discret"], auteur, ecart(m.ecart), x - gauche + 3)
+        retrait = x - gauche + 3
+        if mot:
+            gras = QFont(petit)
+            gras.setWeight(QFont.Weight.DemiBold)
+            p.setFont(gras)
+            largeur = p.fontMetrics().horizontalAdvance(mot)
+            p.setPen(QColor(c[ton]))
+            p.drawText(QRectF(gauche + retrait, r.top() + 32, largeur + 2, 22),
+                       Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, mot)
+            retrait += largeur + 8
+        ligne(r.top() + 32, petit, c["discret"], auteur, ecart(m.ecart), retrait)
         p.restore()
 
 

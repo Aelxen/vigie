@@ -1,4 +1,4 @@
-"""Panneau « Tes actions » : celles de la session, puis tes retours plus anciens."""
+"""Panneau « Tes actions » : celles de la session, puis tes révocations plus anciennes."""
 
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -84,7 +84,7 @@ class PanneauActes(Fiche):
         n = len(session)
         s = "s" if n > 1 else ""
         self.bilan.setText(f"{n} action{s} depuis l'ouverture" if n
-                           else "Tes derniers retours, avant l'ouverture")
+                           else "Tes révocations avant cette session")
         tons = {"échec": "eleve", "incomplète": "moyen"}
         for a in actes[:MONTRES]:
             texte = a.texte.removeprefix(ESSAI)
