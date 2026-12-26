@@ -16,6 +16,7 @@ from vigie.messages import Personnel
 from vigie.modele import Auteur, Avertissements
 from vigie.outils import DialogueApercu, DialogueSuivis
 from vigie.suivis import Suivis, normaliser
+from vigie.systeme import MACOS
 
 MESSAGE = Message("Titre", "Bonjour ~~~~", "Résumé")
 
@@ -172,7 +173,10 @@ def test_avertir_seulement_puis_journal(f):  # noqa: F811
     ouverts = []
     f._ouvrir = lambda **k: ouverts.append(k)
     f.atelier.panneaux["actes"].close()
-    QTest.keyClick(f, Qt.Key.Key_J, Qt.KeyboardModifier.ControlModifier)
+    if MACOS:  # sans vrai bureau, la fenêtre reste inactive après un menu, et sans raccourci
+        f.commandes["actes"].trigger()
+    else:
+        QTest.keyClick(f, Qt.Key.Key_J, Qt.KeyboardModifier.ControlModifier)
     assert not f.atelier.panneaux["actes"].isHidden()
     f.panneau_actes.corps.itemAt(1).widget().click()
     assert ouverts == [{"title": "Discussion utilisateur:Exemple-Durand"}]

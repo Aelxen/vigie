@@ -4,6 +4,7 @@ Windows : Vigie-<version>-windows.exe, avec Inno Setup.
 Linux : vigie_<version>_<architecture>.deb pour Debian, Ubuntu et Mint,
 vigie-<version>-1.<architecture>.rpm pour Fedora et openSUSE, Vigie-x86_64.AppImage pour
 les autres distributions.
+macOS : Vigie-<version>-macos.dmg, pour les Mac Apple et Intel.
 Il faut `pip install -r requirements.txt pyinstaller`, et sous Linux rpmbuild et mksquashfs.
 
 `construire.py --essayer <programme>` vérifie seulement qu'une copie installée s'ouvre.
@@ -11,6 +12,7 @@ Il faut `pip install -r requirements.txt pyinstaller`, et sous Linux rpmbuild et
 
 import hashlib
 import os
+import plistlib
 import shutil
 import struct
 import subprocess
@@ -26,6 +28,8 @@ DIST = RACINE / "dist"
 TRAVAIL = RACINE / "build"
 APPLICATION = DIST / "Vigie"
 WINDOWS = sys.platform == "win32"
+MACOS = sys.platform == "darwin"
+APP = DIST / "Vigie.app"
 sys.path.insert(0, str(RACINE))
 
 from vigie import VERSION  # noqa: E402
@@ -95,8 +99,37 @@ def icone_windows():
     return cible
 
 
+def icone_macos():
+    """Dessine l'icône à chaque taille, avec la marge des autres applications d'un Mac."""
+    from PySide6.QtGui import QGuiApplication, QImage, QPainter
+
+    from vigie.fenetre import peindre_icone
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    qt = QGuiApplication([])
+    dossier = TRAVAIL / "vigie.iconset"
+    dossier.mkdir(exist_ok=True)
+    for points in (16, 32, 128, 256, 512):
+        for echelle, suffixe in ((1, ""), (2, "@2x")):
+            cote = points * echelle
+            image = QImage(cote, cote, QImage.Format.Format_ARGB32)
+            image.fill(0)
+            p = QPainter(image)
+            p.scale(cote / 128, cote / 128)
+            p.translate(64, 64)
+            p.scale(0.86, 0.86)
+            p.translate(-64, -64)
+            peindre_icone(p)
+            p.end()
+            image.save(str(dossier / f"icon_{points}x{points}{suffixe}.png"))
+    del qt
+    cible = TRAVAIL / "vigie.icns"
+    lancer("iconutil", "--convert", "icns", "--output", cible, dossier)
+    return cible
+
+
 def assembler():
     shutil.rmtree(APPLICATION, ignore_errors=True)
+    shutil.rmtree(APP, ignore_errors=True)
     TRAVAIL.mkdir(exist_ok=True)
     lancer(sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed",
            "--name", "Vigie", "--paths", RACINE, "--specpath", TRAVAIL,
@@ -105,19 +138,48 @@ def assembler():
            "--add-data", f"{RACINE / 'vigie' / 'poire.svg'}{os.pathsep}vigie",
            "--add-data", f"{RACINE / 'CHANGELOG.md'}{os.pathsep}.",
            "--exclude-module", "tkinter", "--collect-submodules", "keyring.backends",
-           *(["--icon", icone_windows()] if WINDOWS else []), ICI / "entree.py")
+           *(["--icon", icone_windows()] if WINDOWS else []),
+           *(["--icon", icone_macos(), "--target-arch", "universal2",
+              "--osx-bundle-identifier", "io.github.aelxen.vigie"] if MACOS else []), ICI / "entree.py")
+    if MACOS:
+        completer_application()
+        return
     shutil.copy(RACINE / "LICENSE", APPLICATION / "LICENSE.txt")
     if not (APPLICATION / "_internal" / "CHANGELOG.md").is_file():
         sys.exit("Le journal des versions n'est pas dans l'application")
 
 
-def essayer(programme=APPLICATION / ("Vigie.exe" if WINDOWS else "Vigie")):
+def completer_application():
+    ressources = APP / "Contents" / "Resources"
+    if not (ressources / "CHANGELOG.md").is_file():
+        sys.exit("Le journal des versions n'est pas dans l'application")
+    shutil.copy(RACINE / "LICENSE", ressources / "LICENSE.txt")
+    fiche = APP / "Contents" / "Info.plist"
+    donnees = plistlib.loads(fiche.read_bytes())
+    donnees.update(CFBundleShortVersionString=VERSION, CFBundleVersion=VERSION,
+                   CFBundleDevelopmentRegion="fr", CFBundleLocalizations=["fr"],
+                   LSMinimumSystemVersion="14.0",  # celui de Qt
+                   LSApplicationCategoryType="public.app-category.utilities")
+    fiche.write_bytes(plistlib.dumps(donnees))
+    # Sans certificat d'Apple, mais un Mac refuse un programme dont la signature est absente
+    # ou ne correspond plus à son contenu.
+    lancer("codesign", "--force", "--deep", "--sign", "-", APP)
+    lancer("codesign", "--verify", "--deep", "--strict", APP)
+
+
+def programme_assemble():
+    if MACOS:
+        return APP / "Contents" / "MacOS" / "Vigie"
+    return APPLICATION / ("Vigie.exe" if WINDOWS else "Vigie")
+
+
+def essayer(programme=None):
     """Ouvre la démonstration ; Vigie efface le témoin quand sa fenêtre s'affiche."""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as reglages:
         temoin = Path(reglages) / "temoin"
         temoin.touch()
         p = subprocess.Popen(
-            [str(programme), "--demo"],
+            [str(programme or programme_assemble()), "--demo"],
             env={**os.environ, "VIGIE_TEMOIN": str(temoin), "APPDATA": reglages,
                  "QT_QPA_PLATFORM": os.environ.get("QT_QPA_PLATFORM", "offscreen")})
         try:
@@ -140,6 +202,23 @@ def installateur_windows():
     iscc = shutil.which("iscc") or Path(os.environ["ProgramFiles(x86)"],
                                         "Inno Setup 6", "ISCC.exe")
     lancer(iscc, f"/DVersion={VERSION}", f"/DIcone={TRAVAIL / 'vigie.ico'}", ICI / "vigie.iss")
+
+
+def image_disque():
+    """Vigie à côté d'un raccourci vers Applications, où la glisser."""
+    contenu = TRAVAIL / "dmg"
+    shutil.rmtree(contenu, ignore_errors=True)
+    contenu.mkdir()
+    lancer("ditto", APP, contenu / "Vigie.app")
+    (contenu / "Applications").symlink_to("/Applications")
+    image = DIST / f"Vigie-{VERSION}-macos.dmg"
+    for essai in range(4):  # l'antivirus de macOS occupe parfois le volume
+        r = subprocess.run(["hdiutil", "create", "-volname", "Vigie", "-srcfolder", str(contenu),
+                            "-format", "ULFO", "-ov", str(image)])
+        if not r.returncode:
+            return
+        time.sleep(5 * (essai + 1))
+    sys.exit("L'image disque n'a pas pu être créée")
 
 
 def arborescence(paquet):
@@ -214,6 +293,8 @@ if __name__ == "__main__":
     essayer()
     if WINDOWS:
         installateur_windows()
+    elif MACOS:
+        image_disque()
     else:
         paquet_debian()
         paquet_rpm()

@@ -2,7 +2,7 @@
 
 La mémoire de Vigie contient le mot de passe et la session du compte. Un rapport du
 système (.crash sous Ubuntu, .dmp sous Windows) l'emporterait avec lui, alors que ces
-fichiers finissent souvent joints à un ticket public.
+fichiers finissent souvent joints à un ticket public. Ceux de macOS ne la copient pas.
 """
 
 import faulthandler
@@ -119,6 +119,8 @@ def composer(trace="", version=VERSION):
             pass
         bureau = [os.environ.get(x, "") for x in ("XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE")]
         systeme = " · ".join(x for x in (systeme, *bureau) if x)
+    elif systeme == "Darwin":
+        systeme = f"macOS {platform.mac_ver()[0]}"
     else:
         systeme = f"{systeme} {platform.release()} ({platform.version()})"
     lignes = [

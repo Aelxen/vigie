@@ -5,6 +5,7 @@ from PySide6.QtGui import QAction, QIcon, QPainter, QPixmap
 
 from .composants import Bouton
 from .icones import dessiner
+from .systeme import touche as nom_touche
 
 # Une couleur par famille ; le rouge reste aux actions les plus lourdes.
 TEINTES = {
@@ -44,7 +45,7 @@ class Commandes(QObject):
                 libelle=""):
         a = QAction(self)
         a.setCheckable(a_cocher)
-        a.setProperty("touche", touche)
+        a.setProperty("touche", nom_touche(touche))
         a.setProperty("icone", icone)
         a.setProperty("libelle", libelle)
         a.triggered.connect(lambda *_: action())

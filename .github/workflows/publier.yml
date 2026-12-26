@@ -168,8 +168,48 @@ jobs:
           sleep 3
           DISPLAY=:9 QT_QPA_PLATFORM=xcb python3 installateur/construire.py --essayer paquets/Vigie-x86_64.AppImage
 
+  # Les Mac Apple de GitHub manquent parfois : tout tourne sur des Mac Intel, et
+  # l'application contient les deux versions.
+  macos-tests:
+    needs: version
+    if: needs.version.outputs.nouvelle == 'oui'
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt pytest pytest-xdist
+      - name: Tests
+        run: python installateur/tester.py -n 4 --dist loadfile
+
+  macos:
+    needs: version
+    if: needs.version.outputs.nouvelle == 'oui'
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt pyinstaller
+      - run: python installateur/construire.py
+      - name: Connexions sécurisées
+        run: dist/Vigie.app/Contents/MacOS/Vigie --diagnostic
+      - name: Ouverture dans une vraie fenêtre
+        run: |
+          QT_QPA_PLATFORM=cocoa python installateur/construire.py \
+            --essayer dist/Vigie.app/Contents/MacOS/Vigie
+      - name: Mise à jour d'une version installée
+        run: python installateur/essayer_mac.py dist/*.dmg
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos
+          path: dist/*.dmg
+          if-no-files-found: error
+
   publier:
-    needs: [version, windows, linux, rpm, appimage]
+    needs: [version, windows, linux, rpm, appimage, macos-tests, macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write

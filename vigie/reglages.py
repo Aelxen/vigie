@@ -5,10 +5,13 @@ import os
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 
+from .systeme import MACOS
+
 
 def dossier():
     base = os.environ.get("APPDATA") or os.environ.get("XDG_CONFIG_HOME")
-    racine = Path(base) if base else Path.home() / ".config"
+    usuel = "Library/Application Support" if MACOS else ".config"
+    racine = Path(base) if base else Path.home() / usuel
     return racine / "Vigie"
 
 

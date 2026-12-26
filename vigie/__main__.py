@@ -15,6 +15,7 @@ from .demo import ClientDemo
 from .dialogues import Authentification
 from .fenetre import Fenetre, icone_application
 from .reglages import Reglages, dossier
+from .systeme import MACOS
 from .taches import Executeur
 from .theme import accorder, feuille
 
@@ -95,13 +96,18 @@ def main():
         # Utile seulement là où Qt dessine la barre de titre : l'autre modèle ignore le double-clic.
         os.environ.setdefault("QT_WAYLAND_DECORATION", "adwaita")
 
+    if MACOS:
+        # Un point y vaut un pixel, contre 1,33 ailleurs : l'interface serait trop petite.
+        os.environ.setdefault("QT_FONT_DPI", "96")
+
     app = QApplication(["vigie"])
     app.setStyle("Fusion")
     app.setApplicationName("Vigie")
     app.setDesktopFileName("vigie")  # sous Linux, relie la fenêtre à son icône du menu
     reglages = Reglages.charger()
     client = ClientDemo() if arguments.demo else Client(reglages.utilisateur.split("@")[0])
-    app.setWindowIcon(icone_application())
+    if not (MACOS and maj.INSTALLEE):  # l'application a déjà la sienne, plus nette
+        app.setWindowIcon(icone_application())
     # Fermer la fenêtre d'authentification ne doit pas mettre fin au programme.
     app.setQuitOnLastWindowClosed(False)
     QTimer.singleShot(0, annoncer_ouverture)  # dès que la première fenêtre s'affiche
@@ -117,6 +123,8 @@ def main():
     fenetre.demarrer()
     if boite and boite.non_gardee:
         fenetre.signaler_non_gardee()
+    if maj.mal_placee():
+        fenetre.signaler_emplacement()
     rapport = plantage.reprendre(dossier())
     if rapport:
         fenetre.signaler_plantage(rapport)

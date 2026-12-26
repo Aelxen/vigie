@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
 )
 
 from .icones import dessiner
+from .systeme import touche as nom_touche
 from .theme import couleurs
 
 
@@ -42,7 +43,7 @@ class Bouton(QAbstractButton):
 
     def __init__(self, texte="", icone=None, touche="", genre="nu", description="", teinte=None):
         super().__init__()
-        self.icone, self.touche, self.genre = icone, touche, genre
+        self.icone, self.touche, self.genre = icone, nom_touche(touche), genre
         self.teinte = teinte  # couleur du thème pour l'icône, sinon celle du texte
         self.repliable = False  # texte et touche, ou icône seule si la place manque
         self.compact = False
@@ -267,7 +268,7 @@ class BarreOnglets(QTabBar):
             self.addTab(m.page.replace("&", "&&") if m else "Flux")
             if m:
                 self.setTabToolTip(i, f"{m.page}, par {m.auteur}")
-                croix = Bouton("", "fermer", description="Fermer l'onglet (Ctrl+W)")
+                croix = Bouton("", "fermer", description=nom_touche("Fermer l'onglet (Ctrl+W)"))
                 croix.setFixedSize(22, 22)
                 croix.setFocusPolicy(Qt.FocusPolicy.NoFocus)
                 croix.clicked.connect(lambda _=False, m=m: self.ferme.emit(m))
