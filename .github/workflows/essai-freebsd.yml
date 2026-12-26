@@ -1,0 +1,46 @@
+# À lancer à la main : tests et ouverture du code sous FreeBSD, dans une machine virtuelle.
+name: Essai FreeBSD
+run-name: Essai FreeBSD ${{ inputs.version }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version de FreeBSD
+        default: "15.1"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  ouvrir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: vmactions/freebsd-vm@v1
+        with:
+          release: ${{ inputs.version }}
+          copyback: false
+          prepare: |
+            pkg install -y git py312-pyside6 py312-keyring py312-tkinter py312-pytest xorg-vfbserver
+          run: |
+            set -e
+            freebsd-version
+            python3.12 installateur/tester.py
+            echo "Ouverture dans une vraie fenêtre"
+            Xvfb :7 -screen 0 1600x1000x24 &
+            export DISPLAY=:7 QT_QPA_PLATFORM=xcb
+            sleep 3
+            ./vigie.sh --demo &
+            vigie=$!
+            sleep 40
+            cat .venv/demarrage.log
+            pgrep -fl "vigie --demo"
+            pkill -f "vigie --demo"
+            wait $vigie || true
+            ./vigie.sh --menu
+            python3.12 -c "from vigie.maj import derniere_version; print('GitHub :', derniere_version())"

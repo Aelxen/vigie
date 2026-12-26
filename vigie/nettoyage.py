@@ -5,7 +5,7 @@ from html import escape
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QHBoxLayout, QScrollArea, QTextBrowser, QVBoxLayout, QWidget
 
-from . import source
+from . import mots, source
 from .composants import Bouton, Case, etiquette
 from .dialogues import Dialogue
 from .diff import en_html
@@ -153,7 +153,8 @@ class DialogueNettoyage(Dialogue):
         elif serie and serie.nombre > 1:
             avis = f"{serie.nombre} modifications à la suite, annulées ensemble." if page.case else ""
         tete = f'<p style="color:{self.c["moyen"]}">{escape(avis)}</p>' if avis else ""
-        self.texte.setHtml(tete + en_html(dossier.lignes, self.c, False))
+        self.texte.setHtml(tete + en_html(
+            dossier.lignes, self.c, False, mots.releves(dossier.lignes)))
 
     def _ecrire(self, texte):
         self.texte.setHtml(f'<p style="color:{self.c["discret"]}">{escape(texte)}</p>')

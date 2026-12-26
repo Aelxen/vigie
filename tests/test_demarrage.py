@@ -108,3 +108,16 @@ def test_ajout_au_menu(tmp_path):
     fiche = (tmp_path / "applications" / "vigie.desktop").read_text("utf-8")
     assert f'Exec="{tmp_path}/100%% à moi \\\\$HOME/vigie.sh"' in fiche
     assert f"Icon={dossier}/vigie/vigie.png" in fiche
+
+
+def test_freebsd_sans_pip(pyw, monkeypatch):
+    """PySide6 y vient des paquets du système : rien n'est installé par Vigie."""
+    faux_python(pyw)
+    python = str(pyw.executable("python"))
+    monkeypatch.setattr(pyw, "FREEBSD", True)
+    monkeypatch.setattr(sys, "executable", python)
+    pyw.Demarrage(lambda *m: None).executer()
+    assert appels(pyw) == ["import PySide6.QtWidgets, keyring", "vigie"]
+    Path(python).write_text("#!/bin/sh\nexit 1\n")
+    with pytest.raises(pyw.Echec, match=r"sudo pkg install py3\d+-pyside6 py3\d+-keyring"):
+        pyw.Demarrage(lambda *m: None).executer()

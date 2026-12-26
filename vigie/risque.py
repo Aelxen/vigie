@@ -7,7 +7,7 @@ que sur ce que l'interface peut expliquer en une ligne.
 
 from dataclasses import dataclass
 
-from . import seuils
+from . import mots, seuils
 
 
 @dataclass(frozen=True)
@@ -48,6 +48,10 @@ def evaluer(m, auteur=None):
         correctifs.append(("Plus de la moitié de la page retirée", 10))
     if m.balises & {"suppression de section", "suppression de références"}:
         correctifs.append(("Section ou références supprimées", 5))
+    if m.mots and mots.points():
+        s = "s" if len(m.mots) > 1 else ""
+        suite = "…" if len(m.mots) > 3 else ""
+        correctifs.append((f"Mot{s} surveillé{s} : {', '.join(m.mots[:3])}{suite}", mots.points()))
     if m.est_retour:
         correctifs.append(("Retour à une version antérieure", -15))
     if auteur is not None:

@@ -5,7 +5,8 @@ import os
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
-from .filtres import COMPTES, COMPTES_ORIGINE, CREATIONS, EDITIONS_MAX
+from .filtres import COMPTES, COMPTES_ORIGINE, CREATIONS, EDITIONS_MAX, verifier_profils
+from .mots import POINTS, POINTS_ORIGINE, nettoyer
 from .seuils import Seuils
 from .systeme import MACOS
 
@@ -63,6 +64,9 @@ class Reglages:
     alerte_comptes: int = Seuils.comptes
     alerte_retours: int = Seuils.retours
     alerte_jours: int = Seuils.jours
+    mots: list = field(default_factory=list)  # mots surveillés, voir mots.py
+    points_mots: int = POINTS_ORIGINE  # ajoutés au score quand le diff en contient
+    profils: list = field(default_factory=list)  # filtres enregistrés, voir filtres.py
     caches: list = field(default_factory=list)  # messages de Vigie à ne plus proposer
     raccourcis: dict = field(default_factory=dict)  # touches changées, voir raccourcis.py
 
@@ -79,6 +83,10 @@ class Reglages:
         if self.score_min not in (0, self.seuil_moyen, self.seuil_eleve):
             self.score_min = 0
         self.caches = sorted({x for x in self.caches if isinstance(x, str)})
+        self.mots = nettoyer(self.mots)
+        if self.points_mots not in POINTS:
+            self.points_mots = POINTS_ORIGINE
+        self.profils = verifier_profils(self.profils)
         self.comptes = [cle for cle, _ in COMPTES if cle in self.comptes]
         if self.creations not in (cle for _, cle in CREATIONS):
             self.creations = "avec"

@@ -2,8 +2,12 @@
 
 Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2.0.0 pour un changement qui modifie les habitudes ou les réglages.
 
-## 1.18.1
+## 1.19.0
 
+- **Mots à surveiller** : donne ta liste dans Configuration > Mots. Vigie les surligne quand une modification les ajoute, et relève son score, de 20 points au départ. Majuscules et accents ne comptent pas, et une étoile remplace la suite : « vend* » trouve « vendeur ».
+- **Pages à ne plus proposer** : un clic droit sur une ligne, ou le menu Page, masque une page comme on masque déjà un compte. Configuration > Masqués réunit les deux listes, avec un bouton pour les bacs à sable. L'étoile y marche aussi.
+- **Profils de filtres** : dans « Filtres », donne un nom à tes choix, « Nouvelles pages » par exemple. Un bouton au-dessus de la liste les remet en un clic ; un second clic revient aux filtres d'origine.
+- **FreeBSD** : Vigie se lance depuis son code, avec les paquets du système. Le guide donne les commandes.
 - **Moins d'étiquettes au-dessus du diff** : les balises de Wikipédia y sont en français, et celles qui répètent la même chose sont réunies. « ios app edit », « mobile app edit » et « mobile edit » deviennent « Application iPhone ». Celles qui ne disent que l'éditeur utilisé sont cachées ; le survol du résumé les donne toutes.
 - **Messages qui s'effacent seuls** : les messages en bas du diff, erreurs comprises, disparaissent après 15 secondes au plus. La souris posée dessus les retient. Les actions manquées restent dans « Mes actions ».
 - **Moins d'attente entre deux modifications** : un diff déjà en train de se charger d'avance n'est plus redemandé depuis le début quand tu y arrives, et l'aperçu des nouvelles pages est aussi préparé d'avance. Vigie continue de préparer la suite pendant cinq minutes sur une même modification, au lieu de deux.

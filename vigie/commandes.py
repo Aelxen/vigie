@@ -14,7 +14,7 @@ TEINTES = {
     "accueillir": "direct", "suivre_compte": "info", "suivre_page": "info",
     "relue": "direct", "onglet": "info", "nouvel_onglet": "info",
     "revoquer": "orange", "avertir": "eleve", "motiver": "violet",
-    "discussion": "turquoise", "contributions": "turquoise", "ignorer": "moyen", "masquer": "moyen",
+    "discussion": "turquoise", "contributions": "turquoise", "ignorer": "moyen", "masquer": "moyen", "masquer_page": "moyen",
     "nettoyer": "orange", "bloquer": "eleve", "supprimer": "eleve", "brouillon": "orange",
     "proteger": "violet",
     "filtres": "info",

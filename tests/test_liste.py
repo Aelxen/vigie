@@ -135,7 +135,7 @@ def test_bouton_masquer(f):  # noqa: F811
     assert nom in b.toolTip() and "même après la fermeture" in b.toolTip()
     b.click()
     assert f.courante.auteur != nom and nom not in {m.auteur for m in f.modele.lignes}
-    assert "Configuration > Comptes masqués" in f.annonce.texte.text()
+    assert "Configuration > Masqués" in f.annonce.texte.text()
     assert Suivis.charger().masques == {nom}
     f.annonce.bouton.click()
     assert nom in {m.auteur for m in f.modele.lignes} and not Suivis.charger().masques

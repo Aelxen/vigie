@@ -6,7 +6,7 @@ from PySide6.QtCore import QRect, Qt, QTimer
 from PySide6.QtGui import QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QApplication, QMainWindow
 
-from . import messages, seuils, source
+from . import messages, mots, seuils, source
 from .assistance import Assistance
 from .attente import FileAttente
 from .disposition import Disposition
@@ -43,6 +43,7 @@ class Fenetre(Disposition, Flux, Gestes, Lecture, Veille, Assistance, QMainWindo
         super().__init__()
         self.client, self.reglages, self.demo = client, reglages, demo
         seuils.regler(reglages.seuils())
+        mots.regler(reglages.mots, reglages.points_mots)
         if reglages.ouvrir_en_essai:
             reglages.essai = True
         self.file = FileAttente()
@@ -84,6 +85,9 @@ class Fenetre(Disposition, Flux, Gestes, Lecture, Veille, Assistance, QMainWindo
         self.pause = False
         self._flux_occupe = self._auteurs_occupe = False
         self._scores_encours = 0
+        self._mots_occupe = False
+        self._mots_reprise = 0.0
+        self._mots_lus = set()  # diffs où les mots surveillés ont été cherchés
         self._precharge_occupee = False
         self._precharge_cible = None  # modification en cours de chargement d'avance
         self._precharge_reprise = 0.0  # après un refus, on patiente

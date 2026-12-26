@@ -47,7 +47,8 @@ def proteger():
             import resource
             _, plafond = resource.getrlimit(resource.RLIMIT_CORE)
             # Avec 0, Linux donnerait encore la mémoire à Apport ; 1 lui dit de ne pas le faire.
-            limite = 1 if plafond == resource.RLIM_INFINITY else min(1, plafond)
+            voulue = 0 if sys.platform.startswith("freebsd") else 1
+            limite = voulue if plafond == resource.RLIM_INFINITY else min(voulue, plafond)
             resource.setrlimit(resource.RLIMIT_CORE, (limite, plafond))
     except (AttributeError, ImportError, OSError, ValueError) as e:
         logging.warning("Copie de la mémoire non désactivée : %s", e)

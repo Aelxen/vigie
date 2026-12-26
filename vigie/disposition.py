@@ -41,10 +41,12 @@ from .composants import (
     Segments,
     cadre,
     etiquette,
+    vider,
 )
 from .console import Console
 from .direct import SOURCES
 from .droits import Action, choisir_action
+from .filtres import composer_profil, filtres_du_profil, profil_actif
 from .icones import dessiner
 from .liste import DessinLigne, Liste, ModeleListe
 from .modele import AUTEUR_MASQUE
@@ -52,6 +54,7 @@ from .moderation import est_creation, refus_brouillon
 from .outils import DialogueFiltres
 from .panneaux import Atelier
 from .raccourcis import avec
+from .reglages import Reglages
 from .systeme import MACOS
 from .theme import accorder, feuille
 from .volet import Volet
@@ -233,6 +236,8 @@ class Disposition:
             ("discussion", "Ouvrir sa discussion", self._action("T"), "T", "discussion"),
             ("ignorer", "Ignorer jusqu'à la fermeture", self._action("I"), "I", "ignorer"),
             ("masquer", "Masquer ce compte", lambda: self._masquer(self.courante), "", "ignorer"),
+            ("masquer_page", "Masquer cette page",
+             lambda: self._masquer(self.courante, "pages_masquees"), "", "ignorer"),
             ("nettoyer", "Nettoyer ses modifications…",
              lambda: self._nettoyer(self.courante), "", "vider"),
             ("bloquer", "Bloquer", self._action("B"), "B", "bloquer"),
@@ -298,7 +303,7 @@ class Disposition:
              "suivis",
              *(() if self.demo else (sources,)))
         menu("&Modification", "revoquer", "avertir", motifs, "annuler_dernier", None, "apercu", None, "diff", "recharger")
-        menu("&Page", "article", "historique", None, "suivre_page", "brouillon", "proteger", "supprimer")
+        menu("&Page", "article", "historique", None, "suivre_page", "masquer_page", "brouillon", "proteger", "supprimer")
         menu("&Contributeur", "contributions", "discussion", None, "message", "accueillir", None,
              "suivre_compte", "ignorer", "masquer", "bloquer", "nettoyer")
         menu("&Affichage", "cote_a_cote", "apercu_page", "reunir", None, "console", "libelles", "sombre", None,
@@ -432,6 +437,7 @@ class Disposition:
             and refus_brouillon(m, dossier.versions) is None,
             bloquer=agir and compte and m.auteur != operateur.nom,
             contributions=compte, discussion=compte, suivre_compte=compte, suivre_page=m, masquer=compte,
+            masquer_page=m,
             message=agir and compte and m.auteur != operateur.nom,
             nettoyer=agir and compte and m.auteur != operateur.nom,
             accueillir=agir and compte and m.auteur != operateur.nom,
@@ -443,6 +449,8 @@ class Disposition:
                  else "Suivre cette page")
         masque = bool(m) and m.auteur in suivis.masques
         c.nommer("masquer", "Réafficher ce compte" if masque else "Masquer ce compte")
+        c.nommer("masquer_page", "Réafficher cette page" if m and m.page in suivis.pages_masquees
+                 else "Masquer cette page")
         self.bouton_masquer.changer("Réafficher ce compte" if masque else "Masquer ce compte")
         self.bouton_masquer.setEnabled(bool(compte))
         self.bouton_masquer.setToolTip(
@@ -478,6 +486,13 @@ class Disposition:
                                    True: "Les modifications les plus suspectes d'abord",
                                    False: "Les modifications les plus récentes d'abord"}))
         v.addLayout(tri)
+
+        self.barre_profils, zone = cadre("transparent", (14, 0, 14, 0), 0)
+        self.profils = Flot(4)
+        zone.addLayout(self.profils)
+        v.addWidget(self.barre_profils)
+        self._profils_montres = None
+        self._montrer_profils()
 
         self.modele = ModeleListe(self.file, self)
         self.vue = Liste()
@@ -719,6 +734,8 @@ class Disposition:
                 self.annonce.montrer("La nouvelle taille s'appliquera à la prochaine ouverture.")
         seuils.regler(r.seuils())
         messages.regler_caches(r.caches)
+        self._regler_mots()
+        self._montrer_profils()
         self.dessin.fonds = r.fonds
         self._actualiser_commandes()
         self._regler_reunion()
@@ -802,11 +819,40 @@ class Disposition:
         self._proposer(self.bouton_source, self._choix_sources())
 
     def _regler(self, champ, valeur):
-        setattr(self.reglages, champ, valeur)
+        self._regler_tous({champ: valeur})
+
+    def _regler_tous(self, valeurs):
+        for champ, valeur in valeurs.items():
+            setattr(self.reglages, champ, valeur)
         self.reglages.enregistrer()
         self.file.robots = "robot" in self.reglages.comptes
+        self._montrer_profils()
         self._actualiser_liste()
         self.vue.scrollToTop()
+
+    def _montrer_profils(self):
+        """Un bouton par profil de filtres, celui en service mis en avant."""
+        r = self.reglages
+        actif = profil_actif(r)
+        etat = [(p["nom"], p is actif) for p in r.profils]
+        if etat == self._profils_montres:
+            return
+        self._profils_montres = etat
+        vider(self.profils)
+        for p in r.profils:
+            nom, choisi = p["nom"], p is actif
+            b = Bouton(nom, genre="info" if choisi else "secondaire", description=(
+                f"Quitter «\u00a0{nom}\u00a0» et revenir aux filtres d'origine" if choisi
+                else f"Passer aux filtres «\u00a0{nom}\u00a0»"))
+            b.clicked.connect(lambda _=False, p=p: self._basculer_profil(p))
+            self.profils.addWidget(b)
+        self.barre_profils.setVisible(bool(etat))
+
+    def _basculer_profil(self, profil):
+        r = self.reglages
+        if profil_actif(r) == profil:
+            profil = composer_profil("", Reglages())
+        self._regler_tous(filtres_du_profil(profil, r))
 
     def _choisir_vue(self, vue):
         """`vue` : diff côte à côte (True), unifié (False), ou « apercu »."""

@@ -6,7 +6,7 @@ from html import escape
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QTextLength, QTextTable
 
-from . import balises, genres, journal, raccourcis, source
+from . import balises, genres, journal, mots, raccourcis, source
 from .api import LimiteAtteinte
 from .composants import Puce, vider
 from .diff import en_html
@@ -14,6 +14,7 @@ from .liste import ModeleListe, ecart, il_y_a
 from .modele import AUTEUR_MASQUE, lire_date, retour_apres, retour_juste_avant
 from .raccourcis import avec
 from .rendu import habiller
+from .suivis import Suivis
 from .volet import VERSIONS_MONTREES
 
 ONGLETS_MAX = 12
@@ -77,6 +78,9 @@ class Lecture:
             nom = m.auteur.replace("&", "&&")
             menu.addAction(f"Masquer «\u00a0{nom}\u00a0»").triggered.connect(
                 lambda: self._masquer(m))
+        page = m.page.replace("&", "&&")
+        menu.addAction(f"Masquer la page «\u00a0{page}\u00a0»").triggered.connect(
+            lambda: self._masquer(m, "pages_masquees"))
         menu.exec(self.vue.viewport().mapToGlobal(point))
         menu.deleteLater()
 
@@ -214,32 +218,40 @@ class Lecture:
         self.file.ignorer(self.courante.auteur)
         self._quitter_puis(rang)
 
-    def _masquer(self, m):
-        """Ne montre plus le compte de `m`, même après la fermeture, ou le réaffiche."""
-        if not m or m.auteur == AUTEUR_MASQUE:
+    def _masquer(self, m, genre="masques"):
+        """Ne montre plus le compte ou la page de `m`, même après la fermeture, ou les réaffiche."""
+        page = genre == "pages_masquees"
+        nom = m and (m.page if page else m.auteur)
+        if not nom or nom == AUTEUR_MASQUE:
             return
-        nom = m.auteur
-        suivi = nom in self.file.suivis.comptes
-        if nom in self.file.suivis.masques:
-            self._changer_suivi("masques", nom)
-            self.annonce.montrer(f"«\u00a0{nom}\u00a0» n'est plus masqué.")
+        suivis, contraire, e = self.file.suivis, Suivis.CONTRAIRES[genre], "e" if page else ""
+        le = "la" if page else "le"
+        suivi = nom in getattr(suivis, contraire)
+        if nom in getattr(suivis, genre):
+            self._changer_suivi(genre, nom)
+            self.annonce.montrer(f"«\u00a0{nom}\u00a0» n'est plus masqué{e}.")
             return
+
+        def concerne(x):
+            return x and (x.page if page else x.auteur) == nom
+
         rang = max(0, self.modele.rang(self.courante.revid)) if self.courante else 0
-        self._changer_suivi("masques", nom)
-        for onglet in [x for x in self.onglets if x.auteur == nom]:
+        self._changer_suivi(genre, nom)
+        for onglet in [x for x in self.onglets if concerne(x)]:
             self._fermer_onglet(onglet)
-        if self.courante and self.courante.auteur == nom:
+        if concerne(self.courante):
             self._quitter_puis(rang)
 
         def reafficher():
-            if nom in self.file.suivis.masques:
-                self._changer_suivi("masques", nom)
-            if suivi and nom not in self.file.suivis.comptes:
-                self._changer_suivi("comptes", nom)
+            if nom in getattr(self.file.suivis, genre):
+                self._changer_suivi(genre, nom)
+            if suivi and nom not in getattr(self.file.suivis, contraire):
+                self._changer_suivi(contraire, nom)
 
         self.annonce.montrer(
-            f"«\u00a0{nom}\u00a0» est masqué{', et tu ne le suis plus' if suivi else ''}. Tu peux le "
-            "réafficher dans Configuration > Comptes masqués.", "Annuler", reafficher, durable=True)
+            f"«\u00a0{nom}\u00a0» est masqué{e}"
+            f"{f', et tu ne {le} suis plus' if suivi else ''}. "
+            f"Tu peux {le} réafficher dans Configuration > Masqués.", "Annuler", reafficher, durable=True)
 
     # --- modification affichée ------------------------------------------------
 
@@ -468,6 +480,7 @@ class Lecture:
 
     def _garder(self, m, dossier):
         self.dossiers[m.revid] = (time.monotonic(), dossier)
+        self._noter_mots(m, dossier.lignes)
         creation = not m.parent if dossier.seule else (
             dossier.serie.base == 0 if dossier.serie else m.creation)
         if m.creation != creation:
@@ -550,7 +563,8 @@ class Lecture:
         elif self.dossier_affiche:
             position = self.texte.verticalScrollBar().value()
             self.texte.setHtml(
-                en_html(self.dossier_affiche.lignes, self.c, self.reglages.cote_a_cote)
+                en_html(self.dossier_affiche.lignes, self.c, self.reglages.cote_a_cote,
+                        mots.releves(self.dossier_affiche.lignes))
             )
             self._equilibrer_colonnes()
             # Une fois la barre de défilement apparue, la place a pu changer.

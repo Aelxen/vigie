@@ -84,6 +84,7 @@ class FileAttente:
                 # est conservé, sinon une retouche anodine cacherait la première.
                 nouvelle.ores = _pire(ancienne.ores, nouvelle.ores)
                 nouvelle.revocation = _pire(ancienne.revocation, nouvelle.revocation)
+                nouvelle.mots = nouvelle.mots or ancienne.mots  # en attendant de relire le diff
                 nouvelle.creation = nouvelle.creation or ancienne.creation
                 nouvelle.absorbees = [*ancienne.absorbees, ancienne]
                 ancienne.absorbees = []
@@ -197,6 +198,21 @@ class FileAttente:
         if m:
             m.revocation = _pire(m.revocation, probabilite)
             self._risques.pop(revid, None)
+
+    def noter_mots(self, m, trouves):
+        """Garde les mots surveillés du diff de `m` ; vrai si le score a changé."""
+        if m.mots == trouves:
+            return False
+        m.mots = trouves
+        self._risques.pop(m.revid, None)
+        return True
+
+    def oublier_mots(self):
+        """La liste des mots a changé : les diffs seront relus."""
+        for m in [*self.modifications.values(), *self.de_cote.values()]:
+            for x in [m, *m.absorbees]:
+                x.mots = ()
+        self._risques.clear()
 
     def actualiser(self, revisions, disparues=()):
         """Applique les balises et scores relus ; retire ce qui est déjà réglé."""

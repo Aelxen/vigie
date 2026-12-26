@@ -1,10 +1,11 @@
 """Arrivée des modifications : sources, scores, relectures et liste."""
 
 import time
+from dataclasses import replace
 
 from PySide6.QtCore import QItemSelectionModel
 
-from . import journal, source
+from . import journal, mots, source
 from .api import LimiteAtteinte
 from .direct import SOURCES
 from .filtres import Filtres
@@ -175,6 +176,7 @@ class Flux:
             )
         if not self.client.identifie:
             return
+        self._chercher_mots()
         while self._scores_encours < 2 and (revid := self._prochain_score()):
             self._scores_encours += 1
             self.executeur.lancer(
@@ -183,6 +185,64 @@ class Flux:
                 lambda e, r=revid: self._score_en_echec(r, e),
                 priorite=-1,
             )
+
+    # --- mots surveillés ------------------------------------------------------
+
+    def _chercher_mots(self):
+        """Lit d'avance les diffs de la liste, un à la fois, pour y chercher les mots surveillés."""
+        if (not mots.liste() or not self.client.connecte or self._mots_occupe
+                or time.monotonic() < self._mots_reprise):
+            return
+        # Un mot peut faire passer une modification au-dessus du score demandé.
+        filtres = replace(Filtres.depuis(self.reglages), score_min=0)
+        m = next((x for x in self.file.visibles(filtres=filtres)
+                  if x.revid not in self._mots_lus), None)
+        if m is None:
+            return
+        self._mots_occupe = True
+        base = min((x.parent for x in (m, *m.absorbees)), default=0)
+        cherches = mots.liste()
+
+        def recevoir(lignes):
+            self._mots_occupe = False
+            if mots.liste() == cherches and self._noter_mots(m, lignes):
+                self._actualiser_liste()
+            self._chercher_mots()
+
+        def echec(erreur):
+            self._mots_occupe = False
+            if isinstance(erreur, LimiteAtteinte):
+                self._mots_reprise = time.monotonic() + erreur.attente
+            else:  # page supprimée entre-temps, par exemple
+                self._mots_lus.add(m.revid)
+                self._chercher_mots()
+
+        self.executeur.lancer(lambda: source.diff(self.client, base, m.revid, fond=True),
+                              recevoir, echec, priorite=-2)
+
+    def _noter_mots(self, m, lignes):
+        """Retient les mots surveillés d'un diff qui vient d'être lu."""
+        if not mots.liste():
+            return False
+        self._mots_lus.add(m.revid)
+        trouves = mots.releves(lignes)
+        change = self.file.noter_mots(m, trouves)
+        if change and trouves:
+            journal.noter("Mots", f"« {m.page} » : {', '.join(trouves)}", "moyen")
+        return change
+
+    def _regler_mots(self):
+        """Prend en compte la liste de mots des réglages."""
+        avant = mots.liste(), mots.points()
+        mots.regler(self.reglages.mots, self.reglages.points_mots)
+        if (mots.liste(), mots.points()) == avant:
+            return
+        self.file.oublier_mots()
+        self._mots_lus.clear()
+        for revid, (_, dossier) in self.dossiers.items():
+            if m := self.file.trouver(revid):
+                self._noter_mots(m, dossier.lignes)
+        self._chercher_mots()
 
     def _prochain_score(self):
         """Modification la plus suspecte dont l'auteur n'est pas de confiance."""

@@ -1,4 +1,4 @@
-"""Fenêtre de configuration : général, alertes, raccourcis, messages, comptes masqués et sauvegarde."""
+"""Fenêtre de configuration : général, alertes, mots, raccourcis, messages, masqués et sauvegarde."""
 
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -6,11 +6,11 @@ from pathlib import Path
 from PySide6.QtCore import QEvent, Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
-    QFileDialog, QGridLayout, QHBoxLayout, QLineEdit, QListWidget, QScrollArea, QStackedWidget,
-    QVBoxLayout, QWidget,
+    QFileDialog, QGridLayout, QHBoxLayout, QLineEdit, QListWidget, QPlainTextEdit, QScrollArea,
+    QStackedWidget, QVBoxLayout, QWidget,
 )
 
-from . import echange, raccourcis
+from . import echange, mots, raccourcis
 from .composants import Bouton, Case, Choix, Puce, Segments, etiquette
 from .configuration import PageMessages
 from .dialogues import Dialogue, confirmer
@@ -20,8 +20,8 @@ from .seuils import JAMAIS
 from .suivis import Suivis, normaliser
 from .systeme import touche as nom_fixe
 
-PAGES = [("Général", "general"), ("Alertes", "alertes"), ("Raccourcis", "raccourcis"),
-         ("Messages", "messages"), ("Comptes masqués", "masques"), ("Sauvegarde", "sauvegarde")]
+PAGES = [("Général", "general"), ("Alertes", "alertes"), ("Mots", "mots"),
+         ("Raccourcis", "raccourcis"), ("Messages", "messages"), ("Masqués", "masques"), ("Sauvegarde", "sauvegarde")]
 
 HAUTEUR = 480  # des pages, toutes de la même taille
 
@@ -178,6 +178,36 @@ class PageAlertes(_Page):
                 else "Le risque élevé doit commencer plus haut que le risque moyen.")
 
 
+class PageMots(_Page):
+    """Mots surveillés, un par ligne."""
+
+    def __init__(self):
+        super().__init__()
+        self.titre("Mots à surveiller", "Un mot ou une expression par ligne. Vigie les surligne "
+                   "quand une modification les ajoute, et relève son score. Majuscules et accents "
+                   "ne comptent pas.")
+        self.saisie = QPlainTextEdit(objectName="message")
+        self.saisie.setAccessibleName("Mots à surveiller")
+        self.saisie.setPlaceholderText("arnaque\ngros mot\nvend*")
+        self.saisie.setTabChangesFocus(True)
+        self.corps.addWidget(self.saisie, 1)
+        self.corps.addWidget(etiquette(
+            "Seuls les mots entiers sont trouvés. Une étoile remplace la suite : « vend* » trouve "
+            "aussi « vendeur » et « vendre ».", "discret", True))
+        self.liste("points_mots", "Points ajoutés au score", [
+            (f"+{n}" if n else "Aucun, surligner seulement", n) for n in mots.POINTS])
+        self.corps.addWidget(etiquette(
+            "Une seule fois par modification, quel que soit le nombre de mots. Pour les trouver, "
+            "Vigie lit d'avance les diffs de la liste ; il faut être connecté.", "discret", True))
+
+    def montrer(self, reglages):
+        super().montrer(reglages)
+        self.saisie.setPlainText("\n".join(reglages["mots"]))
+
+    def lire(self):
+        return {**super().lire(), "mots": mots.nettoyer(self.saisie.toPlainText().split("\n"))}
+
+
 class BoutonTouche(Bouton):
     """Montre une touche ; un clic, puis la touche pressée la remplace."""
 
@@ -303,50 +333,87 @@ class PageRaccourcis(_Page):
 
 
 class PageMasques(_Page):
-    """Comptes dont la liste ne montre jamais les modifications."""
+    """Comptes et pages dont la liste ne montre jamais les modifications."""
+
+    BACS = ("Aide:Bac à sable*", "Wikipédia:Bac à sable*")
+    TEXTES = {  # genre -> invite, liste vide, bouton de retrait, genre suivi, question
+        "masques": ("Nom du compte", "Aucun compte masqué.", "Réafficher ce compte", "comptes",
+                    "Ne plus le suivre et le masquer ?"),
+        "pages_masquees": ("Titre de la page", "Aucune page masquée.", "Réafficher cette page",
+                           "pages", "Ne plus la suivre et la masquer ?")}
 
     def __init__(self, suivis):
         super().__init__()
-        self.titre("Comptes masqués", "Leurs modifications ne s'affichent plus dans la liste. Le "
-                   "bouton « Masquer ce compte », sous le diff, en ajoute un.")
+        self.genre = "masques"
+        self.titre("Comptes et pages masqués", "Leurs modifications ne s'affichent plus dans la "
+                   "liste : comptes de confiance, bacs à sable… Un clic droit sur une ligne en "
+                   "ajoute aussi. Ce que tu suis reste toujours visible.")
+        self.segments = Segments([("Comptes", "masques"), ("Pages", "pages_masquees")],
+                                 self.genre, self.choisir)
+        self.corps.addWidget(self.segments)
         rang = QHBoxLayout()
         self.saisie = QLineEdit()
-        self.saisie.setPlaceholderText("Nom du compte")
-        self.saisie.setAccessibleName("Nom du compte à masquer")
         self.saisie.returnPressed.connect(self._ajouter)
         rang.addWidget(self.saisie, 1)
         ajout = Bouton("Masquer", genre="secondaire")
         ajout.clicked.connect(self._ajouter)
         rang.addWidget(ajout)
         self.corps.addLayout(rang)
+        self.aide = etiquette("Une étoile remplace n'importe quel texte : "
+                              "« Utilisateur:*/Brouillon* » vise tous les brouillons.",
+                              "discret", True)
+        self.corps.addWidget(self.aide)
         self.liste = QListWidget(objectName="messages")
-        self.liste.setAccessibleName("Comptes masqués")
         self.corps.addWidget(self.liste, 1)
-        self.vide = etiquette("Aucun compte masqué.", "discret")
+        self.vide = etiquette("", "discret")
         self.corps.addWidget(self.vide)
-        self.retrait = Bouton("Réafficher ce compte", "oeil", genre="secondaire")
+        rang = QHBoxLayout()
+        self.retrait = Bouton("", "oeil", genre="secondaire")
         self.retrait.clicked.connect(self._retirer)
-        self.corps.addWidget(self.retrait, 0, Qt.AlignmentFlag.AlignLeft)
+        rang.addWidget(self.retrait)
+        self.bacs = Bouton("Ajouter les bacs à sable", "plus", genre="secondaire")
+        self.bacs.clicked.connect(self._ajouter_bacs)
+        rang.addWidget(self.bacs)
+        rang.addStretch(1)
+        self.corps.addLayout(rang)
         self.poser(suivis)
+
+    def choisir(self, genre):
+        self.genre = genre
+        self.segments.choisir(genre)
+        self.poser(self.suivis)
 
     def poser(self, suivis):
         self.suivis = suivis
+        invite, vide, retrait, *_ = self.TEXTES[self.genre]
+        noms, pages = sorted(getattr(suivis, self.genre)), self.genre == "pages_masquees"
+        self.saisie.setPlaceholderText(invite)
+        self.saisie.setAccessibleName(f"{invite} à masquer")
+        self.liste.setAccessibleName("Pages masquées" if pages else "Comptes masqués")
         self.liste.clear()
-        self.liste.addItems(sorted(suivis.masques))
+        self.liste.addItems(noms)
         self.liste.setCurrentRow(0)
-        self.vide.setVisible(not suivis.masques)
-        self.retrait.setEnabled(bool(suivis.masques))
+        self.vide.setText(vide)
+        self.vide.setVisible(not noms)
+        self.retrait.changer(retrait)
+        self.retrait.setEnabled(bool(noms))
+        self.aide.setVisible(pages)
+        self.bacs.setVisible(pages and not set(self.BACS) <= suivis.pages_masquees)
 
     def _ajouter(self):
         nom = normaliser(self.saisie.text())
-        if not nom:
+        if not nom.strip("* "):  # une étoile seule cacherait tout
             return
-        if nom in self.suivis.comptes and not confirmer(
-                self.window(), f"Tu suis «\u00a0{nom}\u00a0». Ne plus le suivre et le masquer ?"):
+        *_, suivi, question = self.TEXTES[self.genre]
+        if nom in getattr(self.suivis, suivi) and not confirmer(
+                self.window(), f"Tu suis «\u00a0{nom}\u00a0». {question}"):
             return
-        if nom not in self.suivis.masques:
+        if nom not in getattr(self.suivis, self.genre):
             self._basculer(nom)
         self.saisie.clear()
+
+    def _ajouter_bacs(self):
+        self.poser(self.suivis.reunis(Suivis(pages_masquees=self.BACS)))
 
     def _retirer(self):
         if self.liste.currentItem():
@@ -354,7 +421,7 @@ class PageMasques(_Page):
 
     def _basculer(self, nom):
         suivis = self.suivis.copie()  # rien ne change avant « Enregistrer »
-        suivis.basculer("masques", nom)
+        suivis.basculer(self.genre, nom)
         self.poser(suivis)
 
 
@@ -366,9 +433,9 @@ class PageSauvegarde(_Page):
         self.titre("Copier ta configuration", "Vers un autre ordinateur, ou pour partager tes "
                    "messages. Le fichier ne contient ni nom de compte, ni mot de passe.")
         self.cases = {}
-        for cle, nom in (("reglages", "Réglages, alertes et raccourcis"),
+        for cle, nom in (("reglages", "Réglages, alertes, mots, profils de filtres et raccourcis"),
                          ("messages", "Messages et motifs"),
-                         ("suivis", "Comptes et pages suivis, comptes masqués")):
+                         ("suivis", "Comptes et pages suivis ou masqués")):
             self.cases[cle] = case = Case(nom)
             case.setChecked(cle != "suivis")
             case.toggled.connect(self._accorder)
@@ -408,12 +475,13 @@ class Configuration(Dialogue):
         super().__init__(parent, "Configuration", "Configuration")
         self.setFixedWidth(780)
         self.etat = self.depart = etat
+        self.profils = etat.reglages["profils"]  # ils se changent dans la fenêtre des filtres
         self.masques = PageMasques(etat.suivis)
         personnaliser = getattr(parent, "_personnaliser_accueil", lambda: None)
         self.messages = PageMessages(self, etat.messages, apercevoir, caches=etat.reglages["caches"])
         self.sauvegarde = PageSauvegarde(self._exporter, self._importer)
         self.reglables = {"general": PageGeneral(lambda: personnaliser(), demo),
-                          "alertes": PageAlertes(), "raccourcis": PageRaccourcis()}
+                          "alertes": PageAlertes(), "mots": PageMots(), "raccourcis": PageRaccourcis()}
         self.pages = {**self.reglables, "messages": self.messages,
                       "masques": self.masques, "sauvegarde": self.sauvegarde}
         self.segments = Segments(PAGES, page, self.ouvrir)
@@ -454,6 +522,7 @@ class Configuration(Dialogue):
     def lire(self):
         reglages = {c: v for p in self.reglables.values() for c, v in p.lire().items()}
         reglages["caches"] = sorted(self.messages.caches)
+        reglages["profils"] = self.profils
         return Etat(reglages, [replace(m) for m in self.messages.messages], self.masques.suivis)
 
     def _valider(self):
@@ -512,7 +581,10 @@ class Configuration(Dialogue):
             return
         faits = []
         if "reglages" in lu and "reglages" in voulues:
-            self._montrer(lu["reglages"])
+            r = lu["reglages"]  # un fichier sans mot ni profil n'efface pas les tiens
+            r["mots"] = r["mots"] or self.reglables["mots"].lire()["mots"]
+            self.profils = r["profils"] or self.profils
+            self._montrer(r)
             self.messages.poser_caches(lu["reglages"]["caches"])
             faits.append("les réglages")
         if "messages" in lu and "messages" in voulues:

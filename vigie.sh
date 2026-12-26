@@ -1,5 +1,5 @@
 #!/bin/sh
-# Lance Vigie sous Linux.
+# Lance Vigie sous Linux et FreeBSD.
 #   ./vigie.sh          ouvre Vigie
 #   ./vigie.sh --demo   l'ouvre avec des données inventées
 #   ./vigie.sh --menu   l'ajoute au menu des applications
@@ -27,7 +27,15 @@ FIN
   exit 0
 fi
 
-for python in python3 python3.14 python3.13 python3.12 python3.11 python3.10; do
+pythons="python3 python3.14 python3.13 python3.12 python3.11 python3.10"
+if [ "$(uname)" = FreeBSD ]; then  # PySide6 n'y est fourni que pour l'un des Python
+  for python in $pythons; do
+    if "$python" -c 'import PySide6' 2>/dev/null; then
+      exec "$python" "$ici/Vigie.pyw" "$@"
+    fi
+  done
+fi
+for python in $pythons; do
   if "$python" -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then
     exec "$python" "$ici/Vigie.pyw" "$@"
   fi

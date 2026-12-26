@@ -21,6 +21,7 @@ Tout ce que fait Vigie, en détail. Pour l'installer, voir le [README](../README
 - [Fonctionnement](#fonctionnement)
 - [Lancer le code sous Windows](#lancer-le-code-sous-windows)
 - [Lancer le code sous Linux](#lancer-le-code-sous-linux)
+- [Lancer le code sous FreeBSD](#lancer-le-code-sous-freebsd)
 - [Code](#code)
 
 ## Mises à jour et démonstration
@@ -129,11 +130,13 @@ K marque la modification affichée comme relue, puis passe à la suite. Espace p
 - Sans ce droit ou sans connexion, le bouton s'appelle « Lue » et rien n'est publié : seule Vigie s'en souvient, jusqu'à sa fermeture.
 - Un mot de passe de robot doit accorder ce droit : coche « Vérifier (patrouiller) des modifications ».
 
-### Masquer un compte
+### Masquer un compte ou une page
 
-« Masquer ce compte », sous le diff, retire ses modifications de la liste, même après la fermeture de Vigie. La même commande est dans le menu Contributeur et au clic droit sur une ligne. « Annuler » revient dessus aussitôt, et Configuration > « Comptes masqués » montre la liste complète.
+« Masquer ce compte », sous le diff, retire ses modifications de la liste, même après la fermeture de Vigie. La même commande est dans le menu Contributeur et au clic droit sur une ligne. « Annuler » revient dessus aussitôt, et Configuration > Masqués montre la liste complète. C'est aussi le moyen de ne plus voir les modifications d'un compte à qui tu fais confiance.
 
-I ignore un compte seulement jusqu'à la fermeture. Suivre un compte masqué le réaffiche, et une page suivie montre toutes ses modifications.
+Une page se masque de la même façon, par le menu Page ou un clic droit. Dans Configuration > Masqués > Pages, une étoile remplace n'importe quel texte : « Utilisateur:*/Brouillon* » vise tous les brouillons. « Ajouter les bacs à sable » masque ceux de l'aide et du projet, sous-pages comprises.
+
+I ignore un compte seulement jusqu'à la fermeture. Suivre un compte ou une page masqués les réaffiche, et une page suivie montre toutes ses modifications.
 
 ### Contributions du compte
 
@@ -278,6 +281,10 @@ Ce sont les touches d'origine : la [configuration](#configuration) permet de les
 
 Un compte ou une page que tu suis reste toujours visible. Les robots n'apparaissent qu'à partir du moment où tu coches leur case.
 
+### Profils
+
+En bas de la même fenêtre, donne un nom à tes filtres, puis « Enregistrer ». Un bouton à ce nom apparaît au-dessus de la liste : un clic remet ces filtres, un second revient à ceux d'origine. Pour changer un profil, règle les filtres et enregistre-les sous le même nom. Il y en a huit au plus.
+
 ## Vider la liste
 
 « Vider », en haut de la liste, retire d'un coup toutes les modifications qu'elle montre. « Annuler » les remet, sauf celles dépassées entre-temps. Les onglets restent ouverts, et ce que tes filtres cachaient reste en attente.
@@ -366,14 +373,15 @@ Menu Vigie > « Configuration… », ou Ctrl+,. Rien ne change avant « Enregist
 | --- | --- |
 | Général | Thème, taille de l'interface (à la prochaine ouverture), noms sous les icônes, page d'attente, réunion des modifications, fonds de la liste, source du flux, champ du motif personnalisé, retour au mode Essai à chaque ouverture, aperçu des messages, notifications |
 | Alertes | Scores à partir desquels le risque est moyen ou élevé, pages cochées d'avance après un blocage, et conditions pour proposer une protection |
+| Mots | [Mots à surveiller](#mots-à-surveiller) et points qu'ils ajoutent au score |
 | Raccourcis | Touche de chaque action |
 | Messages | [Tes messages et tes motifs](#tes-messages-et-tes-motifs) |
-| Comptes masqués | Comptes que la liste ne montre jamais |
+| Masqués | Comptes et pages que la liste ne montre jamais |
 | Sauvegarde | Export, import et dossier des fichiers de Vigie |
 
 - **Raccourcis** : clique sur une touche, puis presse la nouvelle. Suppr n'en laisse aucune, Échap renonce. Si la touche sert déjà, Vigie demande avant de la retirer à l'autre action. Les combinaisons avec Alt, les flèches, Tab et Entrée ne sont pas acceptées.
-- **Export** : le fichier contient ce que tu coches, tel que la fenêtre le montre. Il n'a ni nom de compte, ni mot de passe, ni image de la page d'attente. Tes suivis et tes comptes masqués ne sont pas cochés d'avance : ce sont des noms de comptes et de pages.
-- **Import** : les réglages remplacent les tiens, les messages, les suivis et les comptes masqués s'ajoutent. Relis les messages venus de quelqu'un d'autre avant d'enregistrer.
+- **Export** : le fichier contient ce que tu coches, tel que la fenêtre le montre. Il n'a ni nom de compte, ni mot de passe, ni image de la page d'attente. Les comptes et les pages que tu suis ou masques ne sont pas cochés d'avance : ce sont des noms de comptes et de pages.
+- **Import** : les réglages remplacent les tiens, les messages et les comptes ou pages suivis ou masqués s'ajoutent. Un fichier sans mot à surveiller ni profil de filtres garde les tiens. Relis les messages venus de quelqu'un d'autre avant d'enregistrer.
 
 ## Score
 
@@ -384,6 +392,7 @@ Le score va de 0 à 100. C'est la moyenne de deux modèles de Wikimedia, ORES (�
 | Page blanchie ou contenu remplacé | +15 |
 | Plus de la moitié de la page retirée | +10 |
 | Section ou références supprimées, selon les balises de frwiki | +5 |
+| Mot surveillé dans le texte ajouté | +20, au choix |
 | Retour à une version antérieure | −15 |
 | Compte de plus de 1 000 modifications | −10 |
 | Compte de confiance (autopatrouillé, révocateur, administrateur) | −30 |
@@ -393,6 +402,15 @@ Lift Wing compare une version à la précédente : une page tout juste créée n
 Un score passe en risque moyen à 35 et en risque élevé à 60. La [configuration](#configuration) permet de changer ces seuils.
 
 Le panneau « Score » détaille chaque score. Un score élevé signale une modification à regarder, il ne prouve pas un vandalisme.
+
+### Mots à surveiller
+
+Configuration > Mots contient ta liste, un mot ou une expression par ligne. Elle est vide au départ.
+
+- Seuls les mots entiers sont trouvés, sans tenir compte des majuscules ni des accents. Une étoile remplace la suite : « vend* » trouve « vendeur ».
+- Vigie ne regarde que le texte ajouté. Un mot retiré ou seulement déplacé ne compte pas.
+- Les points s'ajoutent une seule fois par modification. Tu choisis combien, ou aucun pour seulement surligner.
+- Pour trouver ces mots, Vigie lit d'avance les diffs de la liste, un à la fois : le score peut donc monter quelques secondes après l'arrivée d'une ligne. Il faut être connecté ; sinon, seul le diff que tu ouvres est examiné.
 
 ## Fonctionnement
 
@@ -435,6 +453,19 @@ cd vigie
 
 `python3-tk` ou `python3-tkinter` sert à la fenêtre d'avancement ; sans lui, l'avancement s'écrit dans le terminal. `./vigie.sh --menu` ajoute Vigie au menu des applications. Si tu déplaces le dossier, relance cette commande.
 
+## Lancer le code sous FreeBSD
+
+Il n'y a pas d'installateur : Vigie utilise les paquets du système. Avec un bureau X11 :
+
+```sh
+sudo pkg install git py312-pyside6 py312-keyring py312-tkinter
+git clone https://github.com/Aelxen/vigie.git
+cd vigie
+./vigie.sh
+```
+
+Si `pkg` ne trouve pas ces noms, `pkg search pyside6` donne le numéro de Python à utiliser. `./vigie.sh --menu` ajoute Vigie au menu des applications. Vigie propose ses mises à jour comme ailleurs ; PySide6 se met à jour avec `pkg`.
+
 ## Code
 
 | Fichier | Rôle |
@@ -452,7 +483,7 @@ cd vigie
 | `vigie/actions.py` | Révocation, annulation et messages |
 | `vigie/moderation.py` | Suppression, blocage et signalement |
 | `Vigie.pyw` | Démarrage : installation des composants et fenêtre d'avancement |
-| `vigie.sh` | Lancement sous Linux et ajout au menu |
+| `vigie.sh` | Lancement sous Linux et FreeBSD, et ajout au menu |
 | `vigie/plantage.py` | Rapport de plantage, sans copie de la mémoire |
 | `vigie/nouveautes.py` | Journal des versions montré dans Vigie |
 | `vigie/actes.py` | Panneau « Mes actions » |
@@ -466,7 +497,8 @@ cd vigie
 | `vigie/journal.py`, `vigie/console.py` | Activité en arrière-plan et son affichage |
 | `vigie/direct.py` | Sources en temps réel |
 | `vigie/attente.py` | File des modifications à examiner |
-| `vigie/filtres.py` | Ce que la liste montre |
+| `vigie/filtres.py` | Ce que la liste montre, et profils de filtres |
+| `vigie/mots.py` | Recherche des mots surveillés |
 | `vigie/rendu.py` | Page simplifiée pour l'aperçu |
 | `vigie/commandes.py` | Commandes communes aux menus et à la barre d'icônes |
 | `vigie/genres.py` | Types de contribution et de contributeur |
@@ -475,7 +507,7 @@ cd vigie
 | `vigie/droits.py` | Choix entre révocation et annulation |
 | `vigie/diff.py` | Lecture et affichage des diffs |
 | `vigie/outils.py` | Aperçu d'un message, filtres et suivis |
-| `vigie/suivis.py` | Comptes et pages suivis, comptes masqués |
+| `vigie/suivis.py` | Comptes et pages suivis ou masqués |
 | `installateur/` | Fabrication des installateurs, lancée par GitHub à chaque version |
 | `vigie/preferences.py` | Fenêtre de configuration |
 | `vigie/raccourcis.py`, `vigie/seuils.py` | Touches et seuils choisis par l'opérateur |

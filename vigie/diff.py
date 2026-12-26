@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from html import escape
 from html.parser import HTMLParser
 
+from . import mots
+
 
 @dataclass
 class Ligne:
@@ -77,13 +79,31 @@ def page_creee(texte):
     return [Ligne("change", None, [(t, False)]) for t in texte.split("\n") if t.strip()]
 
 
-def _morceaux(morceaux, fond, encre):
+def _decouper(morceaux, passages):
+    """Morceaux (texte, marqué, surveillé), coupés aux bords des `passages`."""
+    bords = sorted({x for debut, fin, _ in passages for x in (debut, fin)})
+    sortie, position = [], 0
+    for texte, marque in morceaux:
+        coupes = [0, *(b - position for b in bords if 0 < b - position < len(texte)), len(texte)]
+        for i, j in zip(coupes, coupes[1:]):
+            surveille = any(d <= position + i < f for d, f, _ in passages)
+            sortie.append((texte[i:j], marque, surveille))
+        position += len(texte)
+    return sortie
+
+
+def _morceaux(morceaux, fond, encre, passages=(), c=None):
     sortie = []
     # Un paragraphe entièrement marqué se lit mieux sur la seule teinte de fond.
     partiel = any(not marque and texte.strip() for texte, marque in morceaux)
-    for texte, marque in morceaux:
+    for texte, marque, surveille in _decouper(morceaux, passages):
         propre = escape(texte)
-        if marque and partiel:
+        if surveille:
+            propre = (
+                f'<span style="background-color:{c["moyen"]};color:{c["panneau"]};'
+                f'font-weight:600">{propre}</span>'
+            )
+        elif marque and partiel:
             propre = (
                 f'<span style="background-color:{fond};color:{encre};font-weight:600">'
                 f"{propre}</span>"
@@ -92,13 +112,13 @@ def _morceaux(morceaux, fond, encre):
     return "".join(sortie) or "&nbsp;"
 
 
-def en_html(lignes, c, cote_a_cote=True):
-    """`c` : couleurs du thème (voir theme.py)."""
+def en_html(lignes, c, cote_a_cote=True, surveilles=()):
+    """`c` : couleurs du thème (voir theme.py). `surveilles` : mots à faire ressortir."""
     if not lignes:
         return f'<p style="color:{c["discret"]}">Aucune différence de texte.</p>'
     largeur = "49%" if cote_a_cote else "97%"
 
-    def cellule(morceaux, cle, signe):
+    def cellule(morceaux, cle, signe, passages=()):
         """Deux colonnes : le signe, puis le texte."""
         if morceaux is None:
             return "<td></td><td></td>"
@@ -107,7 +127,7 @@ def en_html(lignes, c, cote_a_cote=True):
             encre = c["discret"]
         else:
             fond = f'bgcolor="{c[cle]}"'
-            corps = _morceaux(morceaux, c[cle + "_vif"], c[cle + "_encre"])
+            corps = _morceaux(morceaux, c[cle + "_vif"], c[cle + "_encre"], passages, c)
             encre = c["texte"]
         marge = (
             f'<td {fond} width="1%" style="padding:7px 0 7px 10px">'
@@ -121,8 +141,8 @@ def en_html(lignes, c, cote_a_cote=True):
     def avant(m):
         return cellule(m, "retrait", "−")
 
-    def apres(m):
-        return cellule(m, "ajout", "+")
+    def apres(ligne):
+        return cellule(ligne.apres, "ajout", "+", mots.ajoutes(ligne, surveilles))
 
     vide = '<td width="6" style="font-size:1pt"></td>'  # gouttière entre les deux versions
     colonnes = 5 if cote_a_cote else 2
@@ -140,7 +160,7 @@ def en_html(lignes, c, cote_a_cote=True):
             if ligne.genre == "contexte":
                 gauche, droite = cellule(ligne.avant, None, ""), cellule(ligne.apres, None, "")
             else:
-                gauche, droite = avant(ligne.avant), apres(ligne.apres)
+                gauche, droite = avant(ligne.avant), apres(ligne)
             rangs.append(f"<tr>{gauche}{vide}{droite}</tr>")
         elif ligne.genre == "contexte":
             rangs.append(f"<tr>{cellule(ligne.apres, None, '')}</tr>")
@@ -148,7 +168,7 @@ def en_html(lignes, c, cote_a_cote=True):
             if ligne.avant is not None:
                 rangs.append(f"<tr>{avant(ligne.avant)}</tr>")
             if ligne.apres is not None:
-                rangs.append(f"<tr>{apres(ligne.apres)}</tr>")
+                rangs.append(f"<tr>{apres(ligne)}</tr>")
     return (
         '<table width="100%" cellspacing="0" cellpadding="0" border="0">'
         + "".join(rangs) + "</table>"

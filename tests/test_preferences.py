@@ -9,7 +9,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QDialog
 from test_onglets import attendre, f, prete  # noqa: F401
 
-from vigie import echange, raccourcis, seuils
+from vigie import echange, mots, raccourcis, seuils
 from vigie.__main__ import regler_taille
 from vigie.fenetre import Fenetre
 from vigie.messages import Personnel
@@ -27,6 +27,7 @@ def origine():
     yield
     raccourcis.regler({})
     seuils.regler(seuils.Seuils())
+    mots.regler([], mots.POINTS_ORIGINE)
 
 
 def boite(f, page="general"):  # noqa: F811
@@ -63,7 +64,7 @@ def test_ouverte_puis_fermee_ne_change_rien(f):  # noqa: F811
     for page in d.pages:
         d.ouvrir(page)
         assert d.pile.currentWidget() is d.pages[page]
-        assert d.origine.isVisible() == (page in ("general", "alertes", "raccourcis"))
+        assert d.origine.isVisible() == (page in ("general", "alertes", "mots", "raccourcis"))
     d.reject()  # sans question
     assert not d.isVisible()
 

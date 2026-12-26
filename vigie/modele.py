@@ -84,6 +84,7 @@ class Modification:
     balises: frozenset = field(default_factory=frozenset)
     ores: float | None = None
     revocation: float | None = None
+    mots: tuple = ()  # mots surveillés que le diff ajoute
     relue: bool = False  # marquée comme relue pendant cette session
     supprimee: bool = False  # la page n'existe plus
     recouverte: bool = False  # un autre compte a modifié la page depuis

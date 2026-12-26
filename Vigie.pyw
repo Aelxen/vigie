@@ -21,6 +21,7 @@ RACINE = Path(__file__).resolve().parent
 VENV = RACINE / ".venv"
 JOURNAL = VENV / "demarrage.log"
 WINDOWS = sys.platform == "win32"
+FREEBSD = sys.platform.startswith("freebsd")  # PySide6 n'y existe qu'en paquet du système
 PYTHON = "https://www.python.org/downloads/"
 SANS_CONSOLE = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
@@ -45,6 +46,8 @@ def version():
 
 
 def executable(nom):
+    if FREEBSD:
+        return Path(sys.executable)
     return VENV / ("Scripts" if WINDOWS else "bin") / (nom + (".exe" if WINDOWS else ""))
 
 
@@ -58,6 +61,12 @@ QT_INCOMPLET = [
                    "« sudo apt install libxcb-cursor0 » dans un terminal ; sous Fedora, "
                    "« sudo dnf install xcb-util-cursor »."),
 ]
+
+
+def paquets_freebsd():
+    """Commande qui installe ce dont Vigie a besoin, pour le Python en cours."""
+    py = f"py{sys.version_info[0]}{sys.version_info[1]}"
+    return f"sudo pkg install {py}-pyside6 {py}-keyring {py}-tkinter"
 
 
 def expliquer(sortie, causes):
@@ -75,7 +84,9 @@ class Demarrage:
     def executer(self):
         if sys.version_info < (3, 10):
             raise Echec("Vigie a besoin de Python 3.10 ou plus récent.", PYTHON)
-        if not self._a_jour():
+        if FREEBSD:
+            self._verifier_composants()
+        elif not self._a_jour():
             self._installer()
         self._ouvrir()
 
@@ -83,6 +94,13 @@ class Demarrage:
         self.annule = True
         if self.processus and self.processus.poll() is None:
             self.processus.kill()
+
+    def _verifier_composants(self):
+        self.dire("Vérification des composants", "")
+        VENV.mkdir(exist_ok=True)  # pour le journal
+        self._suivre([sys.executable, "-c", "import PySide6.QtWidgets, keyring"],
+                     f"Il manque des composants. Dans un terminal, lance "
+                     f"« {paquets_freebsd()} », puis rouvre Vigie.")
 
     def _a_jour(self):
         try:

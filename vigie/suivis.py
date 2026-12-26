@@ -1,7 +1,9 @@
-"""Comptes et pages suivis, comptes masqués : gardés d'une session à l'autre."""
+"""Comptes et pages suivis ou masqués : gardés d'une session à l'autre."""
 
 import json
 import logging
+import re
+from functools import lru_cache
 
 from .reglages import dossier
 
@@ -12,12 +14,25 @@ def normaliser(nom):
     return nom[:1].upper() + nom[1:]
 
 
-class Suivis:
-    GENRES = ("comptes", "pages", "masques")
+@lru_cache(maxsize=512)
+def _motif(titre):
+    return re.compile(".*".join(map(re.escape, titre.split("*"))))
 
-    def __init__(self, comptes=(), pages=(), masques=()):
+
+def convient(titre, page):
+    """`titre` peut contenir des étoiles, chacune valant n'importe quel texte."""
+    return bool(_motif(titre).fullmatch(page)) if "*" in titre else titre == page
+
+
+class Suivis:
+    GENRES = ("comptes", "pages", "masques", "pages_masquees")
+    CONTRAIRES = {"comptes": "masques", "masques": "comptes",
+                  "pages": "pages_masquees", "pages_masquees": "pages"}
+
+    def __init__(self, comptes=(), pages=(), masques=(), pages_masquees=()):
         self.comptes, self.pages = set(comptes), set(pages)
         self.masques = set(masques) - self.comptes  # suivre l'emporte sur masquer
+        self.pages_masquees = set(pages_masquees) - self.pages
 
     def __eq__(self, autre):
         return isinstance(autre, Suivis) and all(
@@ -33,14 +48,17 @@ class Suivis:
         return m.auteur in self.comptes or m.page in self.pages
 
     def masque(self, m):
-        return m.auteur in self.masques and not self.suit(m)
+        return (m.auteur in self.masques or self.page_masquee(m.page)) and not self.suit(m)
+
+    def page_masquee(self, page):
+        return any(convient(titre, page) for titre in self.pages_masquees)
 
     def basculer(self, genre, nom):
         """Suit ou masque `nom`, ou cesse de le faire ; renvoie le nouvel état."""
         noms = getattr(self, genre)
         noms ^= {nom}
-        if nom in noms and genre != "pages":  # suivi ou masqué, jamais les deux
-            (self.masques if genre == "comptes" else self.comptes).discard(nom)
+        if nom in noms:  # suivi ou masqué, jamais les deux
+            getattr(self, self.CONTRAIRES[genre]).discard(nom)
         return nom in noms
 
     def enregistrer(self):
@@ -56,7 +74,7 @@ class Suivis:
     def charger(cls):
         try:
             donnees = json.loads((dossier() / "suivis.json").read_text("utf-8"))
-            # Les comptes masqués manquent dans les fichiers d'avant la 1.18.0.
+            # Les comptes masqués manquent avant la 1.18.0, les pages masquées avant la 1.19.0.
             return cls(*([str(n) for n in donnees.get(g, ())] for g in cls.GENRES))
         except FileNotFoundError:
             pass

@@ -8,8 +8,9 @@ import json
 from dataclasses import asdict, fields
 from pathlib import Path
 
-from . import VERSION, raccourcis
+from . import VERSION, mots, raccourcis
 from .direct import SOURCES
+from .filtres import verifier_profils
 from .messages import PAR_CLE, Personnel
 from .reglages import SEUILS, TAILLES, Reglages, lire_seuils
 from .suivis import Suivis, normaliser
@@ -19,7 +20,7 @@ TAILLE_MAX = 2_000_000  # octets
 # Les seuls réglages échangés, et les seuls que montre la fenêtre de configuration.
 CHAMPS = ("theme", "taille", "source", "apercu", "notifications", "libelles", "ouvrir_en_essai",
           "reunir", "fonds", "champ_motif",
-          *SEUILS, "caches", "raccourcis")
+          *SEUILS, "mots", "points_mots", "profils", "caches", "raccourcis")
 PARTIES = ("reglages", "messages", "suivis")
 
 
@@ -54,6 +55,10 @@ def verifier_reglages(lus):
         r["source"] = "api"
     if not lire_seuils(r).valides():
         r.update({c: getattr(Reglages, c) for c in SEUILS})
+    r["mots"] = mots.nettoyer(r["mots"])
+    if r["points_mots"] not in mots.POINTS:
+        r["points_mots"] = mots.POINTS_ORIGINE
+    r["profils"] = verifier_profils(r["profils"])
     r["caches"] = sorted({x for x in r["caches"] if isinstance(x, str)})
     r["raccourcis"] = raccourcis.differences(raccourcis.completer(r["raccourcis"]))
     return r

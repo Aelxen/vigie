@@ -10,7 +10,10 @@ from PySide6.QtWidgets import (
 from . import seuils, source
 from .composants import Bouton, Case, Choix, Segments, etiquette
 from .dialogues import Dialogue
-from .filtres import COMPTES, CREATIONS, EDITIONS, EDITIONS_MAX, Filtres
+from .filtres import (
+    COMPTES, CREATIONS, EDITIONS, EDITIONS_MAX, NOM_MAX, PROFILS_MAX, Filtres, composer_profil,
+    filtres_du_profil, nommer_profil, profil_actif,
+)
 from .liste import nombre
 from .suivis import normaliser
 
@@ -118,6 +121,34 @@ class DialogueFiltres(Dialogue):
         self.saisie.setPlaceholderText("Nombre de contributions au plus")
         self.saisie.setAccessibleName("Nombre de contributions au plus")
         self.corps.addWidget(self.saisie)
+        self.corps.addSpacing(4)
+        self.corps.addWidget(etiquette("Profils", "fort"))
+        self.corps.addWidget(etiquette(
+            "Un bouton au-dessus de la liste remettra ces filtres en un clic.",
+            "discret", True))
+        rang = QHBoxLayout()
+        self.nom = QLineEdit()
+        self.nom.setMaxLength(NOM_MAX)
+        self.nom.setPlaceholderText("Nom du profil, « Nouvelles pages » par exemple")
+        self.nom.setAccessibleName("Nom du profil")
+        self.nom.textChanged.connect(self._accorder_profils)
+        self.nom.returnPressed.connect(self._garder_profil)
+        rang.addWidget(self.nom, 1)
+        self.garder = Bouton("Enregistrer", genre="secondaire",
+                             description="Garder ces filtres sous ce nom")
+        self.garder.clicked.connect(self._garder_profil)
+        rang.addWidget(self.garder)
+        self.corps.addLayout(rang)
+        rang = QHBoxLayout()
+        self.profils = Choix([])
+        self.profils.setAccessibleName("Profils enregistrés")
+        self.profils.activated.connect(self._choisir_profil)
+        rang.addWidget(self.profils, 1)
+        self.retrait = Bouton("Supprimer", genre="secondaire",
+                              description="Supprimer le profil choisi, sans changer les filtres")
+        self.retrait.clicked.connect(self._retirer_profil)
+        rang.addWidget(self.retrait)
+        self.corps.addLayout(rang)
         self.boutons("Filtres d'origine", "Fermer")
         self.refus.clicked.disconnect()
         self.refus.clicked.connect(self._remettre)
@@ -125,7 +156,7 @@ class DialogueFiltres(Dialogue):
         for champ, choix in (("score_min", self.score), ("articles_seuls", self.pages),
                              ("creations", self.creations)):
             choix.currentIndexChanged.connect(
-                lambda _, c=champ, x=choix: self.changer(c, x.currentData()))
+                lambda _, c=champ, x=choix: self._changer(c, x.currentData()))
         for case in self.comptes.values():
             case.toggled.connect(self._changer_comptes)
         self.editions.currentIndexChanged.connect(self._changer_editions)
@@ -157,9 +188,62 @@ class DialogueFiltres(Dialogue):
         self.saisie.setVisible(not connu)
         for e in elements:
             e.blockSignals(False)
+        self._montrer_profils()
+
+    def _changer(self, champ, valeur):
+        self.changer(champ, valeur)
+        self._montrer_profils()
+
+    # --- profils --------------------------------------------------------------
+
+    def _montrer_profils(self):
+        """Remplit la liste et y montre le profil en service, s'il y en a un."""
+        profils, actif = self.reglages.profils, profil_actif(self.reglages)
+        self.profils.clear()
+        if not actif:
+            self.profils.addItem("Mes profils…" if profils
+                                 else "Aucun profil enregistré", None)
+        for p in profils:
+            self.profils.addItem(p["nom"], p["nom"])
+        self.profils.setCurrentIndex(max(0, self.profils.findData(actif["nom"] if actif else None)))
+        self.profils.setEnabled(bool(profils))
+        self._accorder_profils()
+
+    def _accorder_profils(self, *_):
+        nom = nommer_profil(self.nom.text())
+        noms = [p["nom"] for p in self.reglages.profils]
+        plein = len(noms) >= PROFILS_MAX and nom not in noms
+        self.garder.setEnabled(bool(nom) and not plein)
+        self.garder.setToolTip(f"{PROFILS_MAX} profils au plus : supprimes-en un d'abord." if plein
+                               else "Garder ces filtres sous ce nom")
+        self.garder.changer("Remplacer" if nom in noms else "Enregistrer")
+        self.retrait.setEnabled(self.profils.currentData() is not None)
+
+    def _garder_profil(self):
+        if not self.garder.isEnabled():
+            return
+        profil = composer_profil(nommer_profil(self.nom.text()), self.reglages)
+        profils = list(self.reglages.profils)
+        rang = next((i for i, p in enumerate(profils) if p["nom"] == profil["nom"]), len(profils))
+        profils[rang:rang + 1] = [profil]
+        self.nom.clear()
+        self._changer("profils", profils)
+
+    def _choisir_profil(self, *_):
+        nom = self.profils.currentData()
+        profil = next((p for p in self.reglages.profils if p["nom"] == nom), None)
+        if profil:
+            for champ, valeur in filtres_du_profil(profil, self.reglages).items():
+                self.changer(champ, valeur)
+            self.montrer()
+            self.ajuster()
+
+    def _retirer_profil(self):
+        nom = self.profils.currentData()
+        self._changer("profils", [p for p in self.reglages.profils if p["nom"] != nom])
 
     def _changer_comptes(self, *_):
-        self.changer("comptes", [cle for cle, case in self.comptes.items() if case.isChecked()])
+        self._changer("comptes", [cle for cle, case in self.comptes.items() if case.isChecked()])
 
     def _changer_editions(self, *_):
         autre = self.editions.currentData() == self.AUTRE
@@ -169,11 +253,11 @@ class DialogueFiltres(Dialogue):
             self.saisie.setFocus()
             self._lire_saisie()
         else:
-            self.changer("editions_max", self.editions.currentData())
+            self._changer("editions_max", self.editions.currentData())
 
     def _lire_saisie(self, *_):
         if self.saisie.hasAcceptableInput():
-            self.changer("editions_max", int(self.saisie.text()))
+            self._changer("editions_max", int(self.saisie.text()))
 
     def _remettre(self):
         origine = Filtres()
