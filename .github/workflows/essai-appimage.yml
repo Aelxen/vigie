@@ -1,0 +1,74 @@
+# À lancer à la main : ouvre l'AppImage publiée dans des distributions sans paquet à elles.
+name: Essai AppImage
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ouvrir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nom: Void
+            image: ghcr.io/void-linux/void-glibc-full:latest
+            preparer: >-
+              xbps-install -Syu xbps;
+              xbps-install -y libglvnd fontconfig dbus-libs libxkbcommon-x11 xcb-util-cursor
+              xcb-util-wm xcb-util-keysyms xcb-util-image dejavu-fonts-ttf ca-certificates
+          - nom: Gentoo
+            image: gentoo/stage3:desktop-openrc
+            preparer: >-
+              emerge-webrsync -q && getuto && emerge --quiet --getbinpkg --usepkg
+              media-libs/libglvnd media-libs/fontconfig x11-libs/libxkbcommon
+              x11-libs/xcb-util-cursor x11-libs/xcb-util-wm x11-libs/xcb-util-keysyms
+              x11-libs/xcb-util-image media-fonts/dejavu
+          - nom: Solus
+            image: silkeh/solus:latest
+            preparer: >-
+              eopkg update-repo -y && eopkg install -y libglvnd fontconfig dbus libxkbcommon
+              xcb-util-cursor xcb-util-wm xcb-util-keysyms xcb-util-image ca-certs
+          - nom: NixOS
+            image: nixos/nix:latest
+            preparer: nix-channel --update && nix-shell -p appimage-run --run true
+            ouvrir: nix-shell -p appimage-run --run "appimage-run /t/Vigie-x86_64.AppImage $1"
+    name: ${{ matrix.nom }}
+    steps:
+      - name: Version publiée et écran virtuel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir /tmp/t
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern Vigie-x86_64.AppImage --dir /tmp/t
+          chmod +x /tmp/t/Vigie-x86_64.AppImage
+          touch /tmp/t/temoin
+          sudo apt-get install --yes xvfb
+      - name: Préparation
+        env:
+          PREPARER: ${{ matrix.preparer }}
+        run: |
+          docker run --name preparee "${{ matrix.image }}" sh -c "$PREPARER"
+          docker commit preparee vigie-essai
+      - name: Connexions sécurisées, puis ouverture
+        env:
+          OUVRIR: ${{ matrix.ouvrir || '/t/Vigie-x86_64.AppImage $1' }}
+        run: |
+          printf '#!/bin/sh\n%s\n' "$OUVRIR" > /tmp/t/ouvrir.sh
+          Xvfb :9 -ac -screen 0 1600x1000x24 &
+          sleep 3
+          options="-v /tmp/t:/t -v /tmp/.X11-unix:/tmp/.X11-unix --ipc=host -e DISPLAY=:9
+            -e QT_QPA_PLATFORM=xcb -e APPIMAGE_EXTRACT_AND_RUN=1 -e APPDATA=/t"
+          docker run $options vigie-essai sh /t/ouvrir.sh --diagnostic
+          docker run -d --name vigie $options -e VIGIE_TEMOIN=/t/temoin vigie-essai sh /t/ouvrir.sh --demo
+          for i in $(seq 90); do [ -e /tmp/t/temoin ] || break; sleep 1; done
+          sleep 5
+          docker logs vigie
+          cat /tmp/t/Vigie/vigie.log || true
+          test ! -e /tmp/t/temoin
+          test "$(docker inspect -f '{{.State.Running}}' vigie)" = true
+          ! grep ERROR /tmp/t/Vigie/vigie.log
