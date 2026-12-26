@@ -3,6 +3,10 @@ name: Essai AppImage
 
 on:
   workflow_dispatch:
+    inputs:
+      seule:
+        description: Une seule distribution, ou rien pour toutes
+        default: ""
 
 permissions:
   contents: read
@@ -22,9 +26,10 @@ jobs:
               xbps-install -y libglvnd fontconfig dbus-libs libxkbcommon-x11 xcb-util-cursor
               xcb-util-wm xcb-util-keysyms xcb-util-image dejavu-fonts-ttf ca-certificates
           - nom: Gentoo
-            image: gentoo/stage3:desktop-openrc
+            image: gentoo/stage3:latest
             preparer: >-
-              emerge-webrsync -q && getuto && emerge --quiet --getbinpkg --usepkg
+              emerge-webrsync -q && eselect profile set default/linux/amd64/23.0/desktop && getuto &&
+              emerge --quiet --getbinpkg --usepkg --autounmask-continue
               media-libs/libglvnd media-libs/fontconfig x11-libs/libxkbcommon
               x11-libs/xcb-util-cursor x11-libs/xcb-util-wm x11-libs/xcb-util-keysyms
               x11-libs/xcb-util-image media-fonts/dejavu
@@ -38,8 +43,11 @@ jobs:
             preparer: nix-channel --update && nix-shell -p appimage-run --run true
             ouvrir: nix-shell -p appimage-run --run "appimage-run /t/Vigie-x86_64.AppImage $1"
     name: ${{ matrix.nom }}
+    env:
+      VOULUE: ${{ inputs.seule == '' || inputs.seule == matrix.nom }}
     steps:
       - name: Version publiée et écran virtuel
+        if: env.VOULUE == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -49,12 +57,14 @@ jobs:
           touch /tmp/t/temoin
           sudo apt-get install --yes xvfb
       - name: Préparation
+        if: env.VOULUE == 'true'
         env:
           PREPARER: ${{ matrix.preparer }}
         run: |
           docker run --name preparee "${{ matrix.image }}" sh -c "$PREPARER"
           docker commit preparee vigie-essai
       - name: Connexions sécurisées, puis ouverture
+        if: env.VOULUE == 'true'
         env:
           OUVRIR: ${{ matrix.ouvrir || '/t/Vigie-x86_64.AppImage $1' }}
         run: |
