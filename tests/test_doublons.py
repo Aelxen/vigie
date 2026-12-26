@@ -1,5 +1,6 @@
 """Passage d'un autre patrouilleur et diffs chargés d'avance."""
 
+import threading
 import time
 from datetime import datetime, timedelta, timezone
 
@@ -163,3 +164,58 @@ def test_rien_d_avance_si_l_operateur_est_parti(f):  # noqa: F811
     f._diff_visible_depuis -= lecture.DUREE_AVANCE + 1
     f._actualiser_liste()
     assert not f._precharge_occupee
+
+
+def test_diff_d_avance_en_route_non_redemande(f, monkeypatch):  # noqa: F811
+    """Arrivé trop vite sur la suivante, l'opérateur profite de la lecture déjà commencée."""
+    lire, appels, feu = source.dossier, [], threading.Event()
+    cible = f.modele.lignes[1]
+
+    def lent(client, m, fond=False, reunir=True):
+        appels.append((m.revid, fond))
+        if m is cible:
+            feu.wait(5)
+        return lire(client, m, fond, reunir)
+
+    monkeypatch.setattr(source, "dossier", lent)
+    f._suivante()
+    attendre(lambda: (cible.revid, True) in appels)
+    f._suivante()
+    assert f.courante is cible and not f.dossier_affiche
+    feu.set()
+    attendre(lambda: f.dossier_affiche)
+    assert [a for a in appels if a[0] == cible.revid] == [(cible.revid, True)]
+
+
+def test_diff_d_avance_en_echec_redemande_en_priorite(f, monkeypatch):  # noqa: F811
+    lire, appels, feu = source.dossier, [], threading.Event()
+    cible = f.modele.lignes[1]
+
+    def refuser(client, m, fond=False, reunir=True):
+        if m is cible:
+            appels.append(fond)
+            if fond:
+                feu.wait(5)
+                raise LimiteAtteinte("Limite", 40)
+        return lire(client, m, fond, reunir)
+
+    monkeypatch.setattr(source, "dossier", refuser)
+    f._suivante()
+    attendre(lambda: appels)
+    f._suivante()
+    feu.set()
+    attendre(lambda: f.dossier_affiche)
+    assert f.courante is cible and appels == [True, False]
+
+
+def test_apercu_d_une_creation_prepare_d_avance(f):  # noqa: F811
+    cible = f.modele.lignes[1]
+    cible.creation = True
+    f._lire_rendu(cible, cible.revid, fond=True)
+    attendre(lambda: cible.revid in f.rendus)
+    f.rendus.clear()
+    demandes = []
+    f._lire_rendu = lambda m, revid, fond=False: demandes.append((m, fond))
+    f._garder = lambda m, d: f.dossiers.__setitem__(m.revid, (time.monotonic(), d))
+    f._suivante()
+    attendre(lambda: (cible, True) in demandes)

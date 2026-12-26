@@ -85,6 +85,7 @@ class Fenetre(Disposition, Flux, Gestes, Lecture, Veille, Assistance, QMainWindo
         self._flux_occupe = self._auteurs_occupe = False
         self._scores_encours = 0
         self._precharge_occupee = False
+        self._precharge_cible = None  # modification en cours de chargement d'avance
         self._precharge_reprise = 0.0  # après un refus, on patiente
         self._precharge_echecs = set()
         self._passage_vu = 0  # dernière modification signalée sur la page affichée

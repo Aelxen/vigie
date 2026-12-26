@@ -289,9 +289,9 @@ def apercu(client, wikicode, titre):
     return Apercu(html, tuple(dict.fromkeys(manquants)))
 
 
-def rendu(client, revid):
+def rendu(client, revid, fond=False):
     """Page telle que la version `revid` l'affiche, simplifiée. Rien n'est enregistré."""
-    p = client.lire(action="parse", oldid=revid, prop="text", disablelimitreport="1",
+    p = client.lire(fond, action="parse", oldid=revid, prop="text", disablelimitreport="1",
                     disableeditsection="1", disabletoc="1")["parse"]
     return simplifier(p["text"])
 

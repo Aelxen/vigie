@@ -18,7 +18,7 @@ from .volet import VERSIONS_MONTREES
 
 ONGLETS_MAX = 12
 AVANCE = 3  # diffs chargés d'avance
-DUREE_AVANCE = 120  # secondes ; au-delà, l'opérateur est sans doute parti
+DUREE_AVANCE = 300  # secondes ; au-delà, l'opérateur est sans doute parti
 FRAICHEUR = 60  # durée de validité d'un dossier préchargé, en secondes
 
 
@@ -276,6 +276,11 @@ class Lecture:
             self._recevoir_dossier(m, dossier)
             return
         self._dire_au_centre("Chargement…")
+        if self._precharge_occupee and self._precharge_cible is m:
+            return  # déjà en route : s'affiche dès son arrivée
+        self._charger(m)
+
+    def _charger(self, m):
         self.executeur.lancer(
             lambda: self._lire_dossier(m),
             lambda d: self._recevoir_dossier(m, d),
@@ -499,15 +504,24 @@ class Lecture:
                   and not self._dossier_garde(x)), None)
         if m is None:
             return
-        self._precharge_occupee = True
+        self._precharge_occupee, self._precharge_cible = True, m
 
         def recevoir(dossier):
             self._precharge_occupee = False
             self._garder(m, dossier)
+            if self.courante is m:  # choisie entre-temps
+                if not self.dossier_affiche:
+                    self._recevoir_dossier(m, dossier)
+                return
+            if m.creation and self.client.connecte:  # son aperçu s'ouvrira d'office
+                self._lire_rendu(m, self._version_rendue(m, dossier), fond=True)
             self._precharger()
 
         def echec(erreur):
             self._precharge_occupee = False
+            if self.courante is m and not self.dossier_affiche:
+                self._charger(m)  # l'opérateur attend : la part réservée au fond ne compte plus
+                return
             if isinstance(erreur, LimiteAtteinte):
                 self._precharge_reprise = time.monotonic() + erreur.attente
             else:  # page supprimée entre-temps, par exemple : on passe à la suivante
@@ -515,7 +529,7 @@ class Lecture:
                 self._precharger()
 
         self.executeur.lancer(
-            lambda: self._lire_dossier(m, fond=True), recevoir, echec)
+            lambda: self._lire_dossier(m, fond=True), recevoir, echec, priorite=2)
 
     def _recharger(self):
         m = self.courante
@@ -552,7 +566,7 @@ class Lecture:
         m, dossier = self.courante, self.dossier_affiche
         if not m or not dossier:
             return
-        revid = dossier.serie.derniere if dossier.serie and not dossier.seule else m.revid
+        revid = self._version_rendue(m, dossier)
         if revid in self.rendus:
             position = self.texte.verticalScrollBar().value()
             touche = raccourcis.nom("A")
@@ -563,7 +577,14 @@ class Lecture:
             self.texte.verticalScrollBar().setValue(position)
             return
         self._dire_au_centre("Chargement de l'aperçu…")
-        if revid in self._rendus_demandes:
+        self._lire_rendu(m, revid)
+
+    @staticmethod
+    def _version_rendue(m, dossier):
+        return dossier.serie.derniere if dossier.serie and not dossier.seule else m.revid
+
+    def _lire_rendu(self, m, revid, fond=False):
+        if revid in self._rendus_demandes or revid in self.rendus:
             return
         self._rendus_demandes.add(revid)
 
@@ -578,11 +599,14 @@ class Lecture:
 
         def echec(erreur):
             self._rendus_demandes.discard(revid)
-            if self.courante is m and self.vue_apercu:
+            if self.courante is m and self.vue_apercu and fond:
+                self._afficher_rendu()  # redemandé, cette fois en priorité
+            elif self.courante is m and self.vue_apercu:
                 self._dire_au_centre(f"Aperçu impossible : {erreur}. "
                                      "« Côte à côte » montre le wikicode.")
 
-        self.executeur.lancer(lambda: source.rendu(self.client, revid), recevoir, echec, priorite=3)
+        self.executeur.lancer(lambda: source.rendu(self.client, revid, fond), recevoir, echec,
+                              priorite=2 if fond else 3)
 
     def _equilibrer_colonnes(self):
         """Donne la même largeur aux deux versions, quel que soit leur contenu."""
