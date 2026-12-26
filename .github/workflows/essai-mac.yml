@@ -2,7 +2,21 @@ name: Essai macOS
 on:
   push:
     branches: [macos]
+concurrency:
+  group: essai-mac
+  cancel-in-progress: true
 jobs:
+  tests:
+    runs-on: macos-15-intel
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt pytest
+      - run: python -u -m pytest -v --tb=short --durations=15 -o faulthandler_timeout=40 -o faulthandler_exit_on_timeout=true
   mac:
     runs-on: macos-15-intel
     steps:
@@ -14,9 +28,6 @@ jobs:
           python -c "import sysconfig; print(sysconfig.get_platform())"
           file "$(python -c 'import sys; print(sys.executable)')"
           pip install -r requirements.txt pyinstaller pytest
-      - name: Tests
-        run: python installateur/tester.py
-        continue-on-error: true
       - run: python installateur/construire.py
       - run: |
           ls -la dist
