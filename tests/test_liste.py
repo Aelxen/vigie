@@ -10,7 +10,7 @@ from test_actions import ADMIN, client, wiki  # noqa: F401
 from test_coeur import TOUS, mod
 from test_onglets import attendre, f, prete  # noqa: F401
 
-from vigie import genres, rendu, source
+from vigie import balises, genres, rendu, source
 from vigie.actions import Demande, executer
 from vigie.attente import FileAttente
 from vigie.dialogues import DialogueSerie
@@ -326,3 +326,24 @@ def test_message_et_accueil_dans_la_barre(f):  # noqa: F811
     QTimer.singleShot(100, lire)
     f.icones["message"].click()
     assert "Message seul" in vus[0] and f.icones["accueillir"].isEnabled()
+
+
+# --- balises ------------------------------------------------------------------
+
+def test_balises_reunies_et_en_francais():
+    assert balises.a_montrer({"advanced mobile edit", "app-section-source", "ios app edit",
+                              "mobile app edit", "mobile edit"}) == ["Application iPhone"]
+    assert balises.a_montrer({"mobile edit", "mobile web edit", "mw-blank", "suppression de contenu",
+                              "newcomer task", "newcomer task copyedit", "visualeditor"}) == [
+        "Page blanchie", "Suppression de contenu", "Tâche pour novices", "Mobile"]
+    assert balises.a_montrer({"mw-rollback", "wikieditor"}) == [] == balises.a_montrer(())
+
+
+def test_etiquettes_du_diff(f):  # noqa: F811
+    m = next(m for m in f.modele.lignes if "90001" in m.auteur)
+    m.balises = frozenset({"ios app edit", "mobile edit", "app-section-source"})
+    f._montrer(m)
+    prete(f)
+    textes = [f.puces.itemAt(i).widget().texte for i in range(f.puces.count())]
+    assert textes.count("Application iPhone") == 1 and "Modification" not in textes
+    assert not any("app" in t.split() for t in textes) and "app-section" in f.sous_titre.toolTip()

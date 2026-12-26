@@ -305,6 +305,8 @@ Une nouvelle page a un fond bleu pâle et la mention « Nouvelle page », une r�
 
 À droite, les octets ajoutés sont en vert et les octets retirés en rouge, en gras à partir de 1 000.
 
+Au-dessus du diff, les balises de Wikipédia sont en français. Celles qui se répètent sont réunies, et celles qui ne disent que l'éditeur utilisé sont cachées. Le survol du résumé les donne toutes, sous leur vrai nom.
+
 Un compte est « nouveau » s'il a moins de 10 modifications ou moins de 4 jours. Ces seuils se règlent en haut de `vigie/genres.py`. Les administrateurs et les révocateurs ont l'icône des autopatrouillés, avec leur propre nom.
 
 « Création de page » vaut aussi pour les retouches du créateur, tant que personne d'autre n'a modifié la page. Le panneau « Historique » donne le statut de chaque compte.
@@ -468,6 +470,7 @@ cd vigie
 | `vigie/rendu.py` | Page simplifiée pour l'aperçu |
 | `vigie/commandes.py` | Commandes communes aux menus et à la barre d'icônes |
 | `vigie/genres.py` | Types de contribution et de contributeur |
+| `vigie/balises.py` | Balises montrées au-dessus du diff, et leur nom en français |
 | `vigie/risque.py` | Calcul du score |
 | `vigie/droits.py` | Choix entre révocation et annulation |
 | `vigie/diff.py` | Lecture et affichage des diffs |

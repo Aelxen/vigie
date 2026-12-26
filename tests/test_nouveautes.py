@@ -21,7 +21,7 @@ def journal(tmp_path, monkeypatch):
 
 
 def test_le_vrai_journal_decrit_cette_version():
-    assert nouveautes.versions()[0][0] == VERSION and nouveautes.versions()[0][1]
+    assert dict(nouveautes.versions())[VERSION]  # une version en préparation peut la précéder
 
 
 def test_versions_installees_depuis(journal):

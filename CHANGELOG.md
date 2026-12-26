@@ -2,6 +2,10 @@
 
 Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2.0.0 pour un changement qui modifie les habitudes ou les réglages.
 
+## 1.18.1
+
+- **Moins d'étiquettes au-dessus du diff** : les balises de Wikipédia y sont en français, et celles qui répètent la même chose sont réunies. « ios app edit », « mobile app edit » et « mobile edit » deviennent « Application iPhone ». Celles qui ne disent que l'éditeur utilisé sont cachées ; le survol du résumé les donne toutes.
+
 ## 1.18.0
 
 - **Lecture seule sans le statut d'autopatrouillé** : Vigie n'agit que pour les autopatrouillés, les révocateurs, les administrateurs et les robots. Les autres comptes peuvent tout consulter ; les actions sont grisées, et Vigie explique pourquoi.

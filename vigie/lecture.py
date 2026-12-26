@@ -6,7 +6,7 @@ from html import escape
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QTextLength, QTextTable
 
-from . import genres, journal, raccourcis, source
+from . import balises, genres, journal, raccourcis, source
 from .api import LimiteAtteinte
 from .composants import Puce, vider
 from .diff import en_html
@@ -292,15 +292,21 @@ class Lecture:
     def _poser_puces(self, m):
         vider(self.puces)
         genre = genres.contribution(m)
-        self.puces.addWidget(Puce(genre.libelle, genre.ton, genre.icone))
+        if genre is not genres.MODIFICATION:  # le cas ordinaire n'apprend rien
+            self.puces.addWidget(Puce(genre.libelle, genre.ton, genre.icone))
         if m.relue:
             self.puces.addWidget(Puce("Relue", "faible", "coche"))
         self.puces.addWidget(Puce(f"il y a {il_y_a(m.date)}"))
         self.puces.addWidget(Puce(f"{ecart(m.ecart)} octets"))
         if m.mineure:
             self.puces.addWidget(Puce("Mineure"))
-        for balise in sorted(m.balises):
-            self.puces.addWidget(Puce(balise))
+        # Le survol donne les vrais noms des balises, y compris de celles qui sont cachées.
+        toutes = "Balises : " + ", ".join(sorted(m.balises)) if m.balises else ""
+        for libelle in balises.a_montrer(m.balises):
+            puce = Puce(libelle)
+            puce.setToolTip(toutes)
+            self.puces.addWidget(puce)
+        self.sous_titre.setToolTip(toutes)
 
     def _montrer_details(self, visible):
         """Sans modification choisie, rien d'inutile ne reste à l'écran."""
