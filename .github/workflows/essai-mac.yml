@@ -1,0 +1,54 @@
+name: Essai macOS
+on:
+  push:
+    branches: [macos]
+jobs:
+  mac:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: |
+          python -c "import sysconfig; print(sysconfig.get_platform())"
+          file "$(python -c 'import sys; print(sys.executable)')"
+          pip install -r requirements.txt pyinstaller pytest
+      - name: Tests
+        run: python installateur/tester.py
+        continue-on-error: true
+      - run: python installateur/construire.py
+      - run: |
+          ls -la dist
+          lipo -archs dist/Vigie.app/Contents/MacOS/Vigie
+          SSL_CERT_FILE= dist/Vigie.app/Contents/MacOS/Vigie --diagnostic
+      - run: python installateur/essayer_mac.py dist/*.dmg
+      - name: Ouverture réelle
+        run: |
+          QT_QPA_PLATFORM=cocoa dist/Vigie.app/Contents/MacOS/Vigie --demo &
+          sleep 12; screencapture -x fenetre.png
+          sips -s format png build/vigie.icns --out icone.png
+          kill %1 || true
+          QT_QPA_PLATFORM=cocoa python installateur/construire.py --essayer dist/Vigie.app/Contents/MacOS/Vigie
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: captures
+          path: "*.png"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mac
+          path: dist/*.dmg
+  intel:
+    needs: mac
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: mac
+      - run: |
+          hdiutil attach -nobrowse -readonly -mountpoint /tmp/vigie *.dmg
+          ditto /tmp/vigie/Vigie.app /Applications/Vigie.app
+          /Applications/Vigie.app/Contents/MacOS/Vigie --diagnostic
+          QT_QPA_PLATFORM=cocoa python3 installateur/construire.py --essayer /Applications/Vigie.app/Contents/MacOS/Vigie

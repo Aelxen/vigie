@@ -12,6 +12,7 @@ from .composants import Puce, vider
 from .diff import en_html
 from .liste import ModeleListe, ecart, il_y_a
 from .modele import AUTEUR_MASQUE, lire_date, retour_apres, retour_juste_avant
+from .systeme import touche
 from .volet import VERSIONS_MONTREES
 
 ONGLETS_MAX = 12
@@ -285,7 +286,7 @@ class Lecture:
         instable = self._instabilite(m)
         if instable:  # visible même si le panneau « Agir » est replié
             puce = Puce("Page souvent annulée", "eleve", "proteger")
-            puce.setToolTip(f"{instable}. Maj+P pour la protection.")
+            puce.setToolTip(touche(f"{instable}. Maj+P pour la protection."))
             self.puces.addWidget(puce)
         precedent = serie and retour_juste_avant(dossier.versions, serie)
         if precedent and not self._est_operateur(precedent):

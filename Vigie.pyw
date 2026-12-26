@@ -187,7 +187,8 @@ def theme():
     """Thème choisi dans Vigie, sinon celui de Windows."""
     try:
         base = Path(os.environ.get("APPDATA") or os.environ.get("XDG_CONFIG_HOME")
-                    or Path.home() / ".config")
+                    or Path.home() / ("Library/Application Support" if sys.platform == "darwin"
+                                     else ".config"))
         choix = json.loads((base / "Vigie" / "reglages.json").read_text("utf-8"))["theme"]
     except (OSError, ValueError, KeyError, TypeError):
         choix = "systeme"

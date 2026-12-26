@@ -48,6 +48,7 @@ from .liste import DessinLigne, Liste, ModeleListe
 from .modele import AUTEUR_MASQUE
 from .moderation import est_creation, refus_brouillon
 from .panneaux import Atelier
+from .systeme import MACOS
 from .theme import accorder, feuille
 from .volet import Volet
 
@@ -608,8 +609,9 @@ class Disposition:
         lier("Ctrl+W", self._fermer_affiche)
         lier("Ctrl+,", self._configurer)
         lier("Ctrl+T", self._ouvrir_onglet)
-        lier("Ctrl+Tab", lambda: self.barre_onglets.decaler(1))
-        lier("Ctrl+Shift+Tab", lambda: self.barre_onglets.decaler(-1))
+        controle = "Meta" if MACOS else "Ctrl"  # la vraie touche Contrôle, sur les deux
+        lier(f"{controle}+Tab", lambda: self.barre_onglets.decaler(1))
+        lier(f"{controle}+Shift+Tab", lambda: self.barre_onglets.decaler(-1))
         lier("Ctrl+J", self._montrer_actes)
         lier("Ctrl+Z", self._annuler_dernier)
         lier("Ctrl+L", self._montrer_suivis)

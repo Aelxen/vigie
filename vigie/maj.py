@@ -24,6 +24,7 @@ DERNIERE_PUBLICATION = "https://api.github.com/repos/Aelxen/vigie/releases/lates
 TELECHARGEMENTS = DEPOT + "/releases/download/v{version}/"
 ARCHIVE = DEPOT + "/archive/refs/heads/main.zip"
 WINDOWS = sys.platform == "win32"
+MACOS = sys.platform == "darwin"
 INSTALLEE = getattr(sys, "frozen", False)  # posée par un installateur, sans dépôt Git
 RACINE = Path(__file__).resolve().parent.parent
 LANCEUR = "Vigie.pyw"
@@ -98,9 +99,19 @@ def appimage():
     La variable seule ne suffit pas : une autre AppImage a pu ouvrir Vigie.
     """
     fichier = os.environ.get("APPIMAGE")
-    if not (INSTALLEE and fichier and not WINDOWS and _paquet() == "appimage"):
+    if not (INSTALLEE and fichier and not WINDOWS and not MACOS and _paquet() == "appimage"):
         return None
     return Path(fichier).resolve()  # un lien reste en place, seul le fichier change
+
+
+def _application():
+    """Le dossier Vigie.app ouvert, sous macOS."""
+    return Path(sys.executable).resolve().parents[2]
+
+
+def mal_placee():
+    """Vrai pour une Vigie.app ouverte là où elle ne pourra jamais être remplacée."""
+    return bool(INSTALLEE and MACOS and not installable())
 
 
 def installable():
@@ -108,6 +119,11 @@ def installable():
     if INSTALLEE:  # sous Linux, pkexec demande le mot de passe d'administrateur
         if WINDOWS:
             return True
+        if MACOS:
+            # Une application pas encore déplacée s'ouvre depuis une copie en lecture seule.
+            app = _application()
+            return ("AppTranslocation" not in app.parts and os.access(app, os.W_OK)
+                    and os.access(app.parent, os.W_OK))
         if _paquet() == "appimage":
             fichier = appimage()
             return bool(fichier and fichier.is_file() and os.access(fichier.parent, os.W_OK))
@@ -173,7 +189,7 @@ def _installer_publication(version):
     base = TELECHARGEMENTS.format(version=version)
     sommes = travail / "SHA256SUMS.txt"
     _telecharger(base + sommes.name, sommes)
-    paquet = "exe" if WINDOWS else _paquet()
+    paquet = "exe" if WINDOWS else "dmg" if MACOS else _paquet()
     suffixe = ".AppImage" if paquet == "appimage" else f".{paquet}"
     attendue = nom = None
     for ligne in sommes.read_text("utf-8").splitlines():
@@ -188,8 +204,9 @@ def _installer_publication(version):
         raise ErreurApi("Le fichier reçu est abîmé, rien n'a été installé")
     if WINDOWS:
         ouvrir_installateur(travail / nom, os.getpid())
-    elif paquet == "appimage":
-        _remplacer_appimage(travail / nom)
+    elif paquet in ("appimage", "dmg"):
+        remplacer = _remplacer_appimage if paquet == "appimage" else _remplacer_application
+        remplacer(travail / nom)
         shutil.rmtree(travail, ignore_errors=True)
     else:
         _installer_paquet(travail / nom)
@@ -230,6 +247,39 @@ def _remplacer_appimage(fichier):
         except OSError:
             pass
         raise ErreurApi(f"Le fichier {cible} n'a pas pu être remplacé") from e
+
+
+def _remplacer_application(image):
+    """Copie la Vigie.app de l'image disque à la place de celle qui est ouverte."""
+    app = _application()
+    nouvelle, ancienne = app.with_name(".Vigie nouvelle.app"), app.with_name(".Vigie ancienne.app")
+    montage = image.with_name("image")
+    montage.mkdir()
+
+    def lancer(*commande):
+        subprocess.run([str(c) for c in commande], check=True, capture_output=True, timeout=300,
+                       stdin=subprocess.DEVNULL, env=_environnement())
+
+    try:
+        for reste in (nouvelle, ancienne):  # d'une mise à jour interrompue
+            shutil.rmtree(reste, ignore_errors=True)
+        lancer("hdiutil", "attach", "-nobrowse", "-readonly", "-mountpoint", montage, image)
+        try:
+            lancer("ditto", montage / "Vigie.app", nouvelle)
+        finally:
+            lancer("hdiutil", "detach", "-force", montage)
+        os.rename(app, ancienne)
+        try:
+            os.rename(nouvelle, app)
+        except OSError:
+            os.rename(ancienne, app)
+            raise
+    except (OSError, subprocess.SubprocessError) as e:
+        logging.warning("Remplacement de Vigie.app : %s %s", e, getattr(e, "stderr", None) or "")
+        shutil.rmtree(nouvelle, ignore_errors=True)
+        raise ErreurApi("Vigie n'a pas pu être remplacée. Autorise-la dans Réglages Système > "
+                        "Confidentialité et sécurité > Gestion des apps, puis réessaie") from e
+    shutil.rmtree(ancienne, ignore_errors=True)
 
 
 def _installer_paquet(fichier):
@@ -293,8 +343,12 @@ def relancer():
     """Ouvre la nouvelle version ; l'appelant ferme celle-ci."""
     if INSTALLEE and WINDOWS:
         return  # l'installateur s'en charge
-    # Vigie.pyw installe aussi les nouveaux composants.
-    commande = [str(appimage() or sys.executable)] if INSTALLEE else [sys.executable, str(RACINE / LANCEUR)]
+    if not INSTALLEE:  # Vigie.pyw installe aussi les nouveaux composants
+        commande = [sys.executable, str(RACINE / LANCEUR)]
+    elif MACOS:
+        commande = ["open", "-n", str(_application())]
+    else:
+        commande = [str(appimage() or sys.executable)]
     try:
         subprocess.Popen(commande, cwd=Path.home() if INSTALLEE else RACINE, env=_environnement())
     except OSError as e:  # la mise à jour est faite : il suffira de rouvrir Vigie
