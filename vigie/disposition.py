@@ -187,6 +187,7 @@ class Disposition:
             ("compte", "Se connecter…", self._demander_compte, "", None),
             ("deconnecter", "Se déconnecter", self._deconnecter, "", None),
             ("version", "Rechercher une mise à jour…", self._montrer_version, "", None),
+            ("bureau", "Ajouter au menu des applications", self._ajouter_au_menu, "", None),
             ("configurer", "Configuration…", self._configurer, "Ctrl+,", "configurer"),
             ("actes", "Tes actions", self._montrer_actes, "Ctrl+J", "liste"),
             ("annuler_dernier", "Annuler ma dernière révocation…", self._annuler_dernier, "Ctrl+Z",
@@ -276,7 +277,8 @@ class Disposition:
 
         filtres = a_remplir("Filtres", lambda m: self._remplir(m, self._choix_filtres()))
         sources = a_remplir("Source du flux", lambda m: self._remplir(m, self._choix_sources()))
-        menu("&Vigie", "compte", "deconnecter", None, "actes", "notifications", "configurer", "version", None, "quitter")
+        menu("&Vigie", "compte", "deconnecter", None, "actes", "notifications", "configurer", "version",
+             *(("bureau",) if maj.appimage() else ()), None, "quitter")
         menu("&File", "suivante", "relue", "precedente", None, "nouvel_onglet", "onglet", "fermer_onglet", None, "vider", "pause", filtres,
              "suivis",
              *(() if self.demo else (sources,)))

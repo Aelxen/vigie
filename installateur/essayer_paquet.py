@@ -1,7 +1,7 @@
 """Sous Linux, en administrateur : Vigie enlevée, puis remise par sa propre mise à jour.
 
 `essayer_paquet.py <paquet>` fait suivre l'installation déjà faite du même paquet. Le vrai
-apt-get ou dnf travaille ; seule la demande de mot de passe de pkexec est remplacée.
+apt-get, dnf ou zypper travaille ; seule la demande de mot de passe de pkexec est remplacée.
 """
 
 import os

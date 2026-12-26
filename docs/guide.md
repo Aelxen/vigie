@@ -31,8 +31,11 @@ Après une mise à jour, Vigie montre une seule fois ce qui a changé depuis ta 
 | --- | --- |
 | Installée sous Windows | L'installateur est vérifié puis lancé, sans droit d'administrateur |
 | Installée sous Linux | Le paquet `.deb` ou `.rpm` est vérifié, puis le système demande le mot de passe d'administrateur |
+| AppImage | Le fichier est vérifié, puis remplacé là où il se trouve, sans mot de passe |
 | Faite avec `git clone` | `git pull`, sans écraser tes changements locaux |
 | Venue du zip | Les fichiers sont remplacés : tes changements dans le code sont perdus |
+
+L'AppImage n'est pas installée : le menu Vigie > « Ajouter au menu des applications » la range parmi tes autres logiciels. Si tu déplaces le fichier, recommence. Dans un dossier où tu n'as pas le droit d'écrire, Vigie ne peut pas la remplacer et ouvre la page des versions.
 
 Deux cas demandent une dernière installation à la main : les versions installées avant la 1.5.0, et les paquets `.deb` de la 1.6.0 à la 1.6.4.
 
@@ -346,7 +349,9 @@ Sous Fedora :
 sudo dnf install git python3-tkinter xcb-util-cursor
 ```
 
-Puis, dans les deux cas :
+Sous openSUSE, avec `sudo zypper install`, les paquets sont `git`, `python3-tk` et `libxcb-cursor0`. Sous Arch, avec `sudo pacman -S`, ce sont `git`, `tk` et `xcb-util-cursor`.
+
+Puis, dans tous les cas :
 
 ```sh
 git clone https://github.com/Aelxen/vigie.git
@@ -378,6 +383,7 @@ cd vigie
 | `vigie/nouveautes.py` | Journal des versions montré dans Vigie |
 | `vigie/actes.py` | Panneau « Tes actions » |
 | `vigie/maj.py` | Mises à jour depuis GitHub |
+| `vigie/bureau.py` | Entrée du menu des applications, sous Linux |
 | `vigie/coffre.py` | Secrets dans le coffre du système |
 | `vigie/source.py` | Questions posées à l'API |
 | `vigie/panneaux.py`, `vigie/volet.py` | Panneaux déplaçables et leur contenu |

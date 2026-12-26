@@ -1,12 +1,15 @@
 """Mises à jour, avec de vrais dépôts git sur la machine locale."""
 
 import hashlib
+import os
 import shutil
 import subprocess
+import sys
+from pathlib import PurePosixPath
 
 import pytest
 
-from vigie import coffre, maj
+from vigie import bureau, coffre, maj
 from vigie.api import ErreurApi
 
 
@@ -69,7 +72,8 @@ def publication(tmp_path, monkeypatch):
     dossier = tmp_path / "v2.0"
     dossier.mkdir()
     lignes = []
-    for nom in ("Vigie-2.0-windows.exe", "vigie_2.0_amd64.deb", "vigie-2.0-1.x86_64.rpm"):
+    for nom in ("Vigie-2.0-windows.exe", "vigie_2.0_amd64.deb", "vigie-2.0-1.x86_64.rpm",
+                "Vigie-x86_64.AppImage"):
         (dossier / nom).write_bytes(nom.encode())
         lignes.append(f"{hashlib.sha256(nom.encode()).hexdigest()}  {nom}")
     (dossier / "SHA256SUMS.txt").write_text("\n".join(lignes))
@@ -135,6 +139,88 @@ def test_echec_du_paquet_donne_la_commande(tmp_path, monkeypatch):
     maj._installer_paquet(fichier)
     # apt-get refuse --assumeyes, l'écriture de dnf.
     assert commandes[-1] == ["pkexec", "apt-get", "install", "-y", str(fichier)]
+
+
+@pytest.mark.parametrize("presents, programme", [
+    ({"dnf"}, "dnf"), ({"zypper"}, "zypper"), ({"dnf", "zypper"}, "dnf"), (set(), "dnf")])
+def test_gestionnaire_du_rpm(tmp_path, monkeypatch, presents, programme):
+    (tmp_path / "paquet").write_text("rpm")
+    monkeypatch.setattr(maj.sys, "executable", str(tmp_path / "Vigie"))
+    monkeypatch.setattr(maj.shutil, "which", lambda p: p if p in presents else None)
+    assert maj._gestionnaire()[0] == programme
+
+
+def test_paquet_sous_opensuse(tmp_path, monkeypatch):
+    commandes, code = [], [0]
+    monkeypatch.setattr(maj, "_gestionnaire", lambda: [
+        "zypper", "--non-interactive", "install", "--allow-unsigned-rpm"])
+    monkeypatch.setattr(maj.subprocess, "run", lambda commande, **_: (
+        commandes.append(commande) or subprocess.CompletedProcess(commande, code[0], b"", b"")))
+    maj._installer_paquet(tmp_path / "x.rpm")
+    assert commandes == [["pkexec", "zypper", "--non-interactive", "install",
+                          "--allow-unsigned-rpm", str(tmp_path / "x.rpm")]]
+    code[0] = 102  # installé, redémarrage conseillé
+    maj._installer_paquet(tmp_path / "x.rpm")
+    code[0] = 4
+    with pytest.raises(ErreurApi) as e:
+        maj._installer_paquet(tmp_path / "x.rpm")
+    assert f"sudo zypper install --allow-unsigned-rpm {tmp_path / 'x.rpm'}" in str(e.value)
+
+
+@pytest.fixture
+def image(tmp_path, monkeypatch):
+    """Une AppImage ouverte depuis un dossier de l'opérateur."""
+    (tmp_path / "paquet").write_text("appimage")
+    monkeypatch.setattr(maj.sys, "executable", str(tmp_path / "Vigie"))
+    monkeypatch.setattr(maj, "WINDOWS", False)
+    monkeypatch.setattr(maj, "INSTALLEE", True)
+    fichier = tmp_path / "logiciels" / "Vigie.AppImage"
+    fichier.parent.mkdir()
+    fichier.write_text("ancienne")
+    monkeypatch.setenv("APPIMAGE", str(fichier))
+    return fichier
+
+
+def test_appimage_remplacee_sur_place(publication, image, monkeypatch):
+    dossier, ouverts = publication
+    assert maj.installable()
+    maj.installer("2.0")
+    assert image.read_text() == "Vigie-x86_64.AppImage" and not ouverts
+    assert list(image.parent.iterdir()) == [image]
+    if sys.platform != "win32":
+        assert os.access(image, os.X_OK)
+
+    def refuser(*_):
+        raise PermissionError
+
+    monkeypatch.setattr(maj.os, "replace", refuser)
+    with pytest.raises(ErreurApi, match="remplacé"):
+        maj.installer("2.0")
+    assert list(image.parent.iterdir()) == [image]
+    image.unlink()  # déplacée pendant que Vigie est ouverte
+    assert not maj.installable()
+
+
+def test_appimage_rouverte(image, tmp_path, monkeypatch):
+    lances = []
+    monkeypatch.setattr(maj.subprocess, "Popen", lambda c, **o: lances.append((c, o["env"])))
+    monkeypatch.setenv("APPDIR", str(tmp_path / "appimage_extracted_1"))
+    maj.relancer()
+    commande, environnement = lances[0]
+    assert commande == [str(image.resolve())]
+    assert not {"APPIMAGE", "APPDIR"} & set(environnement)
+    assert environnement["APPIMAGE_EXTRACT_AND_RUN"] == "1"
+    # Vigie installée par un paquet, ouverte par une autre AppImage.
+    (tmp_path / "paquet").write_text("deb")
+    assert maj.appimage() is None
+
+
+def test_menu_des_applications(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    fiche = bureau.ajouter_au_menu(PurePosixPath("/home/x/Mes 100% $outils/Vigie.AppImage"))
+    lignes = fiche.read_text("utf-8").splitlines()
+    assert r'Exec="/home/x/Mes 100%% \\$outils/Vigie.AppImage"' in lignes
+    assert (tmp_path / "icons" / "vigie.png").is_file()
 
 
 def test_copie_venue_du_zip(tmp_path, monkeypatch):

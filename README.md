@@ -60,6 +60,8 @@ Téléchargez le fichier de votre système sur la [page des versions](https://gi
 | **Windows** | Ouvrir `Vigie-…-windows.exe` |
 | **Debian 12, Ubuntu 22.04, Mint 21** et suivants | `sudo apt install ./vigie_…_amd64.deb` |
 | **Fedora** | `sudo dnf install ./vigie-….x86_64.rpm` |
+| **openSUSE** Tumbleweed et Leap 16 | `sudo zypper install --allow-unsigned-rpm ./vigie-….x86_64.rpm` |
+| **Arch, Manjaro** et autres distributions depuis 2022 | `chmod +x Vigie-x86_64.AppImage`, puis ouvrir ce fichier |
 
 Vigie signale ensuite les nouvelles versions et les installe avec votre accord. Elle peut aussi se lancer depuis son code, [sous Windows](docs/guide.md#lancer-le-code-sous-windows) ou [sous Linux](docs/guide.md#lancer-le-code-sous-linux).
 

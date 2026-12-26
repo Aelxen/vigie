@@ -164,3 +164,17 @@ def test_noms_selon_le_compte_sans_modification(f):
     f.operateur = None  # compte pas encore connu
     f._actualiser_commandes()
     assert f.commandes["bloquer"].toolTip() == "Bloquer (B)"
+
+
+def test_appimage_ajoutee_au_menu(tmp_path, monkeypatch, f):
+    def titres(fenetre):
+        barre = fenetre._barre_menus()  # détruite avec ses menus si rien ne la garde
+        return [a.text() for a in barre.actions()[0].menu().actions()]
+
+    assert "Ajouter au menu des applications" not in titres(f)
+    monkeypatch.setattr("vigie.maj.appimage", lambda: tmp_path / "Vigie.AppImage")
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    assert "Ajouter au menu des applications" in titres(f)
+    f._ajouter_au_menu()
+    assert (tmp_path / "applications" / "vigie.desktop").is_file()
+    assert "menu des applications" in f.annonce.texte.text()

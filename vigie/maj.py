@@ -74,19 +74,44 @@ def derniere_version():
     return version
 
 
-def _gestionnaire():
-    """Suffixe du paquet qui a installé Vigie sous Linux, et programme qui le remplace."""
+def _paquet():
+    """Sorte de fichier d'où vient cette copie sous Linux : deb, rpm ou appimage."""
     try:
-        fedora = Path(sys.executable).with_name("paquet").read_text("utf-8").strip() == "rpm"
+        return Path(sys.executable).with_name("paquet").read_text("utf-8").strip()
     except OSError:  # paquet d'avant la 1.6.0
-        fedora = False
-    return (".rpm", "dnf") if fedora else (".deb", "apt-get")
+        return "deb"
+
+
+def _gestionnaire():
+    """Programme qui remplace le paquet, et ses arguments."""
+    if _paquet() != "rpm":
+        return ["apt-get", "install", "-y"]  # apt-get refuse --assumeyes
+    if shutil.which("dnf") or not shutil.which("zypper"):
+        return ["dnf", "install", "-y"]
+    # openSUSE. Le paquet n'est pas signé, mais son empreinte vient d'être vérifiée.
+    return ["zypper", "--non-interactive", "install", "--allow-unsigned-rpm"]
+
+
+def appimage():
+    """Fichier AppImage ouvert par l'opérateur ; None pour une autre copie.
+
+    La variable seule ne suffit pas : une autre AppImage a pu ouvrir Vigie.
+    """
+    fichier = os.environ.get("APPIMAGE")
+    if not (INSTALLEE and fichier and not WINDOWS and _paquet() == "appimage"):
+        return None
+    return Path(fichier).resolve()  # un lien reste en place, seul le fichier change
 
 
 def installable():
     """Faux si Vigie ne peut que renvoyer vers la page des versions."""
     if INSTALLEE:  # sous Linux, pkexec demande le mot de passe d'administrateur
-        return WINDOWS or all(shutil.which(p) for p in ("pkexec", _gestionnaire()[1]))
+        if WINDOWS:
+            return True
+        if _paquet() == "appimage":
+            fichier = appimage()
+            return bool(fichier and fichier.is_file() and os.access(fichier.parent, os.W_OK))
+        return all(shutil.which(p) for p in ("pkexec", _gestionnaire()[0]))
     return (RACINE / ".git").exists() or (
         (RACINE / LANCEUR).exists() and os.access(RACINE, os.W_OK))
 
@@ -148,7 +173,8 @@ def _installer_publication(version):
     base = TELECHARGEMENTS.format(version=version)
     sommes = travail / "SHA256SUMS.txt"
     _telecharger(base + sommes.name, sommes)
-    suffixe = ".exe" if WINDOWS else _gestionnaire()[0]
+    paquet = "exe" if WINDOWS else _paquet()
+    suffixe = ".AppImage" if paquet == "appimage" else f".{paquet}"
     attendue = nom = None
     for ligne in sommes.read_text("utf-8").splitlines():
         somme, _, fichier = ligne.partition(" ")
@@ -162,6 +188,9 @@ def _installer_publication(version):
         raise ErreurApi("Le fichier reçu est abîmé, rien n'a été installé")
     if WINDOWS:
         ouvrir_installateur(travail / nom, os.getpid())
+    elif paquet == "appimage":
+        _remplacer_appimage(travail / nom)
+        shutil.rmtree(travail, ignore_errors=True)
     else:
         _installer_paquet(travail / nom)
         shutil.rmtree(travail, ignore_errors=True)
@@ -185,13 +214,31 @@ def ouvrir_installateur(fichier, processus):
             noyau.SetDllDirectoryW(sys._MEIPASS)
 
 
-def _installer_paquet(fichier):
-    programme = _gestionnaire()[1]
-    # Le fichier reste en place après un échec : la commande marche telle quelle.
-    a_la_main = f"À la main, dans un terminal : sudo {programme} install {fichier}"
+def _remplacer_appimage(fichier):
+    """Met `fichier` à la place de l'AppImage ouverte, qui garde son nom et son dossier."""
+    cible = appimage()
+    provisoire = cible.with_name(f".{cible.name}.nouveau")
     try:
-        # -y est la seule écriture commune à apt-get et à dnf.
-        r = subprocess.run(["pkexec", programme, "install", "-y", str(fichier)],
+        # Copié à côté puis renommé : une copie interrompue laisse l'ancienne version intacte.
+        shutil.copyfile(fichier, provisoire)
+        provisoire.chmod(cible.stat().st_mode | 0o100)
+        os.replace(provisoire, cible)
+    except OSError as e:
+        logging.warning("Remplacement de l'AppImage : %s", e)
+        try:
+            provisoire.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise ErreurApi(f"Le fichier {cible} n'a pas pu être remplacé") from e
+
+
+def _installer_paquet(fichier):
+    programme, *arguments = _gestionnaire()
+    # Le fichier reste en place après un échec : la commande marche telle quelle.
+    options = " ".join(a for a in arguments if a not in ("-y", "--non-interactive"))
+    a_la_main = f"À la main, dans un terminal : sudo {programme} {options} {fichier}"
+    try:
+        r = subprocess.run(["pkexec", programme, *arguments, str(fichier)],
                            capture_output=True, timeout=900, stdin=subprocess.DEVNULL,
                            env=_environnement())
     except (OSError, subprocess.TimeoutExpired) as e:
@@ -199,7 +246,8 @@ def _installer_paquet(fichier):
     if r.returncode in (126, 127):  # mot de passe refusé, ou demande fermée
         raise ErreurApi("Installation annulée : le mot de passe d'administrateur est "
                         f"nécessaire. {a_la_main}")
-    if r.returncode:
+    # zypper rend 100 à 106 après une installation réussie, par exemple s'il faut redémarrer.
+    if r.returncode and not (programme == "zypper" and 100 <= r.returncode <= 106):
         logging.warning("%s : %s", programme, r.stderr.decode("utf-8", "replace"))
         raise ErreurApi(f"Le paquet n'a pas pu être installé, détails dans vigie.log. {a_la_main}")
 
@@ -212,6 +260,10 @@ def _environnement():
         e.pop("LD_LIBRARY_PATH", None)
         if origine:
             e["LD_LIBRARY_PATH"] = origine
+        # Une AppImage pose ces variables pour elle-même.
+        ouverte = [e.pop(nom, "") for nom in ("APPDIR", "APPIMAGE", "ARGV0", "OWD")]
+        if Path(ouverte[0]).name.startswith("appimage_extracted_"):
+            e["APPIMAGE_EXTRACT_AND_RUN"] = "1"  # ce système ne sait pas la monter
     return e
 
 
@@ -242,7 +294,7 @@ def relancer():
     if INSTALLEE and WINDOWS:
         return  # l'installateur s'en charge
     # Vigie.pyw installe aussi les nouveaux composants.
-    commande = [sys.executable] if INSTALLEE else [sys.executable, str(RACINE / LANCEUR)]
+    commande = [str(appimage() or sys.executable)] if INSTALLEE else [sys.executable, str(RACINE / LANCEUR)]
     try:
         subprocess.Popen(commande, cwd=Path.home() if INSTALLEE else RACINE, env=_environnement())
     except OSError as e:  # la mise à jour est faite : il suffira de rouvrir Vigie

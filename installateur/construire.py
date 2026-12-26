@@ -2,12 +2,14 @@
 
 Windows : Vigie-<version>-windows.exe, avec Inno Setup.
 Linux : vigie_<version>_<architecture>.deb pour Debian, Ubuntu et Mint,
-vigie-<version>-1.<architecture>.rpm pour Fedora.
-Il faut `pip install -r requirements.txt pyinstaller`, et rpmbuild sous Linux.
+vigie-<version>-1.<architecture>.rpm pour Fedora et openSUSE, Vigie-x86_64.AppImage pour
+les autres distributions.
+Il faut `pip install -r requirements.txt pyinstaller`, et sous Linux rpmbuild et mksquashfs.
 
 `construire.py --essayer <programme>` vérifie seulement qu'une copie installée s'ouvre.
 """
 
+import hashlib
 import os
 import shutil
 import struct
@@ -15,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.request
 from pathlib import Path
 
 ICI = Path(__file__).resolve().parent
@@ -26,18 +29,11 @@ WINDOWS = sys.platform == "win32"
 sys.path.insert(0, str(RACINE))
 
 from vigie import VERSION  # noqa: E402
+from vigie.bureau import FICHE  # noqa: E402
 
-FICHE = """\
-[Desktop Entry]
-Type=Application
-Name=Vigie
-Comment=Surveillance des modifications de Wikipédia en français
-Exec=/usr/bin/vigie
-Icon=vigie
-Terminal=false
-Categories=Network;
-StartupWMClass=vigie
-"""
+# Programme placé en tête d'une AppImage : il la monte, puis lance AppRun.
+MONTEUR = "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64"
+EMPREINTE_MONTEUR = "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d"
 CONTROLE = """\
 Package: vigie
 Version: {version}
@@ -154,7 +150,8 @@ def arborescence(paquet):
     (racine / "opt/vigie/paquet").write_text(paquet, "utf-8")
     menu = racine / "usr/share/applications"
     menu.mkdir(parents=True)
-    (menu / "vigie.desktop").write_text(FICHE, "utf-8")
+    (menu / "vigie.desktop").write_text(
+        FICHE.format(commande="/usr/bin/vigie", icone="vigie"), "utf-8")
     icones = racine / "usr/share/pixmaps"
     icones.mkdir(parents=True)
     shutil.copy(RACINE / "vigie" / "vigie.png", icones / "vigie.png")
@@ -175,7 +172,7 @@ def paquet_debian():
            DIST / f"vigie_{VERSION}_{architecture}.deb")
 
 
-def paquet_fedora():
+def paquet_rpm():
     recette = TRAVAIL / "vigie.spec.rpm"
     recette.write_text(RECETTE.format(
         version=VERSION, racine=arborescence("rpm"),
@@ -183,6 +180,30 @@ def paquet_fedora():
     lancer("rpmbuild", "-bb", "--quiet", "--define", f"_topdir {TRAVAIL / 'rpmbuild'}",
            "--define", f"_rpmdir {DIST}", "--define",
            "_rpmfilename %{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}.rpm", recette)
+
+
+def image_autonome():
+    """Une AppImage : un seul fichier, à rendre exécutable et à ouvrir."""
+    with urllib.request.urlopen(MONTEUR, timeout=60) as r:
+        monteur = r.read()
+    if hashlib.sha256(monteur).hexdigest() != EMPREINTE_MONTEUR:
+        sys.exit("Le monteur d'AppImage reçu n'est pas celui attendu")
+    racine = TRAVAIL / "appimage"
+    shutil.rmtree(racine, ignore_errors=True)
+    shutil.copytree(APPLICATION, racine, symlinks=True)
+    (racine / "paquet").write_text("appimage", "utf-8")
+    (racine / "AppRun").symlink_to("Vigie")
+    (racine / "vigie.desktop").write_text(
+        FICHE.format(commande="Vigie", icone="vigie") + f"X-AppImage-Version={VERSION}\n", "utf-8")
+    shutil.copy(RACINE / "vigie" / "vigie.png", racine / "vigie.png")
+    (racine / ".DirIcon").symlink_to("vigie.png")
+    contenu = TRAVAIL / "vigie.squashfs"
+    lancer("mksquashfs", racine, contenu, "-noappend", "-root-owned", "-quiet", "-no-progress",
+           "-comp", "zstd", "-Xcompression-level", "19")
+    # Sans numéro : Vigie remplace ce fichier sur place, son nom doit rester juste.
+    image = DIST / "Vigie-x86_64.AppImage"
+    image.write_bytes(monteur + contenu.read_bytes())
+    image.chmod(0o755)
 
 
 if __name__ == "__main__":
@@ -195,4 +216,5 @@ if __name__ == "__main__":
         installateur_windows()
     else:
         paquet_debian()
-        paquet_fedora()
+        paquet_rpm()
+        image_autonome()

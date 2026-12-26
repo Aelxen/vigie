@@ -2,6 +2,12 @@
 
 Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2.0.0 pour un changement qui modifie les habitudes ou les réglages.
 
+## 1.16.0
+
+- **AppImage** : Vigie existe aussi en un seul fichier, `Vigie-x86_64.AppImage`, pour Arch, Manjaro et la plupart des autres distributions Linux depuis 2022. Il n'y a rien à installer : rends le fichier exécutable, puis ouvre-le. Vigie le met à jour elle-même, sans mot de passe d'administrateur.
+- **Menu des applications** : avec l'AppImage, le menu Vigie > « Ajouter au menu des applications » la range parmi tes autres logiciels.
+- **openSUSE** : le paquet `.rpm` s'y installe désormais, et Vigie le met à jour avec `zypper`.
+
 ## 1.15.0
 
 - **Nettoyer après un blocage** : quand tu bloques un compte, Vigie montre ses modifications encore en place, avec leur score et leur diff. Tu coches les pages à nettoyer, et Vigie les révoque ou les annule une par une. Celles au score élevé sont déjà cochées. Une page modifiée entre-temps n'est pas touchée.

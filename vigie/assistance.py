@@ -1,5 +1,6 @@
 """Compte, aide, nouveautés, mises à jour et liens vers le navigateur."""
 
+import logging
 import re
 import urllib.parse
 
@@ -7,7 +8,7 @@ from PySide6.QtCore import QPoint, Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QScrollArea, QVBoxLayout, QWidget
 
-from . import VERSION, coffre, genres, maj, plantage, source
+from . import VERSION, bureau, coffre, genres, maj, plantage, source
 from .composants import Bouton, Puce, etiquette
 from .dialogues import Authentification, DialogueVersion, Fugace
 from .modele import AUTEUR_MASQUE
@@ -222,6 +223,17 @@ class Assistance:
         dialogue.exec()
         if dialogue.version.derniere:
             self._annoncer_version(dialogue.version.derniere)
+
+    def _ajouter_au_menu(self):
+        try:
+            bureau.ajouter_au_menu(maj.appimage())
+        except OSError as e:
+            logging.warning("Menu des applications : %s", e)
+            self.annonce.montrer("Vigie n'a pas pu être ajoutée au menu des applications.",
+                                 durable=True)
+        else:
+            self.annonce.montrer("Vigie est dans le menu des applications. Si tu déplaces son "
+                                 "fichier, ajoute-la de nouveau.")
 
     def _verifier_version(self):
         self.executeur.lancer(maj.derniere_version, self._annoncer_version, lambda _: None)
