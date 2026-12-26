@@ -36,7 +36,8 @@ jobs:
           - nom: Solus
             image: silkeh/solus:latest
             preparer: >-
-              eopkg update-repo -y && eopkg install -y libglvnd fontconfig dbus libxkbcommon
+              eopkg update-repo -y; eopkg upgrade -y --ignore-file-conflicts;
+              eopkg install -y --ignore-file-conflicts libglvnd fontconfig dbus libxkbcommon
               xcb-util-cursor xcb-util-wm xcb-util-keysyms xcb-util-image ca-certs
           - nom: NixOS
             image: nixos/nix:latest

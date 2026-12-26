@@ -26,21 +26,19 @@ jobs:
           release: ${{ inputs.version }}
           copyback: false
           prepare: |
-            pkg install -y git py312-pyside6 py312-keyring py312-tkinter py312-pytest xorg-vfbserver
+            pkg install -y git py312-pyside6 py312-keyring py312-tkinter py312-pytest xorg-vfbserver dejavu
           run: |
             set -e
             freebsd-version
-            python3.12 installateur/tester.py
-            echo "Ouverture dans une vraie fenêtre"
-            Xvfb :7 -screen 0 1600x1000x24 &
-            export DISPLAY=:7 QT_QPA_PLATFORM=xcb
+            Xvfb :7 -screen 0 1600x1000x24 > /dev/null 2>&1 &
+            ecran=$!
+            trap 'kill $ecran; pkill -f "vigie --demo" || true' EXIT  # sinon ssh attend leur fin
             sleep 3
-            ./vigie.sh --demo &
-            vigie=$!
+            echo "Ouverture dans une vraie fenêtre"
+            DISPLAY=:7 QT_QPA_PLATFORM=xcb ./vigie.sh --demo > /tmp/vigie.txt 2>&1 &
             sleep 40
-            cat .venv/demarrage.log
+            cat /tmp/vigie.txt .venv/demarrage.log
             pgrep -fl "vigie --demo"
-            pkill -f "vigie --demo"
-            wait $vigie || true
             ./vigie.sh --menu
             python3.12 -c "from vigie.maj import derniere_version; print('GitHub :', derniere_version())"
+            python3.12 installateur/tester.py

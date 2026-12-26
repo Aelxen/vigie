@@ -45,6 +45,14 @@ L'AppImage n'est pas installée : le menu Vigie > « Ajouter au menu des applica
 
 Elle a besoin de FUSE, déjà présent avec la plupart des bureaux. Si elle ne s'ouvre pas, installe le paquet `fuse3` de ta distribution, ou lance-la dans un terminal avec `./Vigie-x86_64.AppImage --appimage-extract-and-run`.
 
+Elle s'ouvre aussi sous Gentoo et Void Linux (glibc). Sous NixOS, passe par `appimage-run` :
+
+```sh
+nix-shell -p appimage-run --run "appimage-run ./Vigie-x86_64.AppImage"
+```
+
+Vigie y remplace aussi son fichier, mais il faut parfois la rouvrir toi-même après une mise à jour.
+
 Sur une machine ARM, comme un Raspberry Pi, prends les fichiers `arm64` ou `aarch64`. Il faut un système en 64 bits, avec la glibc 2.39 au moins : Raspberry Pi OS 13, Debian 13, Ubuntu 24.04 ou Fedora. Vigie s'y met à jour de la même façon.
 
 Deux cas demandent une dernière installation à la main : les versions installées avant la 1.5.0, et les paquets `.deb` de la 1.6.0 à la 1.6.4.
