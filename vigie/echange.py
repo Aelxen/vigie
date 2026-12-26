@@ -8,7 +8,7 @@ import json
 from dataclasses import asdict, fields
 from pathlib import Path
 
-from . import VERSION, mots, raccourcis
+from . import VERSION, mots, raccourcis, styles
 from .direct import SOURCES
 from .filtres import verifier_profils
 from .messages import PAR_CLE, Personnel
@@ -18,7 +18,7 @@ from .suivis import Suivis, normaliser
 FORMAT = 1
 TAILLE_MAX = 2_000_000  # octets
 # Les seuls réglages échangés, et les seuls que montre la fenêtre de configuration.
-CHAMPS = ("theme", "taille", "source", "apercu", "notifications", "libelles", "ouvrir_en_essai",
+CHAMPS = (*styles.ORIGINE, "compacte", "taille", "source", "apercu", "notifications", "libelles", "ouvrir_en_essai",
           "reunir", "fonds", "champ_motif",
           *SEUILS, "mots", "points_mots", "profils", "caches", "raccourcis")
 PARTIES = ("reglages", "messages", "suivis")
@@ -47,8 +47,7 @@ def verifier_reglages(lus):
         raise FichierInvalide("Les réglages de ce fichier sont illisibles.")
     r = origine()
     r.update({c: v for c, v in lus.items() if c in r and type(v) is type(r[c])})
-    if r["theme"] not in ("systeme", "clair", "sombre"):
-        r["theme"] = "systeme"
+    styles.verifier(r)
     if r["taille"] not in TAILLES:
         r["taille"] = 100
     if r["source"] not in SOURCES:

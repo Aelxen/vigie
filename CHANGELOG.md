@@ -2,6 +2,15 @@
 
 Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2.0.0 pour un changement qui modifie les habitudes ou les réglages.
 
+## 1.20.0
+
+- **Page « Apparence » dans la configuration** : elle réunit tout ce qui touche à l'aspect de Vigie, avec un aperçu qui suit tes choix. Rien ne change avant « Enregistrer ».
+- **Nouveaux styles** : Papier (clair et chaud), Nuit (noir complet, pour les écrans OLED) et Contraste élevé, en clair ou en sombre. Le bouton lune et soleil passe de ton style clair à ton style sombre.
+- **Couleur d'accent** : bleu, turquoise, vert, violet ou rose, pour les boutons actifs et la sélection. Les couleurs du risque ne changent pas.
+- **Couleurs du diff** : celles de Vigie, celles de Wikipédia, ou une version pour daltoniens, en orange et bleu francs, où les retraits sont aussi barrés et les ajouts soulignés.
+- **Texte du diff** : sa taille, de 85 à 150 %, et sa police, à empattements ou à chasse fixe, se règlent sans toucher au reste.
+- **Liste compacte** : une seule ligne par modification, pour en voir deux fois plus. Le survol donne le compte et le nombre d'octets.
+
 ## 1.19.0
 
 - **Mots à surveiller** : donne ta liste dans Configuration > Mots. Vigie les surligne quand une modification les ajoute, et relève son score, de 20 points au départ. Majuscules et accents ne comptent pas, et une étoile remplace la suite : « vend* » trouve « vendeur ».

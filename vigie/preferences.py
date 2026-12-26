@@ -1,4 +1,4 @@
-"""Fenêtre de configuration : général, alertes, mots, raccourcis, messages, masqués et sauvegarde."""
+"""Fenêtre de configuration : général, apparence, alertes, mots, raccourcis, messages, masqués et sauvegarde."""
 
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -11,17 +11,21 @@ from PySide6.QtWidgets import (
 )
 
 from . import echange, mots, raccourcis
+from .apercu_style import ApercuStyle
 from .composants import Bouton, Case, Choix, Puce, Segments, etiquette
 from .configuration import PageMessages
 from .dialogues import Dialogue, confirmer
 from .direct import SOURCES
 from .reglages import TAILLES, dossier, lire_seuils
 from .seuils import JAMAIS
+from .styles import ACCENTS, DIFFS, NOMS_STYLES, ORIGINE, POLICES, TAILLES_DIFF, composer
 from .suivis import Suivis, normaliser
 from .systeme import touche as nom_fixe
+from .theme import couleurs, systeme_sombre
 
-PAGES = [("Général", "general"), ("Alertes", "alertes"), ("Mots", "mots"),
-         ("Raccourcis", "raccourcis"), ("Messages", "messages"), ("Masqués", "masques"), ("Sauvegarde", "sauvegarde")]
+PAGES = [("Général", "general"), ("Apparence", "apparence"), ("Alertes", "alertes"),
+         ("Mots", "mots"), ("Raccourcis", "raccourcis"), ("Messages", "messages"),
+         ("Masqués", "masques"), ("Sauvegarde", "sauvegarde")]
 
 HAUTEUR = 480  # des pages, toutes de la même taille
 
@@ -56,6 +60,8 @@ def _choisir(liste, valeur, texte):
 class _Page(QWidget):
     """Page de réglages : `champs` relie chaque réglage à son élément."""
 
+    LARGEUR_CHOIX = 360
+
     def __init__(self):
         super().__init__(objectName="transparent")
         self.corps = QVBoxLayout(self)
@@ -74,7 +80,7 @@ class _Page(QWidget):
         rang = QHBoxLayout()
         rang.addWidget(etiquette(nom), 1)
         choix = Choix(options)
-        choix.setFixedWidth(360)
+        choix.setFixedWidth(self.LARGEUR_CHOIX)
         choix.setAccessibleName(nom)
         rang.addWidget(choix)
         self.corps.addLayout(rang)
@@ -104,18 +110,11 @@ class _Page(QWidget):
 class PageGeneral(_Page):
     def __init__(self, personnaliser, demo):
         super().__init__()
-        self.titre("Affichage")
-        self.liste("theme", "Thème", [("Celui du système", "systeme"), ("Clair", "clair"),
-                                      ("Sombre", "sombre")])
-        self.liste("taille", "Taille de l'interface, à la prochaine ouverture",
-                   [(f"{t}\u00a0%", t) for t in TAILLES])
-        self.case("libelles", "Écrire les noms sous les icônes")
+        self.titre("Liste")
+        self.case("reunir", "Réunir les modifications d'un même compte à la suite, en un seul diff")
         attente = Bouton("Page d'attente…", "article", genre="secondaire")
         attente.clicked.connect(personnaliser)
         self.corps.addWidget(attente, 0, Qt.AlignmentFlag.AlignLeft)
-        self.titre("Liste")
-        self.case("reunir", "Réunir les modifications d'un même compte à la suite, en un seul diff")
-        self.case("fonds", "Teinter les nouvelles pages et les révocations")
         self.titre("Fonctionnement")
         source = self.liste("source", "Source du flux",
                             [(complet, cle) for cle, (_, complet, _) in SOURCES.items()])
@@ -125,6 +124,58 @@ class PageGeneral(_Page):
         self.case("apercu", "Montrer chaque message avant de l'envoyer")
         self.case("notifications", "Prévenir des notifications de Wikipédia")
         self.corps.addStretch(1)
+
+
+class PageApparence(_Page):
+    """Style, couleurs et taille des textes, avec un aperçu à droite."""
+
+    LARGEUR_CHOIX = 236
+
+    def __init__(self, sombre_systeme):
+        super().__init__()
+        self.sombre_systeme = sombre_systeme  # fonction : le système est-il en sombre ?
+        self.corps.setSpacing(6)
+        self.titre("Interface")
+        self.liste("theme", "Style", NOMS_STYLES)
+        self.liste("accent", "Couleur d'accent", [(a[0], cle) for cle, a in ACCENTS.items()])
+        taille = self.liste("taille", "Taille", [(f"{t}\u00a0%", t) for t in TAILLES])
+        taille.setToolTip("Elle s'applique à la prochaine ouverture")
+        self.case("libelles", "Écrire les noms sous les icônes")
+        self.titre("Diff")
+        self.liste("diff_couleurs", "Couleurs", [(d[0], cle) for cle, d in DIFFS.items()])
+        self.liste("diff_taille", "Taille du texte", [(f"{t}\u00a0%", t) for t in TAILLES_DIFF])
+        self.liste("diff_police", "Police", [(p[0], cle) for cle, p in POLICES.items()])
+        self.titre("Liste")
+        self.case("compacte", "Une seule ligne par modification")
+        self.case("fonds", "Teinter nouvelles pages et révocations")
+        self.corps.addStretch(1)
+
+        # Les réglages passent dans la colonne de gauche.
+        gauche = QWidget(objectName="transparent")
+        gauche.setLayout(self.corps)
+        gauche.setFixedWidth(374)
+        rang = QHBoxLayout(self)
+        rang.setContentsMargins(0, 6, 0, 0)
+        rang.setSpacing(18)
+        rang.addWidget(gauche)
+        droite = QVBoxLayout()
+        droite.setSpacing(8)
+        self.apercu = ApercuStyle()
+        droite.addWidget(self.apercu, 1)
+        droite.addWidget(etiquette("Aperçu. Rien ne change avant « Enregistrer ». La taille de "
+                                   "l'interface attend la prochaine ouverture.", "petit", True))
+        rang.addLayout(droite, 1)
+        for e in self.champs.values():
+            (e.toggled if isinstance(e, Case) else e.currentIndexChanged).connect(self._apercevoir)
+
+    def montrer(self, reglages):
+        super().montrer(reglages)
+        self._apercevoir()
+
+    def _apercevoir(self, *_):
+        v = self.lire()
+        sombre = v["theme"] == "systeme" and self.sombre_systeme()
+        self.apercu.montrer(composer({c: v[c] for c in ORIGINE}, sombre), v["compacte"], v["fonds"])
 
 
 class PageAlertes(_Page):
@@ -480,7 +531,13 @@ class Configuration(Dialogue):
         personnaliser = getattr(parent, "_personnaliser_accueil", lambda: None)
         self.messages = PageMessages(self, etat.messages, apercevoir, caches=etat.reglages["caches"])
         self.sauvegarde = PageSauvegarde(self._exporter, self._importer)
+        suit_systeme = etat.reglages["theme"] == "systeme"
+
+        def sombre_systeme():
+            return couleurs()["sombre"] if suit_systeme else systeme_sombre()
+
         self.reglables = {"general": PageGeneral(lambda: personnaliser(), demo),
+                          "apparence": PageApparence(sombre_systeme),
                           "alertes": PageAlertes(), "mots": PageMots(), "raccourcis": PageRaccourcis()}
         self.pages = {**self.reglables, "messages": self.messages,
                       "masques": self.masques, "sauvegarde": self.sauvegarde}

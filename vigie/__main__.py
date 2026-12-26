@@ -24,7 +24,7 @@ def authentifier(client, reglages):
     """Montre la fenêtre d'authentification ; None si elle est fermée sans choix."""
     executeur = Executeur()
     boite = Authentification(client, reglages, executeur)
-    boite.setStyleSheet(feuille(accorder(reglages.theme)))
+    boite.setStyleSheet(feuille(accorder(**reglages.apparence())))
     accepte = boite.exec() == QDialog.DialogCode.Accepted
     executeur.arreter()  # la boîte le garde : le détruire attendrait ses requêtes
     return boite if accepte else None

@@ -64,7 +64,7 @@ def test_ouverte_puis_fermee_ne_change_rien(f):  # noqa: F811
     for page in d.pages:
         d.ouvrir(page)
         assert d.pile.currentWidget() is d.pages[page]
-        assert d.origine.isVisible() == (page in ("general", "alertes", "mots", "raccourcis"))
+        assert d.origine.isVisible() == (page in ("general", "apparence", "alertes", "mots", "raccourcis"))
     d.reject()  # sans question
     assert not d.isVisible()
 
@@ -73,11 +73,11 @@ def test_reglages_mis_en_service_et_gardes(f, monkeypatch):  # noqa: F811
     f._regler("score_min", 60)
 
     def changer(d):
-        choisir(d, "general", "theme", "sombre")
-        choisir(d, "general", "taille", 110)
+        choisir(d, "apparence", "theme", "sombre")
+        choisir(d, "apparence", "taille", 110)
         choisir(d, "alertes", "seuil_moyen", 20)
         choisir(d, "alertes", "seuil_eleve", 40)
-        d.reglables["general"].champs["libelles"].setChecked(False)
+        d.reglables["apparence"].champs["libelles"].setChecked(False)
 
     configurer(f, monkeypatch, changer)
     assert f.c["sombre"] and "prochaine ouverture" in f.annonce.texte.text()

@@ -318,7 +318,7 @@ Chaque ligne de la liste porte deux icônes. L'espace de noms se lit dans le tit
 | Contribution | Modification, création de page, révocation ou annulation |
 | Contributeur | Compte temporaire, nouveau compte, autopatrouillé, robot, compte enregistré |
 
-Une nouvelle page a un fond bleu pâle et la mention « Nouvelle page », une révocation un fond violet pâle et la mention « Révocation ». Configuration > Général permet de retirer ce fond et ces mentions.
+Une nouvelle page a un fond bleu pâle et la mention « Nouvelle page », une révocation un fond violet pâle et la mention « Révocation ». Configuration > Apparence permet de retirer ce fond et ces mentions.
 
 À droite, les octets ajoutés sont en vert et les octets retirés en rouge, en gras à partir de 1 000.
 
@@ -381,7 +381,8 @@ Menu Vigie > « Configuration… », ou Ctrl+,. Rien ne change avant « Enregist
 
 | Page | Ce qu'elle règle |
 | --- | --- |
-| Général | Thème, taille de l'interface (à la prochaine ouverture), noms sous les icônes, page d'attente, réunion des modifications, fonds de la liste, source du flux, champ du motif personnalisé, retour au mode Essai à chaque ouverture, aperçu des messages, notifications |
+| Général | Réunion des modifications, page d'attente, source du flux, champ du motif personnalisé, retour au mode Essai à chaque ouverture, aperçu des messages, notifications |
+| Apparence | Style, couleur d'accent, taille de l'interface (à la prochaine ouverture), noms sous les icônes, couleurs, taille et police du diff, liste compacte, fonds de la liste |
 | Alertes | Scores à partir desquels le risque est moyen ou élevé, pages cochées d'avance après un blocage, et conditions pour proposer une protection |
 | Mots | [Mots à surveiller](#mots-à-surveiller) et points qu'ils ajoutent au score |
 | Raccourcis | Touche de chaque action |
@@ -520,11 +521,13 @@ Si `pkg` ne trouve pas ces noms, `pkg search pyside6` donne le numéro de Python
 | `vigie/suivis.py` | Comptes et pages suivis ou masqués |
 | `installateur/` | Fabrication des installateurs, lancée par GitHub à chaque version |
 | `vigie/preferences.py` | Fenêtre de configuration |
+| `vigie/styles.py`, `vigie/theme.py` | Styles, accents et couleurs du diff ; feuille de style |
+| `vigie/apercu_style.py` | Aperçu de la page Apparence |
 | `vigie/raccourcis.py`, `vigie/seuils.py` | Touches et seuils choisis par l'opérateur |
 | `vigie/echange.py` | Export et import de la configuration |
 | `vigie/messages.py`, `vigie/configuration.py` | Messages de l'opérateur et leur page |
 | `vigie/dialogues.py` | Fenêtre d'authentification et autres dialogues |
-| `vigie/fenetre.py`, `liste.py`, `composants.py`, `icones.py`, `theme.py`, `taches.py` | Interface |
+| `vigie/fenetre.py`, `liste.py`, `composants.py`, `icones.py`, `taches.py` | Interface |
 | `vigie/demo.py` | Données de démonstration |
 
 Tests : `pip install pytest`, puis `python -m pytest`.

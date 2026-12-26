@@ -92,10 +92,12 @@ def _decouper(morceaux, passages):
     return sortie
 
 
-def _morceaux(morceaux, fond, encre, passages=(), c=None):
+def _morceaux(morceaux, fond, encre, passages=(), c=None, trait=""):
+    """`trait` : souligne ou barre aussi les passages marqués, pour qui distingue mal les couleurs."""
     sortie = []
     # Un paragraphe entièrement marqué se lit mieux sur la seule teinte de fond.
     partiel = any(not marque and texte.strip() for texte, marque in morceaux)
+    trait = f";text-decoration:{trait}" if trait else ""
     for texte, marque, surveille in _decouper(morceaux, passages):
         propre = escape(texte)
         if surveille:
@@ -105,7 +107,7 @@ def _morceaux(morceaux, fond, encre, passages=(), c=None):
             )
         elif marque and partiel:
             propre = (
-                f'<span style="background-color:{fond};color:{encre};font-weight:600">'
+                f'<span style="background-color:{fond};color:{encre};font-weight:600{trait}">'
                 f"{propre}</span>"
             )
         sortie.append(propre)
@@ -113,10 +115,11 @@ def _morceaux(morceaux, fond, encre, passages=(), c=None):
 
 
 def en_html(lignes, c, cote_a_cote=True, surveilles=()):
-    """`c` : couleurs du thème (voir theme.py). `surveilles` : mots à faire ressortir."""
+    """`c` : couleurs du thème (voir styles.py). `surveilles` : mots à faire ressortir."""
     if not lignes:
         return f'<p style="color:{c["discret"]}">Aucune différence de texte.</p>'
     largeur = "49%" if cote_a_cote else "97%"
+    police = f";font-family:{c['diff_police']}" if c.get("diff_police") else ""
 
     def cellule(morceaux, cle, signe, passages=()):
         """Deux colonnes : le signe, puis le texte."""
@@ -127,15 +130,18 @@ def en_html(lignes, c, cote_a_cote=True, surveilles=()):
             encre = c["discret"]
         else:
             fond = f'bgcolor="{c[cle]}"'
-            corps = _morceaux(morceaux, c[cle + "_vif"], c[cle + "_encre"], passages, c)
+            trait = ("line-through" if cle == "retrait" else "underline") if c.get("diff_traits") else ""
+            corps = _morceaux(morceaux, c[cle + "_vif"], c[cle + "_encre"], passages, c, trait)
             encre = c["texte"]
+        bord = f'bgcolor="{c[cle + "_marge"]}"' if cle else ""
+        encre_signe = c["discret"] if not cle or c[cle + "_marge"] == c[cle] else c[cle + "_encre"]
         marge = (
-            f'<td {fond} width="1%" style="padding:7px 0 7px 10px">'
-            f'<span style="color:{c["discret"]}">{signe or "&nbsp;"}</span></td>'
+            f'<td {bord} width="1%" style="padding:7px 0 7px 10px">'
+            f'<span style="color:{encre_signe}">{signe or "&nbsp;"}</span></td>'
         )
         return (
             f'{marge}<td {fond} width="{largeur}" style="padding:7px 12px 7px 8px">'
-            f'<p style="margin:0;line-height:135%;color:{encre}">{corps}</p></td>'
+            f'<p style="margin:0;line-height:135%;color:{encre}{police}">{corps}</p></td>'
         )
 
     def avant(m):
@@ -144,6 +150,7 @@ def en_html(lignes, c, cote_a_cote=True, surveilles=()):
     def apres(ligne):
         return cellule(ligne.apres, "ajout", "+", mots.ajoutes(ligne, surveilles))
 
+    petit = 9 * c.get("diff_taille", 100) / 100
     vide = '<td width="6" style="font-size:1pt"></td>'  # gouttière entre les deux versions
     colonnes = 5 if cote_a_cote else 2
     rangs = []
@@ -153,7 +160,7 @@ def en_html(lignes, c, cote_a_cote=True, surveilles=()):
             haut = 4 if n == 0 else 20
             rangs.append(
                 f'<tr><td colspan="{colonnes}" style="padding:{haut}px 0 6px 10px">'
-                f'<span style="color:{c["discret"]};font-size:9pt;font-weight:600">'
+                f'<span style="color:{c["discret"]};font-size:{petit:.1f}pt;font-weight:600">'
                 f"{repere}</span></td></tr>"
             )
         elif cote_a_cote:

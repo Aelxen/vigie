@@ -83,32 +83,35 @@ class ModeleListe(QAbstractListModel):
             return (f"{m.page}, par {m.auteur}, {NIVEAUX[risque.niveau]} : {risque.score}. "
                     f"{types}")
         if role == Qt.ItemDataRole.ToolTipRole:
-            return "\n".join([m.page, *(g.libelle for g in self.genres(m))])
+            return "\n".join([m.page, f"{m.auteur}, {ecart(m.ecart)} octets", *(g.libelle for g in self.genres(m))])
         return None
 
 
 class DessinLigne(QStyledItemDelegate):
-    HAUTEUR = 66
+    HAUTEUR, HAUTEUR_COMPACTE = 66, 32
+    AVEC_AUTEUR = 460  # largeur à partir de laquelle une ligne compacte nomme le compte
 
     def __init__(self, file, parent=None):
         super().__init__(parent)
         self.file = file
+        self.couleurs = None  # celles du style affiché, sauf pour un aperçu
+        self.compacte = False  # une seule ligne par modification
         self.fonds = True  # teinte et mot des nouvelles pages et des révocations
 
     def sizeHint(self, option, index):
-        return QSize(240, self.HAUTEUR)
+        return QSize(240, self.HAUTEUR_COMPACTE if self.compacte else self.HAUTEUR)
 
     def paint(self, p, option, index):
         m = index.data(ModeleListe.ROLE)
         risque = self.file.risque(m)
-        c = couleurs()
+        c = self.couleurs or couleurs()
         r = QRectF(option.rect).adjusted(8, 1, -6, -1)
         mot = genres.mot(m) if self.fonds else ""
         ton = genres.contribution(m).ton  # du fond et du mot, s'il y en a un
         p.save()
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setPen(Qt.PenStyle.NoPen)
-        fond = (c["haut"] if option.state & QStyle.StateFlag.State_Selected
+        fond = (c["choisi"] if option.state & QStyle.StateFlag.State_Selected
                 else c["survol"] if option.state & QStyle.StateFlag.State_MouseOver else None)
         if mot and fond:  # la ligne choisie garde sa teinte, plus soutenue
             fond = c[ton + "_fond"]
@@ -124,11 +127,14 @@ class DessinLigne(QStyledItemDelegate):
             p.setPen(Qt.PenStyle.NoPen)
 
         # Le chiffre porte l'information, la couleur ne fait que l'accompagner.
-        pastille = QRectF(r.left() + 10, r.top() + (r.height() - 40) / 2, 40, 40)
+        large, haut = (34, 22) if self.compacte else (40, 40)
+        pastille = QRectF(r.left() + (6 if self.compacte else 10),
+                          r.top() + (r.height() - haut) / 2, large, haut)
         p.setBrush(QColor(c[risque.niveau + "_fond"]))
-        p.drawRoundedRect(pastille, 10, 10)
+        p.drawRoundedRect(pastille, *((6, 6) if self.compacte else (10, 10)))
         chiffre = QFont(option.font)
-        chiffre.setPointSizeF(option.font.pointSizeF() + 1.5)
+        if not self.compacte:
+            chiffre.setPointSizeF(option.font.pointSizeF() + 1.5)
         chiffre.setWeight(QFont.Weight.Bold)
         p.setFont(chiffre)
         p.setPen(QColor(c[risque.niveau]))
@@ -139,6 +145,12 @@ class DessinLigne(QStyledItemDelegate):
         titre.setWeight(QFont.Weight.DemiBold)
         petit = QFont(option.font)
         petit.setPointSizeF(option.font.pointSizeF() - 1)
+
+        if self.compacte:
+            self._ligne_compacte(p, index, m, c, QRectF(pastille.right() + 8, r.top(),
+                                 r.right() - pastille.right() - 16, r.height()), titre, petit)
+            p.restore()
+            return
 
         def ligne(y, police, couleur, texte, a_droite, retrait=0, ton="discret", gras=False):
             zone = QRectF(gauche + retrait, y, droite - gauche - retrait, 22)
@@ -174,6 +186,44 @@ class DessinLigne(QStyledItemDelegate):
         ligne(r.top() + 32, petit, c["discret"], auteur, ecart(m.ecart), retrait,
               *style_ecart(m.ecart))
         p.restore()
+
+    def _ligne_compacte(self, p, index, m, c, zone, titre, petit):
+        """Icônes à remarquer, page, compte si la place le permet, octets et ancienneté."""
+        milieu = Qt.AlignmentFlag.AlignVCenter
+        ton, gras = style_ecart(m.ecart)
+        appuyee = QFont(petit)
+        appuyee.setWeight(QFont.Weight.Bold if gras else QFont.Weight.Normal)
+        droite = zone.right()
+        for police, encre, texte, place in ((petit, "discret", il_y_a(m.date), 46),
+                                            (appuyee, ton, ecart(m.ecart), 52)):
+            p.setFont(police)
+            p.setPen(QColor(c[encre]))
+            place = max(place, p.fontMetrics().horizontalAdvance(texte) + 6)
+            p.drawText(QRectF(droite - place, zone.top(), place, zone.height()),
+                       Qt.AlignmentFlag.AlignRight | milieu, texte)
+            droite -= place
+        x = zone.left()
+        for genre in index.model().genres(m):
+            if genre.ton != "neutre":
+                dessiner(p, genre.icone, QRectF(x, zone.center().y() - 7.5, 15, 15),
+                         genres.couleur(genre, c), 1.9)
+                x += 19
+        x += 3
+        if m.recouverte:
+            titre = QFont(titre)
+            titre.setItalic(True)
+        reste = droite - 8 - x
+        auteur = min(reste * 0.4, 190) if zone.width() >= self.AVEC_AUTEUR else 0
+        for police, encre, texte, debut, place in (
+                (titre, "texte", m.page, x, reste - auteur),
+                (petit, "discret", m.auteur, x + reste - auteur + 8, auteur - 8)):
+            if place <= 0:
+                continue
+            p.setFont(police)
+            p.setPen(QColor(c[encre]))
+            texte = p.fontMetrics().elidedText(texte, Qt.TextElideMode.ElideRight, int(place))
+            p.drawText(QRectF(debut, zone.top(), place, zone.height()),
+                       Qt.AlignmentFlag.AlignLeft | milieu, texte)
 
 
 class Liste(QListView):

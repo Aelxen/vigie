@@ -7,6 +7,8 @@ from pathlib import Path
 
 from .filtres import COMPTES, COMPTES_ORIGINE, CREATIONS, EDITIONS_MAX, verifier_profils
 from .mots import POINTS, POINTS_ORIGINE, nettoyer
+from .styles import CONTRASTES, ORIGINE, STYLES
+from .styles import verifier as verifier_style
 from .seuils import Seuils
 from .systeme import MACOS
 
@@ -32,7 +34,14 @@ def lire_seuils(valeurs):
 class Reglages:
     utilisateur: str = ""  # « Compte » ou « Compte@robot »
     memoriser: bool = True  # garder le nom, et le mot de passe dans le coffre
-    theme: str = "systeme"
+    theme: str = "systeme"  # style, voir styles.py, comme les six suivants
+    theme_clair: str = "clair"  # derniers styles choisis, pour le bouton soleil et lune
+    theme_sombre: str = "sombre"
+    accent: str = "style"
+    diff_couleurs: str = "vigie"
+    diff_taille: int = 100
+    diff_police: str = "style"
+    compacte: bool = False  # une seule ligne par modification dans la liste
     source: str = "api"  # clé de direct.SOURCES
     par_risque: bool = True
     score_min: int = 0
@@ -70,6 +79,20 @@ class Reglages:
     caches: list = field(default_factory=list)  # messages de Vigie à ne plus proposer
     raccourcis: dict = field(default_factory=dict)  # touches changées, voir raccourcis.py
 
+    def apparence(self):
+        return {c: getattr(self, c) for c in ORIGINE}
+
+    def retenir_style(self):
+        """Garde le style choisi pour y revenir par le bouton soleil et lune."""
+        if self.theme in STYLES and self.theme not in CONTRASTES:
+            cote = "theme_sombre" if STYLES[self.theme]["sombre"] else "theme_clair"
+            setattr(self, cote, self.theme)
+
+    def basculer_style(self, sombre):
+        """Passe de l'autre côté ; `sombre` : le style affiché l'est."""
+        self.retenir_style()
+        self.theme = CONTRASTES.get(self.theme) or (self.theme_clair if sombre else self.theme_sombre)
+
     def seuils(self):
         return lire_seuils(vars(self))
 
@@ -78,6 +101,10 @@ class Reglages:
         if not self.seuils().valides():
             for champ, nom in SEUILS.items():
                 setattr(self, champ, getattr(Seuils, nom))
+        verifier_style(vars(self))
+        for cote, sombre in (("theme_clair", False), ("theme_sombre", True)):
+            if STYLES.get(getattr(self, cote), {}).get("sombre") is not sombre:
+                setattr(self, cote, "sombre" if sombre else "clair")
         if self.taille not in TAILLES:
             self.taille = 100
         if self.score_min not in (0, self.seuil_moyen, self.seuil_eleve):

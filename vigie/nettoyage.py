@@ -97,6 +97,7 @@ class DialogueNettoyage(Dialogue):
         liste.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         liste.setWidget(contenu)
         self.texte = QTextBrowser(objectName="apercu")
+        self.texte.setProperty("diff", True)
         self.texte.setOpenLinks(False)
         self.texte.setAccessibleName("Différence entre les versions")
         for w, part in ((liste, 9), (self.texte, 10)):

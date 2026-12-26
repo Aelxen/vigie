@@ -504,6 +504,7 @@ class Disposition:
         self.vue.setAccessibleName("Modifications à examiner")
         self.dessin = DessinLigne(self.file, self.vue)
         self.dessin.fonds = self.reglages.fonds
+        self.dessin.compacte = self.reglages.compacte
         self.vue.setItemDelegate(self.dessin)
         self.vue.selectionModel().currentChanged.connect(self._selection)
         self.vue.garder.connect(self._garder_onglet)
@@ -561,6 +562,7 @@ class Disposition:
         v.addLayout(tete)
         v.addWidget(self._filet())
         self.texte = QTextBrowser()
+        self.texte.setProperty("diff", True)  # taille réglée dans Configuration > Apparence
         self.texte.setOpenLinks(False)
         self.texte.setViewportMargins(18, 10, 8, 10)
         self.texte.document().setDocumentMargin(0)
@@ -719,6 +721,7 @@ class Disposition:
         for champ, valeur in apres.reglages.items():
             if champ != "source":
                 setattr(r, champ, valeur)
+        r.retenir_style()
         self.messages, self.file.suivis = apres.messages, apres.suivis
         try:
             r.enregistrer()
@@ -737,6 +740,9 @@ class Disposition:
         self._regler_mots()
         self._montrer_profils()
         self.dessin.fonds = r.fonds
+        if self.dessin.compacte != r.compacte:
+            self.dessin.compacte = r.compacte
+            self.vue.scheduleDelayedItemsLayout()  # les lignes changent de hauteur
         self._actualiser_commandes()
         self._regler_reunion()
         self._regler_touches()
@@ -755,7 +761,7 @@ class Disposition:
     # --- thème et réglages ----------------------------------------------------
 
     def _appliquer_theme(self, *_):
-        self.c = accorder(self.reglages.theme)
+        self.c = accorder(**self.reglages.apparence())
         sombre = self.c["sombre"]
         self.setStyleSheet(feuille(self.c))
         self.commandes.peindre(self.c)
@@ -767,7 +773,7 @@ class Disposition:
         self.console.redessiner()
 
     def _basculer_theme(self):
-        self.reglages.theme = "clair" if self.c["sombre"] else "sombre"
+        self.reglages.basculer_style(self.c["sombre"])
         self.reglages.enregistrer()
         self._appliquer_theme()
 

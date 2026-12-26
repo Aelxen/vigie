@@ -25,7 +25,7 @@ FREEBSD = sys.platform.startswith("freebsd")  # PySide6 n'y existe qu'en paquet 
 PYTHON = "https://www.python.org/downloads/"
 SANS_CONSOLE = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
-# Mêmes teintes que vigie/theme.py.
+# Mêmes teintes que vigie/styles.py.
 CLAIR = {"fond": "#ffffff", "piste": "#e6e9ed", "texte": "#15181d", "discret": "#5a6370",
          "primaire": "#15181d", "sur_primaire": "#ffffff", "eleve": "#c4281c"}
 SOMBRE = {"fond": "#15181c", "piste": "#292e35", "texte": "#eceef1", "discret": "#99a2ae",
@@ -220,7 +220,7 @@ def theme():
             choix = "clair" if clair else "sombre"
         except OSError:
             pass
-    return SOMBRE if choix == "sombre" else CLAIR
+    return SOMBRE if choix in ("sombre", "nuit", "contraste_sombre") else CLAIR
 
 
 class Fenetre:

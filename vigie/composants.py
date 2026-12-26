@@ -206,7 +206,7 @@ class _Segment(QAbstractButton):
         c, p = couleurs(), QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         if self.isChecked() or self.hasFocus():
-            fond = c["haut"] if c["sombre"] else c["panneau"]
+            fond = c["segment"]
             p.setBrush(QColor(fond) if self.isChecked() else Qt.BrushStyle.NoBrush)
             p.setPen(QPen(QColor(c["focus"] if self.hasFocus() else fond), 1.5))
             p.drawRoundedRect(QRectF(self.rect()).adjusted(1, 1, -1, -1), 7, 7)
