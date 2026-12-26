@@ -4,7 +4,7 @@ Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2
 
 ## 1.16.0
 
-- **AppImage** : Vigie existe aussi en un seul fichier, `Vigie-x86_64.AppImage`, pour Arch, Manjaro et la plupart des autres distributions Linux depuis 2022. Il n'y a rien à installer : rends le fichier exécutable, puis ouvre-le. Vigie le met à jour elle-même, sans mot de passe d'administrateur.
+- **AppImage** : Vigie existe aussi en un seul fichier, `Vigie-x86_64.AppImage`, pour Arch, Manjaro et la plupart des autres distributions Linux depuis 2022. Il n'y a rien à installer : rends le fichier exécutable, puis ouvre-le. S'il ne s'ouvre pas, installe le paquet `fuse3`. Vigie le met à jour elle-même, sans mot de passe d'administrateur.
 - **Menu des applications** : avec l'AppImage, le menu Vigie > « Ajouter au menu des applications » la range parmi tes autres logiciels.
 - **openSUSE** : le paquet `.rpm` s'y installe désormais, et Vigie le met à jour avec `zypper`.
 

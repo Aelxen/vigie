@@ -37,6 +37,8 @@ Après une mise à jour, Vigie montre une seule fois ce qui a changé depuis ta 
 
 L'AppImage n'est pas installée : le menu Vigie > « Ajouter au menu des applications » la range parmi tes autres logiciels. Si tu déplaces le fichier, recommence. Dans un dossier où tu n'as pas le droit d'écrire, Vigie ne peut pas la remplacer et ouvre la page des versions.
 
+Elle a besoin de FUSE, déjà présent avec la plupart des bureaux. Si elle ne s'ouvre pas, installe le paquet `fuse3` de ta distribution, ou lance-la dans un terminal avec `./Vigie-x86_64.AppImage --appimage-extract-and-run`.
+
 Deux cas demandent une dernière installation à la main : les versions installées avant la 1.5.0, et les paquets `.deb` de la 1.6.0 à la 1.6.4.
 
 `Essayer la demonstration.pyw` ouvre Vigie avec des pages et des comptes inventés, sans contacter Wikipédia. Sous Linux, lance `./vigie.sh --demo`.

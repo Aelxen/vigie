@@ -147,6 +147,8 @@ jobs:
               apt-get update && apt-get install --yes --no-install-recommends
               python3 xvfb libgl1 libegl1 fonts-dejavu-core ca-certificates
     container: ${{ matrix.systeme }}
+    env:
+      APPIMAGE_EXTRACT_AND_RUN: "1"  # un conteneur n'a pas FUSE, qui sert à monter l'image
     steps:
       - run: ${{ matrix.preparer }}
       - uses: actions/checkout@v7
