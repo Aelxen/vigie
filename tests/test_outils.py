@@ -172,6 +172,7 @@ def test_avertir_seulement_puis_journal(f):  # noqa: F811
     ouverts = []
     f._ouvrir = lambda **k: ouverts.append(k)
     f.atelier.panneaux["actes"].close()
+    f.activateWindow()  # sans vrai bureau, un Mac ne la réactive pas après une boîte
     QTest.keyClick(f, Qt.Key.Key_J, Qt.KeyboardModifier.ControlModifier)
     assert not f.atelier.panneaux["actes"].isHidden()
     f.panneau_actes.corps.itemAt(1).widget().click()

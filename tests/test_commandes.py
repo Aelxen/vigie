@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QApplication, QMenuBar
 from vigie.demo import ClientDemo
 from vigie.fenetre import Fenetre
 from vigie.reglages import Reglages
+from vigie.systeme import touche
 
 
 def attendre(condition, delai=8):
@@ -63,7 +64,7 @@ def test_noms_selon_les_droits(f):
     assert f.icones["revoquer"].toolTip() == "Annuler (R)"
     assert f.icones["bloquer"].toolTip() == "Signaler (B)"
     assert f.icones["supprimer"].toolTip() == "Demander la suppression (S)"
-    assert f.icones["proteger"].toolTip() == "Demander la protection (Maj+P)"
+    assert f.icones["proteger"].toolTip() == touche("Demander la protection (Maj+P)")
 
 
 def test_une_icone_agit(f):
