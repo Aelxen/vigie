@@ -274,16 +274,6 @@ def test_types_de_contributeur():
     assert genres.contributeur(m, autopatrouille) is genres.AUTOPATROUILLE
 
 
-@pytest.mark.parametrize("numero, attendu", [
-    (0, genres.ARTICLE), (2, genres.UTILISATEUR), (10, genres.MODELE), (828, genres.MODULE),
-    (14, genres.CATEGORIE), (4, genres.AUTRE),
-])
-def test_types_d_espace(numero, attendu):
-    m = mod(1)
-    m.espace = numero
-    assert genres.espace(m) is attendu
-
-
 def test_creation_suivie_d_une_retouche_reste_une_creation():
     f = FileAttente()
     f.ajouter([mod(1, creation=True), mod(2)])
@@ -291,7 +281,7 @@ def test_creation_suivie_d_une_retouche_reste_une_creation():
 
 
 def test_chaque_icone_est_dessinee():
-    tous = [g for _, liste in genres.LEGENDE for g in liste] + list(genres.ESPACES.values())
+    tous = [g for _, liste in genres.LEGENDE for g in liste]
     assert {g.icone for g in tous} <= set(TRACES)
     for trace in TRACES.values():
         ElementTree.fromstring(f"<svg>{trace}</svg>")

@@ -58,6 +58,11 @@ class Auteur:
     def de_confiance(self):
         return bool(self.groupes & GROUPES_CONFIANCE)
 
+    @property
+    def lecture_seule(self):
+        """Vigie n'agit que pour un compte autopatrouillé, ou d'un statut supérieur."""
+        return not self.de_confiance
+
 
 @dataclass
 class Modification:

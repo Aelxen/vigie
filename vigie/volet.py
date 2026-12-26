@@ -328,8 +328,9 @@ class Volet(QObject):
         self.tous_les_filtres.setVisible(len(liste) > FILTRES_MONTRES)
 
     def montrer(self, m, risque, auteurs, dossier, operateur, connecte, instabilite=None,
-                annulees=0):
+                annulees=0, lecture_seule=False):
         """`auteurs` : nom -> Auteur, pour les comptes déjà lus."""
+        agir = connecte and not lecture_seule
         auteur = auteurs.get(m.auteur)
         self.jauge.regler(risque.score, risque.niveau)
         self.niveau.setText(NIVEAUX[risque.niveau].capitalize())
@@ -383,9 +384,9 @@ class Volet(QObject):
         if serie:
             if operateur:
                 decision = choisir_action(operateur.droits, serie)
-                possible = connecte and decision.action is not Action.AUCUNE
+                possible = agir and decision.action is not Action.AUCUNE
                 verbe = "Révoquer" if decision.action is Action.REVOQUER else "Annuler"
-                utile = decision.action is not Action.REVOQUER or not connecte
+                utile = decision.action is not Action.REVOQUER or not agir
                 self.revenir.changer(texte=verbe)
                 self.avertir.setToolTip(f"{verbe} et avertir le compte pour vandalisme")
                 self.action.setText({
@@ -402,6 +403,10 @@ class Volet(QObject):
             self.action.setText("Modification trop ancienne")
             self.motif.setText("Pour l'annuler, passe par l'historique.")
             self.icone_action.nom = "ignorer"
+        if dossier and lecture_seule:
+            self.action.setText("Lecture seule")
+            self.motif.setText("Il faut le statut d'autopatrouillé pour agir avec Vigie.")
+            self.icone_action.nom = "oeil"
         self.icone_action.update()
         self.constat.setVisible(utile)
         self.connexion.setVisible(not connecte)
@@ -415,18 +420,18 @@ class Volet(QObject):
             )
 
         droits = operateur.droits if operateur else ()
-        self.instable.setVisible(connecte and bool(operateur) and bool(instabilite))
+        self.instable.setVisible(agir and bool(operateur) and bool(instabilite))
         if instabilite:
             self.motif_protection.setText(f"{instabilite}. Lis l'historique avant de choisir.")
             self.proteger.changer(
                 texte="Protéger la page" if "protect" in droits else "Demander la protection")
-        creee = connecte and bool(operateur) and bool(serie) and serie.base == 0
+        creee = agir and bool(operateur) and bool(serie) and serie.base == 0
         self.supprimer.setVisible(creee)
         self.brouillon.setVisible(creee and "move" in droits
                                   and refus_brouillon(m, versions) is None)
         self.supprimer.changer(
             texte="Supprimer la page" if "delete" in droits else "Demander la suppression")
-        autre = connecte and bool(operateur) and m.auteur not in (operateur.nom, AUTEUR_MASQUE)
+        autre = agir and bool(operateur) and m.auteur not in (operateur.nom, AUTEUR_MASQUE)
         self.bloquer.setVisible(autre)
         self.message.setVisible(autre)
         self.accueillir.setVisible(autre and genre in (genres.TEMPORAIRE, genres.NOUVEAU))

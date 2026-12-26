@@ -1,4 +1,4 @@
-"""Classement d'une modification : contribution, espace de noms et contributeur."""
+"""Classement d'une modification : contribution et contributeur."""
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -20,18 +20,6 @@ CREATION = Genre("creation", "Création de page", "info")
 REVOCATION = Genre("retour", "Révocation ou annulation", "violet")
 RETOUR = Genre("retour", "Retour à une version précédente", "violet")
 
-ARTICLE = Genre("livre", "Espace principal")
-UTILISATEUR = Genre("carte", "Espace utilisateur", "vert")
-MODELE = Genre("accolades", "Espace modèle", "brun")
-MODULE = Genre("accolades", "Espace module", "brun")
-CATEGORIE = Genre("etiquette", "Espace catégorie")
-DISCUSSION = Genre("discussion", "Page de discussion", "turquoise")
-AUTRE = Genre("dossier", "Autre espace")
-ESPACES = {
-    0: ARTICLE, 1: DISCUSSION, 2: UTILISATEUR, 3: UTILISATEUR, 10: MODELE, 11: MODELE,
-    14: CATEGORIE, 15: CATEGORIE, 828: MODULE, 829: MODULE,
-}
-
 TEMPORAIRE = Genre("temporaire", "Compte temporaire", "moyen")
 NOUVEAU = Genre("nouveau", "Nouveau compte", "info")
 AUTOPATROUILLE = Genre("confiance", "Autopatrouillé", "faible")
@@ -49,8 +37,6 @@ LEGENDE = [
     ("Surveillance", [SUIVI]),
     ("Contributeur", [TEMPORAIRE, NOUVEAU, AUTOPATROUILLE, ROBOT, ENREGISTRE, REVOQUE]),
     ("Contribution", [MODIFICATION, CREATION, REVOCATION]),
-    ("Espace de noms", [ARTICLE, UTILISATEUR, Genre("accolades", "Espace modèle ou module", "brun"),
-                        CATEGORIE, DISCUSSION, AUTRE]),
 ]
 
 
@@ -64,10 +50,6 @@ def mot(m):
     """Mot écrit dans la liste pour ce qui n'est pas une modification ordinaire."""
     return "Nouvelle page" if m.creation else "Révocation" if m.est_revocation else (
         "Retour" if m.est_retour else "")
-
-
-def espace(m):
-    return ESPACES.get(m.espace, AUTRE)
 
 
 def contributeur(m, auteur=None):

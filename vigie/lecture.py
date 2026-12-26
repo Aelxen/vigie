@@ -290,8 +290,8 @@ class Lecture:
 
     def _poser_puces(self, m):
         vider(self.puces)
-        for genre in (genres.contribution(m), genres.espace(m)):
-            self.puces.addWidget(Puce(genre.libelle, genre.ton, genre.icone))
+        genre = genres.contribution(m)
+        self.puces.addWidget(Puce(genre.libelle, genre.ton, genre.icone))
         if m.relue:
             self.puces.addWidget(Puce("Relue", "faible", "coche"))
         self.puces.addWidget(Puce(f"il y a {il_y_a(m.date)}"))
@@ -596,6 +596,6 @@ class Lecture:
             self.volet.montrer(m, self.file.risque(m), self.file.auteurs,
                                None if m.supprimee else self.dossier_affiche, self.operateur,
                                self.client.connecte, self._instabilite(m),
-                               self.file.annulees.get(m.auteur, 0))
+                               self.file.annulees.get(m.auteur, 0), self._lecture_seule())
             # Étroite, la fenêtre laisserait la colonne de droite couvrir le diff.
             QTimer.singleShot(0, self._ajuster_largeur)

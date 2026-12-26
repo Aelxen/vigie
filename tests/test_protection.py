@@ -122,7 +122,7 @@ def test_touche_en_essai(f, monkeypatch):  # noqa: F811
 
 def test_demande_sans_le_droit(f, monkeypatch):  # noqa: F811
     pret(f)
-    f.operateur.droits, f.operateur.groupes = frozenset({"edit"}), frozenset({"user"})
+    f.operateur.droits, f.operateur.groupes = frozenset({"edit"}), frozenset({"autopatrolled"})
     vus = []
     accepter(monkeypatch, DialogueDemandeProtection, lambda d: (
         d.choix.setCurrentIndex(1), vus.append(d.motif())))

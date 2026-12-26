@@ -88,6 +88,8 @@ class Gestes:
         if not self.client.connecte or not self.operateur:
             self._demander_compte()
             return
+        if self._refuser_lecture_seule():
+            return
         if not dossier or time.monotonic() - self._diff_visible_depuis < DELAI_LECTURE:
             return
         if m.supprimee:
@@ -143,11 +145,13 @@ class Gestes:
         m, dossier = self.courante, self.dossier_affiche
         if not m:
             return
-        if not self.client.connecte or not self._peut("patrol") or m.supprimee:
+        if (not self.client.connecte or self._lecture_seule() or not self._peut("patrol")
+                or m.supprimee):
             m.relue = True
             self._suivante()
             texte = "Marquée comme lue dans Vigie."
-            if self.client.connecte and not m.supprimee and not self._relecture_expliquee:
+            if (self.client.connecte and not m.supprimee and not self._relecture_expliquee
+                    and not self._lecture_seule()):
                 self._relecture_expliquee = True  # une fois suffit
                 texte += (" Pour l'indiquer aussi sur frwiki, il faut le droit de relire : les "
                           "autopatrouillés et les administrateurs l'ont, un mot de passe de robot "
@@ -286,6 +290,8 @@ class Gestes:
         if not self.client.connecte:
             self._demander_compte()
             return
+        if self._refuser_lecture_seule():
+            return
         m = self.courante
         if not m or not self.dossier_affiche:
             return
@@ -334,6 +340,8 @@ class Gestes:
         if not self.client.connecte:
             self._demander_compte()
             return
+        if self._refuser_lecture_seule():
+            return
         if self.rang_motif.isHidden():
             self.annonce.montrer("Aucun retour n'est possible sur cette modification.")
             return
@@ -366,6 +374,8 @@ class Gestes:
     def _peut_ecrire_a(self, m):
         if not self.client.connecte or not self.operateur:
             self._demander_compte()
+            return False
+        if self._refuser_lecture_seule():
             return False
         return bool(m) and m.auteur not in (AUTEUR_MASQUE, self.operateur.nom)
 
@@ -489,6 +499,22 @@ class Gestes:
 
     # --- suppression et blocage -----------------------------------------------
 
+    def _lecture_seule(self):
+        return bool(self.client.connecte and self.operateur and self.operateur.lecture_seule)
+
+    def _refuser_lecture_seule(self):
+        """Explique pourquoi rien ne part, et renvoie vrai si le compte ne peut que lire."""
+        if self._lecture_seule():
+            self._dire_lecture_seule()
+        return self._lecture_seule()
+
+    def _dire_lecture_seule(self):
+        self.annonce.montrer(
+            "Vigie est en lecture seule : ton compte n'a pas le statut d'autopatrouillé. Tu peux "
+            "tout consulter, mais ni révoquer, ni avertir, ni signaler. Une fois le statut "
+            "obtenu, reconnecte-toi.", "Les statuts",
+            lambda: self._ouvrir(title="Aide:Statuts des utilisateurs"), durable=True)
+
     def _peut(self, droit):
         return bool(self.operateur) and droit in self.operateur.droits
 
@@ -496,6 +522,8 @@ class Gestes:
         """Vrai si l'action, ou sa demande aux administrateurs, est possible."""
         if not self.client.connecte or not self.operateur:
             self._demander_compte()
+            return False
+        if self._refuser_lecture_seule():
             return False
         if "sysop" in self.operateur.groupes and not self._peut(droit):
             nom = {"delete": "supprimer", "block": "bloquer", "move": "renommer une page",

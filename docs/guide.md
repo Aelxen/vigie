@@ -71,6 +71,10 @@ Un mot de passe de robot se crée sur [Spécial:BotPasswords](https://fr.wikiped
 
 L'adresse de ta page utilisateur accompagne chaque requête, car Wikimedia limite à 10 requêtes par minute les outils sans contact. Sans nom, Vigie fonctionne au ralenti.
 
+### Lecture seule
+
+Vigie n'agit que pour les comptes autopatrouillés, les révocateurs, les administrateurs et les robots. Avec un autre compte, tu peux tout consulter, filtrer, suivre ou masquer, et ouvrir les pages dans ton navigateur, mais rien n'est publié : « Lecture seule » s'affiche en haut, les actions sont grisées et leur survol en donne la raison. Le statut est lu à la connexion ; si tu viens de l'obtenir, reconnecte-toi.
+
 ## Agir
 
 Vigie démarre en mode **Essai** : elle décrit chaque action sans rien publier. Le mode **Réel**, en haut à droite, publie tout de suite.
@@ -290,15 +294,12 @@ Les menus et la barre d'icônes, en haut de la fenêtre, donnent accès aux mêm
 
 ## Icônes de la liste
 
-Chaque ligne de la liste porte trois icônes. Le survol de la ligne et l'aide (F1) donnent leur nom.
+Chaque ligne de la liste porte deux icônes. L'espace de noms se lit dans le titre. Le survol de la ligne et l'aide (F1) donnent leur nom.
 
 | Ordre | Types |
 | --- | --- |
 | Contribution | Modification, création de page, révocation ou annulation |
-| Espace de noms | Principal, utilisateur, modèle ou module, catégorie, page de discussion, autre |
 | Contributeur | Compte temporaire, nouveau compte, autopatrouillé, robot, compte enregistré |
-
-Certains espaces ont leur couleur : utilisateur en vert, discussion en turquoise, modèle et module en brun. Les autres restent gris.
 
 Une nouvelle page a un fond bleu pâle et la mention « Nouvelle page », une révocation un fond violet pâle et la mention « Révocation ». Configuration > Général permet de retirer ce fond et ces mentions.
 
@@ -307,8 +308,6 @@ Une nouvelle page a un fond bleu pâle et la mention « Nouvelle page », une r�
 Un compte est « nouveau » s'il a moins de 10 modifications ou moins de 4 jours. Ces seuils se règlent en haut de `vigie/genres.py`. Les administrateurs et les révocateurs ont l'icône des autopatrouillés, avec leur propre nom.
 
 « Création de page » vaut aussi pour les retouches du créateur, tant que personne d'autre n'a modifié la page. Le panneau « Historique » donne le statut de chaque compte.
-
-Les pages de discussion des utilisateurs, modèles, modules et catégories gardent l'icône de leur espace.
 
 ## Source du flux
 
@@ -468,7 +467,7 @@ cd vigie
 | `vigie/filtres.py` | Ce que la liste montre |
 | `vigie/rendu.py` | Page simplifiée pour l'aperçu |
 | `vigie/commandes.py` | Commandes communes aux menus et à la barre d'icônes |
-| `vigie/genres.py` | Types de contribution, d'espace et de contributeur |
+| `vigie/genres.py` | Types de contribution et de contributeur |
 | `vigie/risque.py` | Calcul du score |
 | `vigie/droits.py` | Choix entre révocation et annulation |
 | `vigie/diff.py` | Lecture et affichage des diffs |

@@ -56,6 +56,7 @@ from .systeme import MACOS
 from .theme import accorder, feuille
 from .volet import Volet
 
+LECTURE_SEULE = "Lecture seule : il faut le statut d'autopatrouillé."
 FICHES = [("score", "Score"), ("retour", "Agir"), ("compte", "Compte"),
           ("contributions", "Contributions"), ("versions", "Historique")]
 LIBELLES = {  # sous les icônes de la barre
@@ -173,6 +174,11 @@ class Disposition:
         self.segments_essai.setToolTip("En essai, Vigie décrit chaque action sans rien publier.")
         self.segments_essai.hide()
         h.addWidget(self.segments_essai)
+        self.bouton_lecture = Bouton("Lecture seule", "oeil", genre="secondaire",
+                                     description="Pourquoi Vigie ne peut rien publier")
+        self.bouton_lecture.clicked.connect(self._dire_lecture_seule)
+        self.bouton_lecture.hide()
+        h.addWidget(self.bouton_lecture)
         self.bouton_theme = Bouton("", "lune", description="Changer de thème")
         self.bouton_theme.clicked.connect(self._basculer_theme)
         h.addWidget(self.bouton_theme)
@@ -381,7 +387,8 @@ class Disposition:
         m, dossier, operateur = self.courante, self.dossier_affiche, self.operateur
         serie = dossier.serie if m and dossier and not m.supprimee else None
         identifie = bool(operateur and self.client.connecte)
-        agir = bool(m and identifie)
+        lecture = self._lecture_seule()
+        agir = bool(m and identifie and not lecture)
         decision = choisir_action(operateur.droits, serie) if agir and serie else None
         retour = decision.action if decision else Action.AUCUNE
         possible = retour is not Action.AUCUNE
@@ -392,7 +399,9 @@ class Disposition:
                    else identifie and not self._peut("rollback"))
         verbe = "Annuler" if annuler else "Révoquer"
         c.nommer("revoquer", verbe, verbe)
-        refus = ""
+        for cle in ("motiver", "message", "accueillir", "bloquer", "brouillon", "proteger", "supprimer"):
+            c.expliquer(cle, LECTURE_SEULE if lecture else "")
+        refus = LECTURE_SEULE if lecture else ""
         if agir and dossier and not possible and not m.supprimee:
             refus = (decision.motif if decision
                      else "Modification trop ancienne : passe par l'historique.")

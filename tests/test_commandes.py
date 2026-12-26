@@ -5,6 +5,7 @@ from PySide6.QtCore import QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMenuBar
 
+from vigie.api import Client, ErreurApi
 from vigie.demo import ClientDemo
 from vigie.fenetre import Fenetre
 from vigie.reglages import Reglages
@@ -61,7 +62,7 @@ def test_noms_selon_les_droits(f):
     ouvrir(f, "Rivière Aubrette")
     assert f.icones["revoquer"].toolTip() == "Révoquer (R)"
     f.operateur.droits = {"edit"}
-    f.operateur.groupes = frozenset()
+    f.operateur.groupes = frozenset({"autopatrolled"})
     f._actualiser_commandes()
     assert f.icones["revoquer"].toolTip() == "Annuler (R)"
     assert f.icones["bloquer"].toolTip() == "Signaler (B)"
@@ -179,3 +180,50 @@ def test_appimage_ajoutee_au_menu(tmp_path, monkeypatch, f):
     f._ajouter_au_menu()
     assert (tmp_path / "applications" / "vigie.desktop").is_file()
     assert "menu des applications" in f.annonce.texte.text()
+
+
+def test_lecture_seule_sans_le_statut(tmp_path, monkeypatch):
+    """Un compte ni autopatrouillé, ni d'un statut supérieur, consulte sans rien publier."""
+    QApplication.instance() or QApplication([])
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    compte = ClientDemo._compte
+
+    def simple(self, nom):
+        c = compte(self, nom)
+        return {**c, "groups": ["*", "user", "autoconfirmed"]} if nom == "Démonstration" else c
+
+    monkeypatch.setattr(ClientDemo, "_compte", simple)
+    f = Fenetre(ClientDemo(), Reglages(articles_seuls=False), demo=True)
+    f.show()
+    f.demarrer()
+    attendre(lambda: len(f.modele.lignes) == 8 and f.operateur)
+    assert f.client.lecture_seule and f.bouton_lecture.isVisible()
+    assert not f.segments_essai.isVisible() and "lecture seule" in f.annonce.texte.text()
+    monkeypatch.setattr(f, "_publier", lambda *a: pytest.fail("rien ne doit partir"))
+    ouvrir(f, "Utilisateur:Exemple-Nouveau/Brouillon")
+    QTest.qWait(500)  # délai de lecture passé
+    bloquees = {"revoquer", "avertir", "motiver", "message", "accueillir", "bloquer",
+                "brouillon", "proteger", "supprimer"}
+    ouvrir(f, "Rivière Aubrette")
+    QTest.qWait(500)
+    assert not actives(f) & bloquees and {"suivante", "relue", "diff"} <= actives(f)
+    assert all("autopatrouillé" in f.icones[cle].toolTip() for cle in bloquees)
+    assert not f.rang_motif.isVisible() and f.volet.action.text() == "Lecture seule"
+    m = f.courante
+    for agir in (f._agir, lambda: f._agir(True), f._choisir_motif, f._ecrire_motif,
+                 f._choisir_message, f._accueillir, f._supprimer, f._renvoyer_au_brouillon,
+                 f._proteger, lambda: f._bloquer(m), lambda: f._nettoyer(m), f._annuler_dernier):
+        f.annonce.hide()
+        agir()
+        assert "lecture seule" in f.annonce.texte.text() and f.annonce.isVisible()
+        assert f.courante is m
+    f._marquer_relue()  # seulement dans Vigie
+    assert m.relue
+    f.close()
+
+
+def test_client_en_lecture_seule_ne_publie_rien():
+    c = Client("Exemple")
+    c.connecte = c.lecture_seule = True
+    with pytest.raises(ErreurApi, match="lecture seule"):
+        c.ecrire("edit", title="Phare", text="x")

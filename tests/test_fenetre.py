@@ -422,7 +422,7 @@ def test_sans_les_droits(f, monkeypatch):
     f.operateur.droits = frozenset({"edit"})
     touche(f, Qt.Key.Key_B)  # un admin au mot de passe de robot trop limité
     assert "robot" in f.annonce.texte.text()
-    f.operateur.groupes = frozenset({"user"})
+    f.operateur.groupes = frozenset({"autopatrolled"})
     f._afficher_fiche()
     assert f.volet.bloquer.text() == "Signaler"
     motifs = []

@@ -63,8 +63,7 @@ class ModeleListe(QAbstractListModel):
         # Robots et comptes de confiance s'annulent souvent eux-mêmes : la fiche suffit.
         alerter = annulees and not (auteur and auteur.de_confiance)
         recent = (genres.revoque(annulees),) if alerter else ()
-        return (*suivi, genres.contribution(m), genres.espace(m),
-                genres.contributeur(m, auteur), *recent)
+        return (*suivi, genres.contribution(m), genres.contributeur(m, auteur), *recent)
 
     def rang(self, revid):
         return next((i for i, m in enumerate(self.lignes) if m.revid == revid), -1)

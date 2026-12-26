@@ -128,7 +128,7 @@ def test_protection_proposee(f, monkeypatch):  # noqa: F811
     assert any(f.puces.itemAt(i).widget().texte == "Page souvent annulée"
                for i in range(f.puces.count()))
     assert v.proteger.text() == "Protéger la page"
-    f.operateur.droits, f.operateur.groupes = frozenset({"edit"}), frozenset({"user"})
+    f.operateur.droits, f.operateur.groupes = frozenset({"edit"}), frozenset({"autopatrolled"})
     f._afficher_fiche()
     assert v.proteger.text() == "Demander la protection"
     vus = []

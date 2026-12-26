@@ -74,7 +74,7 @@ Vigie signale ensuite les nouvelles versions et les installe avec votre accord. 
 
 ## Prise en main
 
-1. **Connectez-vous** avec votre compte, double authentification comprise, ou avec un [mot de passe de robot](https://fr.wikipedia.org/wiki/Special:BotPasswords) limité aux [droits utiles](docs/guide.md#avec-un-mot-de-passe). Sans connexion, Vigie permet seulement de consulter.
+1. **Connectez-vous** avec votre compte, double authentification comprise, ou avec un [mot de passe de robot](https://fr.wikipedia.org/wiki/Special:BotPasswords) limité aux [droits utiles](docs/guide.md#avec-un-mot-de-passe). Sans connexion, ou sans le statut d'autopatrouillé, Vigie permet seulement de consulter.
 2. **Entraînez-vous en mode Essai**, actif au premier lancement : Vigie décrit chaque action sans rien publier.
 3. **Passez en mode Réel** avec le sélecteur en haut à droite. Les actions partent alors immédiatement sur Wikipédia.
 

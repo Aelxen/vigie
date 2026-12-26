@@ -39,6 +39,7 @@ class Assistance:
         self.bouton_compte.changer(
             texte=nom if self.client.connecte else "Se connecter")
         self.segments_essai.hide()
+        self.bouton_lecture.hide()
         self._actualiser_commandes()
         if not nom:
             return
@@ -53,10 +54,14 @@ class Assistance:
                 self.bouton_compte.changer(texte=f"{nom} : introuvable")
             elif self.client.connecte:
                 self.bouton_compte.changer(texte=compte.nom)
-                self.segments_essai.setVisible(not self.demo)
+                self.client.lecture_seule = compte.lecture_seule
+                self.segments_essai.setVisible(not self.demo and not compte.lecture_seule)
+                self.bouton_lecture.setVisible(compte.lecture_seule)
                 self._lire_retours()
                 self._lire_notifications()
-                if "edit" not in compte.droits:
+                if compte.lecture_seule:
+                    self._dire_lecture_seule()
+                elif "edit" not in compte.droits:
                     self.annonce.montrer(
                         "Cette connexion par le navigateur ne permet pas de modifier."
                         if self.client.par_navigateur else

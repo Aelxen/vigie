@@ -132,6 +132,7 @@ class Client:
         self.connecte = False
         self.expiree = False  # session perdue, sans moyen de la rouvrir
         self.par_navigateur = False
+        self.lecture_seule = False  # compte sans le statut voulu : `ecrire` refuse tout
         self._porteur = None  # jeton OAuth, jamais écrit ni affiché
         self._echeance = None
         self._identifiants = None
@@ -260,6 +261,8 @@ class Client:
             raise ValueError("Module d'API absent de la liste d'écriture.")
         if not self.connecte:
             raise ErreurApi("Connecte-toi pour agir sur frwiki")
+        if self.lecture_seule:
+            raise ErreurApi("Vigie est en lecture seule pour ce compte", "lecture")
 
         def publier():
             jeton = self._jeton(JETONS[module])
