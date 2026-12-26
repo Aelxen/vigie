@@ -641,7 +641,11 @@ class Case(QCheckBox):
 
 
 class Annonce(QFrame):
-    """Message posé sur la fenêtre : en bas pour une action, en haut pour une notification."""
+    """Message posé sur la fenêtre : en bas pour une action, en haut pour une notification.
+
+    Il disparaît seul, sauf sous la souris."""
+
+    DUREE, DUREE_LONGUE, REPRISE = 7000, 15_000, 4000  # millisecondes
 
     def __init__(self, parent, icone=None, en_haut=False):
         super().__init__(parent, objectName="annonce")
@@ -660,11 +664,13 @@ class Annonce(QFrame):
         fermer.clicked.connect(self.hide)
         d.addWidget(fermer)
         self._action = None
+        self._passagere = True
         self._minuterie = QTimer(self, singleShot=True)
         self._minuterie.timeout.connect(self.hide)
         self.hide()
 
-    def montrer(self, texte, bouton="", action=None, durable=False):
+    def montrer(self, texte, bouton="", action=None, durable=False, permanente=False):
+        """`durable` : plus long à lire ou plus grave. `permanente` : rien d'autre ne le rappelle."""
         self.texte.setText(texte)
         self.bouton.setVisible(bool(bouton))
         self.bouton.changer(texte=bouton)
@@ -672,10 +678,19 @@ class Annonce(QFrame):
         self.show()
         self.placer()
         self.raise_()
-        if durable:  # une erreur reste jusqu'à ce qu'on la ferme
-            self._minuterie.stop()
-        else:
-            self._minuterie.start(7000)
+        self._passagere = not permanente
+        self._minuterie.stop()
+        if self._passagere:
+            self._minuterie.start(self.DUREE_LONGUE if durable else self.DUREE)
+
+    def enterEvent(self, evenement):
+        self._minuterie.stop()
+        super().enterEvent(evenement)
+
+    def leaveEvent(self, evenement):
+        if self._passagere:
+            self._minuterie.start(self.REPRISE)
+        super().leaveEvent(evenement)
 
     def _cliquer(self):
         self.hide()

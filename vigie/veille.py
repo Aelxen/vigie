@@ -74,7 +74,7 @@ class Veille:
 
     def _notifier(self, texte, action):
         journal.noter("Compte", texte, "direct")
-        self.notification.montrer(texte, "Voir", action, durable=True)
+        self.notification.montrer(texte, "Voir", action, permanente=True)
         QApplication.alert(self)  # signale la fenêtre si une autre est devant
 
     def _ouvrir_notification(self, n):

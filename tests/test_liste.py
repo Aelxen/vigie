@@ -3,7 +3,8 @@
 import json
 
 import pytest
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QEvent, QPointF, Qt, QTimer
+from PySide6.QtGui import QEnterEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog
 from test_actions import ADMIN, client, wiki  # noqa: F401
@@ -347,3 +348,24 @@ def test_etiquettes_du_diff(f):  # noqa: F811
     textes = [f.puces.itemAt(i).widget().texte for i in range(f.puces.count())]
     assert textes.count("Application iPhone") == 1 and "Modification" not in textes
     assert not any("app" in t.split() for t in textes) and "app-section" in f.sous_titre.toolTip()
+
+
+# --- annonces -----------------------------------------------------------------
+
+def test_annonces_passageres(f, monkeypatch):  # noqa: F811
+    a = f.annonce
+    monkeypatch.setattr(type(a), "DUREE_LONGUE", 150)
+    monkeypatch.setattr(type(a), "REPRISE", 50)
+    a.montrer("Rien n'a été envoyé.", durable=True)
+    assert a.isVisible()
+    attendre(lambda: not a.isVisible())
+    a.montrer("Rien n'a été envoyé.", durable=True)
+    QApplication.sendEvent(a, QEnterEvent(QPointF(), QPointF(), QPointF()))
+    QTest.qWait(300)
+    assert a.isVisible()  # retenue par la souris
+    QApplication.sendEvent(a, QEvent(QEvent.Type.Leave))
+    attendre(lambda: not a.isVisible())
+    a.montrer("Vigie s'est arrêtée brutalement.", permanente=True)
+    QApplication.sendEvent(a, QEvent(QEvent.Type.Leave))
+    QTest.qWait(200)
+    assert a.isVisible()

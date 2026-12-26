@@ -197,7 +197,7 @@ class Assistance:
 
     def signaler_plantage(self, rapport):
         self.annonce.montrer("Vigie s'est arrêtée brutalement la dernière fois.", "Voir",
-                             lambda: self._signaler_probleme(rapport), durable=True)
+                             lambda: self._signaler_probleme(rapport), permanente=True)
 
     def _signaler_probleme(self, rapport):
         DialogueProbleme(self, rapport, lambda: QDesktopServices.openUrl(
@@ -215,7 +215,7 @@ class Assistance:
     def signaler_emplacement(self):
         """Ouverte depuis l'image disque ou les téléchargements d'un Mac."""
         self.annonce.montrer("Vigie ne peut pas se mettre à jour ici. Ferme-la, puis glisse-la "
-                             "dans le dossier Applications.", durable=True)
+                             "dans le dossier Applications.", permanente=True)
 
     def _ajouter_au_menu(self):
         try:

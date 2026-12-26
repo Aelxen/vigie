@@ -5,6 +5,7 @@ Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2
 ## 1.18.1
 
 - **Moins d'étiquettes au-dessus du diff** : les balises de Wikipédia y sont en français, et celles qui répètent la même chose sont réunies. « ios app edit », « mobile app edit » et « mobile edit » deviennent « Application iPhone ». Celles qui ne disent que l'éditeur utilisé sont cachées ; le survol du résumé les donne toutes.
+- **Messages qui s'effacent seuls** : les messages en bas du diff, erreurs comprises, disparaissent après 15 secondes au plus. La souris posée dessus les retient. Les actions manquées restent dans « Mes actions ».
 
 ## 1.18.0
 
