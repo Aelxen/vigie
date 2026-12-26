@@ -1,0 +1,28 @@
+name: Essai sur puce Apple
+on:
+  push:
+    branches: [mac-apple]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  ouvrir:
+    strategy:
+      fail-fast: false
+      matrix:
+        systeme: [macos-14, macos-15, macos-latest]
+    runs-on: ${{ matrix.systeme }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: mac
+          run-id: 51936137454
+          github-token: ${{ github.token }}
+      - run: |
+          uname -m; sw_vers
+          hdiutil attach -nobrowse -readonly -mountpoint /tmp/vigie *.dmg
+          ditto /tmp/vigie/Vigie.app /Applications/Vigie.app
+          /Applications/Vigie.app/Contents/MacOS/Vigie --diagnostic
+          QT_QPA_PLATFORM=cocoa python3 installateur/construire.py --essayer /Applications/Vigie.app/Contents/MacOS/Vigie
+          echo OUVERTE
