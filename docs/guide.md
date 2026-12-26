@@ -30,10 +30,13 @@ Après une mise à jour, Vigie montre une seule fois ce qui a changé depuis ta 
 | Ta copie | Ce qui se passe |
 | --- | --- |
 | Installée sous Windows | L'installateur est vérifié puis lancé, sans droit d'administrateur |
+| Installée sous macOS | L'image disque est vérifiée, puis Vigie est remplacée dans le dossier Applications |
 | Installée sous Linux | Le paquet `.deb` ou `.rpm` est vérifié, puis le système demande le mot de passe d'administrateur |
 | AppImage | Le fichier est vérifié, puis remplacé là où il se trouve, sans mot de passe |
 | Faite avec `git clone` | `git pull`, sans écraser tes changements locaux |
 | Venue du zip | Les fichiers sont remplacés : tes changements dans le code sont perdus |
+
+Sous macOS, glisse Vigie dans Applications avant de l'ouvrir : ailleurs, elle ne peut pas toujours se remplacer, et te le dit. Si macOS refuse le remplacement, autorise Vigie dans Réglages Système > Confidentialité et sécurité > Gestion des apps. Après une mise à jour, macOS peut te redemander l'accès au mot de passe gardé dans le trousseau, car Vigie n'est pas signée auprès d'Apple.
 
 L'AppImage n'est pas installée : le menu Vigie > « Ajouter au menu des applications » la range parmi tes autres logiciels. Si tu déplaces le fichier, recommence. Dans un dossier où tu n'as pas le droit d'écrire, Vigie ne peut pas la remplacer et ouvre la page des versions.
 
@@ -60,7 +63,7 @@ La fenêtre d'authentification s'affiche à chaque ouverture et attend ta valida
 
 Deux identifiants sont possibles : ton compte normal, avec double authentification si besoin, ou un mot de passe de robot, sous la forme `Compte@robot`.
 
-Le mot de passe est gardé dans le Gestionnaire d'identification de Windows ou, sous Linux, dans le trousseau de clés du bureau (GNOME, KDE…). Vigie ne l'écrit jamais elle-même dans un fichier. Sans trousseau, elle le redemande à chaque ouverture. Les clés de sécurité ne sont pas prises en charge : utilise alors un mot de passe de robot.
+Le mot de passe est gardé dans le Gestionnaire d'identification de Windows, dans le trousseau d'accès du Mac ou, sous Linux, dans le trousseau de clés du bureau (GNOME, KDE…). Vigie ne l'écrit jamais elle-même dans un fichier. Sans trousseau, elle le redemande à chaque ouverture. Les clés de sécurité ne sont pas prises en charge : utilise alors un mot de passe de robot.
 
 Un mot de passe de robot se crée sur [Spécial:BotPasswords](https://fr.wikipedia.org/wiki/Special:BotPasswords). Coche « Modifier des pages existantes », « Créer, modifier et déplacer des pages » et « Révoquer des modifications sur des pages ». Pour un compte administrateur, ajoute « Supprimer les pages, les révisions et les entrées du journal » « Bloquer et débloquer des utilisateurs » et « Protéger et déprotéger des pages ».
 
@@ -205,6 +208,8 @@ Le menu Vigie, « Configuration… » (Ctrl+,) permet d'ajouter les tiens. Ils s
 
 ## Autres raccourcis
 
+Sur un Mac, ⌘ remplace Ctrl, sauf pour Ctrl+Tab.
+
 | Touche | Effet |
 | --- | --- |
 | Espace | Marquer comme vue et passer à la suivante |
@@ -329,7 +334,7 @@ Le panneau « Score » détaille chaque score. Un score élevé signale une modi
 - Une modification annulée par quelqu'un d'autre quitte la liste, comme une page supprimée. Vigie le vérifie d'elle-même, F5 le fait tout de suite.
 - Une modification quitte la liste au bout de deux heures.
 
-Réglages et journal d'erreurs : `%APPDATA%\Vigie` sous Windows, `~/.config/Vigie` sous Linux.
+Réglages et journal d'erreurs : `%APPDATA%\Vigie` sous Windows, `~/Library/Application Support/Vigie` sous macOS, `~/.config/Vigie` sous Linux.
 
 ## Lancer le code sous Windows
 
@@ -385,6 +390,7 @@ cd vigie
 | `vigie/nouveautes.py` | Journal des versions montré dans Vigie |
 | `vigie/actes.py` | Panneau « Tes actions » |
 | `vigie/maj.py` | Mises à jour depuis GitHub |
+| `vigie/systeme.py` | Différences entre systèmes : noms des touches |
 | `vigie/bureau.py` | Entrée du menu des applications, sous Linux |
 | `vigie/coffre.py` | Secrets dans le coffre du système |
 | `vigie/source.py` | Questions posées à l'API |

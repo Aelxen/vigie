@@ -11,6 +11,7 @@ confidentielle » et prouve chaque demande avec PKCE.
 import base64
 import hashlib
 import secrets
+import socketserver
 import sys
 import threading
 import time
@@ -43,6 +44,11 @@ class _Serveur(HTTPServer):
     # Sous Windows, cette option laisserait un autre programme écouter au même endroit.
     allow_reuse_address = sys.platform != "win32"
     timeout = 0.3
+
+    def server_bind(self):
+        """HTTPServer cherche ici le nom de l'ordinateur, ce qui prend 35 secondes sur un Mac."""
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
 
 class _Reception(BaseHTTPRequestHandler):

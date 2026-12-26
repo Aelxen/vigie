@@ -58,6 +58,7 @@ from .moderation import (
 )
 from .nettoyage import DialogueNettoyage
 from .outils import DialogueApercu
+from .systeme import touche
 
 SCORES_NETTOYAGE = 20  # scores demandés à Lift Wing avant de proposer un nettoyage
 ATTENTE_SCORES = 5000  # millisecondes
@@ -508,7 +509,7 @@ class Gestes:
             return
         refus = ("Cette page n'existe plus." if m.supprimee
                  else "Ton compte n'a pas le droit de renommer une page." if not self._peut("move")
-                 else "Maj+B ne sert que pour une création de page."
+                 else touche("Maj+B ne sert que pour une création de page.")
                  if not est_creation(dossier.serie) else refus_brouillon(m, dossier.versions))
         if refus:
             self.annonce.montrer(refus)

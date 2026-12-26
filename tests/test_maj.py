@@ -9,7 +9,7 @@ from pathlib import PurePosixPath
 
 import pytest
 
-from vigie import bureau, coffre, maj
+from vigie import bureau, coffre, maj, systeme
 from vigie.api import ErreurApi
 
 
@@ -73,12 +73,13 @@ def publication(tmp_path, monkeypatch):
     dossier.mkdir()
     lignes = []
     for nom in ("Vigie-2.0-windows.exe", "vigie_2.0_amd64.deb", "vigie-2.0-1.x86_64.rpm",
-                "Vigie-x86_64.AppImage"):
+                "Vigie-x86_64.AppImage", "Vigie-2.0-macos.dmg"):
         (dossier / nom).write_bytes(nom.encode())
         lignes.append(f"{hashlib.sha256(nom.encode()).hexdigest()}  {nom}")
     (dossier / "SHA256SUMS.txt").write_text("\n".join(lignes))
     monkeypatch.setattr(maj, "TELECHARGEMENTS", tmp_path.as_uri() + "/v{version}/")
     monkeypatch.setattr(maj, "INSTALLEE", True)
+    monkeypatch.setattr(maj, "MACOS", False)
     monkeypatch.setattr(maj.tempfile, "tempdir", str(tmp_path))
     ouverts = []
     monkeypatch.setattr(maj, "ouvrir_installateur", lambda f, _: ouverts.append(f.read_text()))
@@ -113,6 +114,7 @@ def test_installable_selon_la_copie(tmp_path, monkeypatch):
     assert maj.installable()
     monkeypatch.setattr(maj, "INSTALLEE", True)
     monkeypatch.setattr(maj, "WINDOWS", False)
+    monkeypatch.setattr(maj, "MACOS", False)
     monkeypatch.setattr(maj.shutil, "which", lambda _: None)
     assert not maj.installable()
     monkeypatch.setattr(maj, "WINDOWS", True)
@@ -173,6 +175,7 @@ def image(tmp_path, monkeypatch):
     (tmp_path / "paquet").write_text("appimage")
     monkeypatch.setattr(maj.sys, "executable", str(tmp_path / "Vigie"))
     monkeypatch.setattr(maj, "WINDOWS", False)
+    monkeypatch.setattr(maj, "MACOS", False)
     monkeypatch.setattr(maj, "INSTALLEE", True)
     fichier = tmp_path / "logiciels" / "Vigie.AppImage"
     fichier.parent.mkdir()
@@ -243,3 +246,69 @@ def test_copie_venue_du_zip(tmp_path, monkeypatch):
     maj.installer("2.0")
     assert "2.0" in (copie / "vigie" / "__init__.py").read_text()
     assert (copie / "vigie" / "ajout.py").exists() and (copie / "note.txt").exists()
+
+
+@pytest.fixture
+def application(tmp_path, monkeypatch):
+    """Une Vigie.app ouverte ; hdiutil et ditto sont remplacés par de simples copies."""
+    app = tmp_path / "Applications" / "Vigie.app"
+    programme = app / "Contents" / "MacOS" / "Vigie"
+    programme.parent.mkdir(parents=True)
+    programme.write_text("ancienne")
+    monkeypatch.setattr(maj.sys, "executable", str(programme))
+    for nom, valeur in (("WINDOWS", False), ("MACOS", True), ("INSTALLEE", True)):
+        monkeypatch.setattr(maj, nom, valeur)
+    commandes = []
+
+    def lancer(commande, **_):
+        commandes.append(commande[:2])
+        if commande[0] == "ditto":
+            nouvelle = os.path.join(commande[2], "Contents", "MacOS")
+            os.makedirs(nouvelle)
+            with open(os.path.join(nouvelle, "Vigie"), "w") as f:
+                f.write("nouvelle")
+
+    monkeypatch.setattr(maj.subprocess, "run", lancer)
+    return app, commandes
+
+
+def test_application_mac_remplacee(publication, application, monkeypatch):
+    app, commandes = application
+    monkeypatch.setattr(maj, "MACOS", True)  # publication l'a retiré
+    assert maj.installable() and not maj.mal_placee()
+    maj.installer("2.0")
+    assert (app / "Contents" / "MacOS" / "Vigie").read_text() == "nouvelle"
+    assert list(app.parent.iterdir()) == [app]
+    assert commandes == [["hdiutil", "attach"], ["ditto", commandes[1][1]], ["hdiutil", "detach"]]
+
+
+def test_application_mac_gardee_apres_un_refus(publication, application, monkeypatch):
+    app, _ = application
+    renommer = os.rename
+
+    def refuser(source, cible):
+        if "nouvelle" in str(source):
+            raise PermissionError
+        renommer(source, cible)
+
+    monkeypatch.setattr(maj.os, "rename", refuser)
+    with pytest.raises(ErreurApi, match="Gestion des apps"):
+        maj.installer("2.0")
+    assert (app / "Contents" / "MacOS" / "Vigie").read_text() == "ancienne"
+    assert list(app.parent.iterdir()) == [app]
+
+
+def test_application_mac_pas_deplacee(tmp_path, monkeypatch, application):
+    programme = tmp_path / "AppTranslocation" / "1" / "Vigie.app" / "Contents" / "MacOS" / "Vigie"
+    programme.parent.mkdir(parents=True)
+    monkeypatch.setattr(maj.sys, "executable", str(programme))
+    assert maj.mal_placee()
+    monkeypatch.setattr(maj, "MACOS", False)
+    assert not maj.mal_placee()
+
+
+def test_touches_du_mac(monkeypatch):
+    assert systeme.touche("Ctrl+T") == "Ctrl+T" or systeme.MACOS
+    monkeypatch.setattr(systeme, "MACOS", True)
+    assert [systeme.touche(t) for t in ("Ctrl+T", "Ctrl+Tab", "Maj+U, Maj+A", "R")] == [
+        "⌘T", "⌃Tab", "⇧U, ⇧A", "R"]

@@ -11,6 +11,7 @@ from vigie.actions import Bilan
 from vigie.api import ErreurApi
 from vigie.demo import ClientDemo
 from vigie.reglages import Reglages
+from vigie.systeme import MACOS
 
 
 def attendre(condition, delai=8):
@@ -130,7 +131,10 @@ def test_croix_et_ctrl_tab(f):
     a, b, c = f.modele.lignes[:3]
     f._garder_onglet(b)
     f._garder_onglet(c)
-    QTest.keyClick(f, Qt.Key.Key_Tab, Qt.KeyboardModifier.ControlModifier)
+    modificateur = Qt.KeyboardModifier
+    # Qt appelle Meta la touche Contrôle d'un Mac.
+    QTest.keyClick(f, Qt.Key.Key_Tab,
+                   modificateur.MetaModifier if MACOS else modificateur.ControlModifier)
     assert f.onglet is b
     barre = f.barre_onglets
     barre.tabButton(2, barre.ButtonPosition.RightSide).click()

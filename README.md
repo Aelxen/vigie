@@ -5,7 +5,7 @@
 <br>
 
 [![Dernière version](https://img.shields.io/github/v/release/Aelxen/vigie?label=version&color=2f66d6)](https://github.com/Aelxen/vigie/releases/latest)
-[![Windows et Linux](https://img.shields.io/badge/Windows%20%C2%B7%20Linux-15181d)](#installation)
+[![Windows, macOS et Linux](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-15181d)](#installation)
 [![Licence GPL v3](https://img.shields.io/badge/licence-GPL%20v3-1f9254)](LICENSE)
 
 **[Télécharger](https://github.com/Aelxen/vigie/releases/latest)** &nbsp;·&nbsp; [Guide](docs/guide.md) &nbsp;·&nbsp; [Nouveautés](CHANGELOG.md) &nbsp;·&nbsp; [Signaler un problème](https://github.com/Aelxen/vigie/issues)
@@ -58,6 +58,7 @@ Téléchargez le fichier de votre système sur la [page des versions](https://gi
 | Système | Installation |
 | :-- | :-- |
 | **Windows** | Ouvrir `Vigie-…-windows.exe` |
+| **macOS 14** et suivants, Apple ou Intel | Ouvrir `Vigie-…-macos.dmg`, puis glisser Vigie dans Applications |
 | **Debian 12, Ubuntu 22.04, Mint 21** et suivants | `sudo apt install ./vigie_…_amd64.deb` |
 | **Fedora** | `sudo dnf install ./vigie-….x86_64.rpm` |
 | **openSUSE** Tumbleweed et Leap 16 | `sudo zypper install --allow-unsigned-rpm ./vigie-….x86_64.rpm` |
@@ -66,7 +67,10 @@ Téléchargez le fichier de votre système sur la [page des versions](https://gi
 Vigie signale ensuite les nouvelles versions et les installe avec votre accord. Elle peut aussi se lancer depuis son code, [sous Windows](docs/guide.md#lancer-le-code-sous-windows) ou [sous Linux](docs/guide.md#lancer-le-code-sous-linux).
 
 > [!NOTE]
-> L'installateur Windows n'est pas signé. Si « Windows a protégé votre ordinateur » s'affiche, choisissez « Informations complémentaires », puis « Exécuter quand même ».
+> Vigie n'est signée ni auprès de Microsoft ni auprès d'Apple, et le système vous avertit à la première ouverture.
+>
+> - **Windows** : choisissez « Informations complémentaires », puis « Exécuter quand même ».
+> - **macOS** : fermez l'avertissement, ouvrez Réglages Système > Confidentialité et sécurité, puis cliquez sur [« Ouvrir quand même »](https://support.apple.com/fr-fr/guide/mac-help/mh40616/mac) dans l'heure qui suit.
 
 ## Prise en main
 

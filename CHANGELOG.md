@@ -2,6 +2,12 @@
 
 Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2.0.0 pour un changement qui modifie les habitudes ou les réglages.
 
+## 1.17.0
+
+- **macOS** : Vigie existe pour Mac, à partir de macOS 14, dans un seul fichier pour les puces Apple et Intel. Ouvre `Vigie-1.17.0-macos.dmg`, puis glisse Vigie dans Applications. Elle se met ensuite à jour elle-même.
+- **Première ouverture sur un Mac** : Vigie n'est pas signée auprès d'Apple, et macOS la bloque d'abord. Va dans Réglages Système > Confidentialité et sécurité, puis clique sur « Ouvrir quand même ».
+- **Touches sur un Mac** : Commande (⌘) remplace Ctrl. Les autres touches ne changent pas.
+
 ## 1.16.0
 
 - **AppImage** : Vigie existe aussi en un seul fichier, `Vigie-x86_64.AppImage`, pour Arch, Manjaro et la plupart des autres distributions Linux depuis 2022. Il n'y a rien à installer : rends le fichier exécutable, puis ouvre-le. S'il ne s'ouvre pas, installe le paquet `fuse3`. Vigie le met à jour elle-même, sans mot de passe d'administrateur.

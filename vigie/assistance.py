@@ -15,6 +15,7 @@ from .modele import AUTEUR_MASQUE
 from .nouveautes import DialogueNouveautes, depuis, versions
 from .outils import DialogueProbleme
 from .source import WIKI
+from .systeme import touche as nom_touche
 
 RACCOURCIS = [
     ("Espace", "Marquer comme vue et passer à la suivante"),
@@ -145,7 +146,7 @@ class Assistance:
         grille = QGridLayout()
         grille.setHorizontalSpacing(18)
         grille.setVerticalSpacing(8)
-        for i, (touche, effet) in enumerate(RACCOURCIS):
+        for i, (touche, effet) in enumerate((nom_touche(t), e) for t, e in RACCOURCIS):
             grille.addWidget(entiere(Puce(touche)), i, 0, Qt.AlignmentFlag.AlignRight)
             grille.addWidget(etiquette(effet), i, 1)
         gauche.addLayout(grille)
@@ -223,6 +224,11 @@ class Assistance:
         dialogue.exec()
         if dialogue.version.derniere:
             self._annoncer_version(dialogue.version.derniere)
+
+    def signaler_emplacement(self):
+        """Ouverte depuis l'image disque ou les téléchargements d'un Mac."""
+        self.annonce.montrer("Vigie ne peut pas se mettre à jour ici. Ferme-la, puis glisse-la "
+                             "dans le dossier Applications.", durable=True)
 
     def _ajouter_au_menu(self):
         try:

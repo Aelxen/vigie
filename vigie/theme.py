@@ -8,6 +8,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QApplication
 
+from .systeme import MACOS
+
 CLAIR = {
     "sombre": False,
     "fond": "#eceef1", "panneau": "#ffffff", "carte": "#f5f6f8", "haut": "#e6e9ed",
@@ -78,8 +80,12 @@ def _palette(c):
 
 
 def feuille(c):
+    # Qt perd du temps à chercher les polices absentes : celles d'un Mac sont à part.
+    texte, fixe = ('".AppleSystemUIFont"', '"Menlo"') if MACOS else (
+        '"Segoe UI Variable Text", "Segoe UI", "Inter"',
+        '"Cascadia Mono", "Consolas", "DejaVu Sans Mono", monospace')
     return f"""
-    * {{ font-family: "Segoe UI Variable Text", "Segoe UI", "Inter"; font-size: 10pt;
+    * {{ font-family: {texte}; font-size: 10pt;
         color: {c['texte']}; }}
     QMainWindow {{ background: {c['fond']}; }}
     QDialog {{ background: {c['panneau']}; }}
@@ -116,7 +122,7 @@ def feuille(c):
         border: none; outline: none; }}
     QTextBrowser {{ font-size: 10.5pt; }}
     QPlainTextEdit#console {{ background: transparent; border: none;
-        font-family: "Cascadia Mono", "Consolas", "DejaVu Sans Mono", monospace; font-size: 9pt; }}
+        font-family: {fixe}; font-size: 9pt; }}
     QTabBar {{ background: transparent; border: none; }}
     QTabBar::tab {{ background: transparent; color: {c['discret']}; padding: 6px 8px 6px 10px;
         margin-right: 4px; border-radius: 8px; max-width: 190px; font-weight: 600; }}

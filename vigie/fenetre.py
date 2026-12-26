@@ -2,7 +2,7 @@
 
 import time
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QRect, Qt, QTimer
 from PySide6.QtGui import QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QApplication, QMainWindow
 
@@ -20,15 +20,20 @@ from .taches import Executeur
 from .theme import CLAIR
 
 
-def icone_application():
-    image = QPixmap(128, 128)
-    image.fill(Qt.GlobalColor.transparent)
-    p = QPainter(image)
+def peindre_icone(p):
+    """L'icône de Vigie, dans un carré de 128 de côté."""
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
     p.setPen(Qt.PenStyle.NoPen)
     p.setBrush(Qt.GlobalColor.black)
     p.drawRoundedRect(4, 4, 120, 120, 28, 28)
-    dessiner(p, "phare", image.rect().adjusted(18, 16, -18, -20), "#ffffff", 1.8)
+    dessiner(p, "phare", QRect(18, 16, 92, 92), "#ffffff", 1.8)
+
+
+def icone_application():
+    image = QPixmap(128, 128)
+    image.fill(Qt.GlobalColor.transparent)
+    p = QPainter(image)
+    peindre_icone(p)
     p.end()
     return QIcon(image)
 

@@ -1,4 +1,7 @@
-"""Lance les tests sur GitHub et signale chaque échec dans la page du commit."""
+"""Lance les tests sur GitHub et signale chaque échec dans la page du commit.
+
+Les options données sont transmises à pytest.
+"""
 
 import os
 import re
@@ -6,7 +9,8 @@ import subprocess
 import sys
 
 r = subprocess.run(
-    [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=short"],
+    [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=short",
+     *sys.argv[1:]],
     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
     errors="replace", env={**os.environ, "QT_QPA_PLATFORM": "offscreen"}, timeout=900)
 print(r.stdout)
