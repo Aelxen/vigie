@@ -1,106 +1,101 @@
 <div align="center">
 
-<img src="vigie/vigie.png" width="96" alt="">
+<img src="docs/images/banniere.png" width="100%" alt="Vigie. La patrouille de Wikipédia en français, rapide, claire et au clavier.">
 
-# Vigie
+<br>
 
-**Surveiller les modifications récentes de Wikipédia en français et réagir vite au vandalisme.**
+[![Dernière version](https://img.shields.io/github/v/release/Aelxen/vigie?label=version&color=2f66d6)](https://github.com/Aelxen/vigie/releases/latest)
+[![Windows et Linux](https://img.shields.io/badge/Windows%20%C2%B7%20Linux-15181d)](#installation)
+[![Licence GPL v3](https://img.shields.io/badge/licence-GPL%20v3-1f9254)](LICENSE)
 
-[Télécharger](https://github.com/Aelxen/vigie/releases/latest) · [Guide complet](docs/guide.md) · [Nouveautés](CHANGELOG.md)
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/fenetre-sombre.png">
-  <img src="docs/images/fenetre-clair.png" alt="Fenêtre de Vigie : la liste triée par risque à gauche, le diff au centre, le score et les actions à droite">
-</picture>
+**[Télécharger](https://github.com/Aelxen/vigie/releases/latest)** &nbsp;·&nbsp; [Guide](docs/guide.md) &nbsp;·&nbsp; [Nouveautés](CHANGELOG.md) &nbsp;·&nbsp; [Signaler un problème](https://github.com/Aelxen/vigie/issues)
 
 </div>
 
-## Pourquoi Vigie
+<br>
 
-Huggle existe depuis 2008 et rend toujours service, mais son interface a vieilli et il est conçu pour tous les wikis. Vigie est pensée d'abord pour Wikipédia en français : ses modèles, ses pages de demande et ses usages. Son code et son interface sont originaux.
+Vigie est un logiciel de lutte contre le vandalisme, conçu pour Wikipédia en français. Il suit les modifications récentes, place les plus douteuses en haut de la liste et réunit au même endroit ce qu'il faut pour décider : le diff, l'historique de la page et le passé du compte.
 
-## Ce qu'elle fait
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/fenetre-sombre.png">
+  <img src="docs/images/fenetre-clair.png" alt="La fenêtre de Vigie : la liste triée par risque à gauche, le diff au centre, le score et les actions à droite">
+</picture>
 
-- **Trier par risque.** Chaque modification reçoit un score de 0 à 100, tiré des modèles ORES et Lift Wing de Wikimedia. Un score élevé signale une modification à regarder, il ne prouve pas un vandalisme.
-- **Agir en une touche.** Révoquer, avertir, accueillir, signaler, avec les modèles de frwiki ou tes propres messages.
-- **S'adapter à tes droits.** Révocation ou annulation, suppression ou demande de suppression, blocage ou signalement.
-- **Voir le contexte.** Les contributions du compte, les filtres anti-abus qu'il a déclenchés, et les pages si souvent annulées qu'une protection se discute.
-- **Suivre un compte ou une page.** Leurs modifications passent en haut de la liste.
-- **Essayer sans risque.** Au départ, le mode Essai décrit chaque action sans rien publier. Le mode Réel, en haut à droite, publie tout de suite.
+## Fonctions
 
-## Installer
+**Trier.** Chaque modification reçoit un score de 0 à 100, calculé à partir d'ORES et de Lift Wing, les modèles de Wikimedia. Les diffs suivants se chargent d'avance.
 
-Télécharge le fichier de ton système sur la [page des versions](https://github.com/Aelxen/vigie/releases/latest). Python est inclus.
+**Agir.** Révoquer, avertir, accueillir, protéger, bloquer : chaque action a sa touche et utilise les modèles de frwiki, ou vos propres messages. Une révocation faite par erreur s'annule avec Ctrl+Z.
+
+**Comprendre.** Contributions du compte, avertissements déjà reçus, filtres anti-abus déclenchés, pages souvent annulées. Vigie prévient aussi quand un autre patrouilleur est déjà passé.
+
+**S'adapter à vos droits.** Un administrateur bloque, supprime et protège. Les autres comptes déposent la demande correspondante sur la bonne page de frwiki, depuis la même fenêtre.
+
+> [!IMPORTANT]
+> Un score élevé signale une modification à regarder. Il ne prouve pas un vandalisme : lisez toujours le diff avant d'agir.
+
+### Nettoyer après un blocage
+
+Une fois un compte bloqué, Vigie liste ses modifications encore en place. Vous choisissez les pages, elle les traite une par une et laisse de côté celles qui ont changé entre-temps.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/nettoyage-sombre.png">
+    <img src="docs/images/nettoyage-clair.png" width="760" alt="La fenêtre de nettoyage : les pages à cocher avec leur score, et le diff de la page choisie">
+  </picture>
+</p>
+
+### Une fenêtre à votre mesure
+
+Les panneaux se déplacent, s'empilent ou se détachent sur un second écran. Vigie retrouve votre disposition à l'ouverture suivante.
+
+<p align="center"><img src="docs/images/panneaux.png" width="760" alt="Vigie en thème sombre, avec une autre disposition des panneaux"></p>
+
+## Installation
+
+Téléchargez le fichier de votre système sur la [page des versions](https://github.com/Aelxen/vigie/releases/latest). Python est inclus.
 
 | Système | Installation |
-| --- | --- |
-| **Windows** | Ouvre `Vigie-…-windows.exe` |
-| **Debian 12, Ubuntu 22.04, Mint 21** ou plus récents | `sudo apt install ./vigie_…_amd64.deb` |
+| :-- | :-- |
+| **Windows** | Ouvrir `Vigie-…-windows.exe` |
+| **Debian 12, Ubuntu 22.04, Mint 21** et suivants | `sudo apt install ./vigie_…_amd64.deb` |
 | **Fedora** | `sudo dnf install ./vigie-….x86_64.rpm` |
 
-L'installateur Windows n'est pas signé. Si « Windows a protégé votre ordinateur » s'affiche, clique sur « Informations complémentaires », puis « Exécuter quand même ».
+Vigie signale ensuite les nouvelles versions et les installe avec votre accord. Elle peut aussi se lancer depuis son code, [sous Windows](docs/guide.md#lancer-le-code-sous-windows) ou [sous Linux](docs/guide.md#lancer-le-code-sous-linux).
 
-Vigie signale les nouvelles versions à l'ouverture, et les installe si tu acceptes. Tu peux aussi la [lancer depuis son code](docs/guide.md#lancer-le-code-sous-windows).
+> [!NOTE]
+> L'installateur Windows n'est pas signé. Si « Windows a protégé votre ordinateur » s'affiche, choisissez « Informations complémentaires », puis « Exécuter quand même ».
 
-## Se connecter
+## Prise en main
 
-<img src="docs/images/connexion.png" width="420" align="right" alt="Fenêtre de connexion, avec le nom, le mot de passe et le choix de consulter sans connexion">
+1. **Connectez-vous** avec votre compte, double authentification comprise, ou avec un [mot de passe de robot](https://fr.wikipedia.org/wiki/Special:BotPasswords) limité aux [droits utiles](docs/guide.md#avec-un-mot-de-passe). Sans connexion, Vigie permet seulement de consulter.
+2. **Entraînez-vous en mode Essai**, actif au premier lancement : Vigie décrit chaque action sans rien publier.
+3. **Passez en mode Réel** avec le sélecteur en haut à droite. Les actions partent alors immédiatement sur Wikipédia.
 
-Utilise ton compte normal, avec double authentification si besoin, ou un [mot de passe de robot](https://fr.wikipedia.org/wiki/Special:BotPasswords).
+| Touche | Action | Touche | Action |
+| :-: | :-- | :-: | :-- |
+| `Espace` | Passer à la suivante | `N` | Accueillir un nouveau compte |
+| `R` | Révoquer ou annuler | `B` | Bloquer ou signaler le compte |
+| `E` | Révoquer et avertir | `S` | Supprimer une nouvelle page, ou le demander |
+| `M` | Révoquer avec un motif | `Maj` `P` | Protéger la page, ou le demander |
+| `L` | Avertir sans révoquer | `Maj` `B` | Renvoyer un nouvel article au brouillon |
+| `K` | Marquer comme relue | `F1` | Afficher tous les raccourcis |
 
-La connexion [avec ton navigateur](docs/guide.md#avec-le-navigateur) (OAuth), sans donner ton mot de passe à Vigie, est en cours de validation par Wikimedia. Son bouton reste grisé d'ici là.
+## Sécurité et vie privée
 
-Ton mot de passe part directement à fr.wikipedia.org. Si tu choisis de le garder, il reste dans le coffre du système : Gestionnaire d'identification de Windows ou trousseau de clés sous Linux.
+- **Mot de passe.** Il est envoyé directement à Wikipédia. S'il est mémorisé, il reste dans le Gestionnaire d'identification de Windows ou dans le trousseau de clés de Linux.
+- **Connexion par le navigateur.** Cette option (OAuth), qui évite de confier son mot de passe à Vigie, attend la validation de Wikimedia. Son bouton est grisé d'ici là.
+- **Rapports de plantage.** Ils ne contiennent aucune donnée personnelle, et vous les relisez avant de les envoyer.
 
-Sans connexion, tu peux consulter les modifications, mais pas agir.
+> [!WARNING]
+> Ne partagez jamais un fichier `.crash`, `.dmp` ou `core`. Il peut contenir votre mot de passe.
 
-Les droits à cocher pour un mot de passe de robot sont [dans le guide](docs/guide.md#connexion).
+## Contribuer
 
-<br clear="both">
-
-## Les touches à connaître
-
-| Touche | Effet |
-| --- | --- |
-| Espace | Passer à la suivante |
-| K | Marquer comme relue |
-| R | Révoquer ou annuler |
-| E | Révoquer et avertir |
-| M | Révoquer avec un motif |
-| L | Avertir sans révoquer |
-| N | Accueillir un nouveau compte |
-| S | Supprimer une nouvelle page, ou demander sa suppression |
-| Maj+P | Protéger la page, ou demander sa protection |
-| Maj+B | Renvoyer un article au brouillon de son créateur |
-| B | Bloquer le compte, ou le signaler |
-| F1 | Aide |
-
-Toutes les autres sont [dans le guide](docs/guide.md#autres-raccourcis).
-
-## Range la fenêtre à ta façon
-
-Glisse chaque panneau par sa barre de titre pour le déplacer, l'empiler avec un autre ou le détacher sur un deuxième écran. Vigie retrouve ta disposition à l'ouverture suivante.
-
-![Vigie en thème sombre, avec les versions sous la liste et les contributions à côté de la console](docs/images/panneaux.png)
-
-## Ajoute tes messages
-
-Avertissements, motifs de suppression et de blocage, accueil, signalements : la configuration montre les messages fournis et te laisse ajouter les tiens.
-
-<p align="center"><img src="docs/images/configuration.png" width="700" alt="Fenêtre de configuration des messages et des motifs"></p>
-
-## Signaler un problème
-
-Aide > « Signaler un problème… » prépare un rapport sans donnée personnelle, puis ouvre un [ticket](https://github.com/Aelxen/vigie/issues). Après un plantage, Vigie le propose au lancement suivant.
-
-**Ne partage jamais de fichier `.crash`, `.dmp` ou `core`** : il contient la mémoire de Vigie, donc peut-être ton mot de passe. Vigie n'en crée plus depuis la 1.7.1.
-
-## Participer
-
-Vigie est jeune. Un bug, une idée ? [Ouvre un ticket](https://github.com/Aelxen/vigie/issues). L'organisation du code et les tests sont décrits [dans le guide](docs/guide.md#code).
-
-Les captures viennent de la démonstration : les pages et les comptes sont inventés.
+Vigie est un projet jeune, et les retours de patrouilleurs sont les plus utiles. Pour un bug ou une idée, ouvrez un [ticket](https://github.com/Aelxen/vigie/issues) ; le menu Aide > « Signaler un problème… » en prépare un. L'organisation du code est décrite [dans le guide](docs/guide.md#code).
 
 ## Licence
 
-[Licence publique générale GNU, version 3](LICENSE).
+Vigie est un logiciel libre, distribué sous [licence publique générale GNU, version 3](LICENSE). Ce projet n'est pas affilié à la fondation Wikimedia.
+
+<sub>Les captures viennent du mode démonstration : les pages et les comptes sont inventés.</sub>
