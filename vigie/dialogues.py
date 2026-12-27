@@ -20,7 +20,7 @@ from .moderation import (
     adresse_brouillon,
 )
 
-MODES = [("Surveiller les modifications", "surveillance"), ("Demandes aux admins", "admins")]
+MODES = [("Surveiller les modifications", "surveillance"), ("Traiter les demandes (admins)", "admins")]
 ROBOTS = "https://fr.wikipedia.org/wiki/Special:BotPasswords"
 
 
@@ -365,11 +365,12 @@ class Authentification(Dialogue):
         self.mode = mode
         admins = mode == "admins"
         self.explication.setText(
-            "Suppressions, protections, blocages et autres demandes, réunis dans une liste. "
-            "Réservé aux administrateurs : leur statut est vérifié à la connexion." if admins else
+            "Pages à supprimer, à protéger ou à renommer, comptes à bloquer : toutes les demandes "
+            "faites aux administrateurs, dans une liste. "
+            "Ton statut d'administrateur est vérifié à la connexion." if admins else
             "Les modifications récentes, avec leur diff et leur risque.")
         self.refus.setEnabled(not admins)
-        self.refus.setToolTip("Les demandes aux admins exigent une connexion" if admins else "")
+        self.refus.setToolTip("Ce mode exige une connexion" if admins else "")
         self.ajuster()
 
     def _controler(self, suite):

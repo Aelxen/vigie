@@ -84,7 +84,7 @@ class FenetreAdmins(QMainWindow):
         self.attendus = set()  # clés dont le contexte est en cours de lecture
         self.changer_mode = False  # fermée pour revenir à la connexion
         self.lecture, self.lue_le, self.erreur = False, None, ""
-        self.setWindowTitle(f"Vigie {VERSION} : demandes aux admins")
+        self.setWindowTitle(f"Vigie {VERSION} : demandes à traiter")
         self.setMinimumSize(980, 600)
         self.resize(1360, 820)
         if reglages.fenetre_admins:
@@ -116,7 +116,7 @@ class FenetreAdmins(QMainWindow):
         haut = QHBoxLayout()
         haut.setSpacing(8)
         haut.addWidget(Icone("phare", 26))
-        haut.addWidget(etiquette("Demandes aux admins", "marque"))
+        haut.addWidget(etiquette("Demandes à traiter", "marque"))
         self.etat = etiquette("", "discret")
         haut.addSpacing(8)
         haut.addWidget(self.etat, 1)
