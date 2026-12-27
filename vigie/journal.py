@@ -94,6 +94,12 @@ def decrire(p):
                     else "lecture des modifications récentes")
         if p.get("list") == "usercontribs":
             return f"contributions de « {p.get('ucuser')} »"
+        if p.get("generator") == "categorymembers":
+            return f"pages de « {p.get('gcmtitle')} »"
+        if str(p.get("list")).startswith("logevents"):
+            return f"historique et journal de « {p.get('letitle')} »"
+        if p.get("prop") == "info":
+            return "état de " + _nombre(p.get("titles", ""), "page", "pages")
         if p.get("list") == "abuselog":
             return f"filtres déclenchés par « {p.get('afluser')} »"
         if p.get("list") == "users":
@@ -108,13 +114,15 @@ def decrire(p):
             return "lecture de tes droits"
         if p.get("prop", "").startswith("revisions"):
             quoi = "contenu" if p.get("rvprop") == "content" else "historique"
+            if titre and "|" in titre:
+                return f"{quoi} de {_nombre(titre, 'page', 'pages')}"
             if titre:
                 return f"{quoi} de « {titre} »"
             if quoi == "contenu":
                 return f"contenu de la version {p.get('revids')}"
             return "balises et scores de " + _nombre(str(p.get("revids")), "version", "versions")
     if action == "parse":
-        return "aperçu d'un message"
+        return "mise en forme d'un texte"
     if action == "compare":
         return f"diff entre {p.get('fromrev')} et {p.get('torev')}"
     if action in ("login", "clientlogin"):

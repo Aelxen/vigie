@@ -10,6 +10,7 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication, QDialog
 
 from . import VERSION, journal, maj, plantage
+from .admins.fenetre import FenetreAdmins
 from .api import API, Client
 from .demo import ClientDemo
 from .dialogues import Authentification
@@ -115,32 +116,56 @@ def main():
     app.setStyle("Fusion")
     app.setApplicationName("Vigie")
     app.setDesktopFileName("vigie")  # sous Linux, relie la fenêtre à son icône du menu
-    client = ClientDemo() if arguments.demo else Client(reglages.utilisateur.split("@")[0])
     if not (MACOS and maj.INSTALLEE):  # l'application a déjà la sienne, plus nette
         app.setWindowIcon(icone_application())
-    # Fermer la fenêtre d'authentification ne doit pas mettre fin au programme.
-    app.setQuitOnLastWindowClosed(False)
     QTimer.singleShot(0, annoncer_ouverture)  # dès que la première fenêtre s'affiche
     plantage.surveiller(dossier())
+    premiere = True
+    while True:
+        fenetre = ouvrir(app, reglages, arguments.demo, premiere)
+        code = app.exec() if fenetre else 0
+        if not fenetre or not fenetre.changer_mode:
+            quitter(code)
+        _fermees.append(fenetre)
+        premiere = False
+
+
+_fermees = []  # détruire une fenêtre attendrait ses dernières requêtes
+
+
+def ouvrir(app, reglages, demo, premiere):
+    """Connexion, puis fenêtre du mode choisi ; None si la connexion est refusée."""
+    client = ClientDemo() if demo else Client(reglages.utilisateur.split("@")[0])
     boite = None
-    if not arguments.demo:
+    if not demo:
+        # Fermer la fenêtre d'authentification ne doit pas mettre fin au programme.
+        app.setQuitOnLastWindowClosed(False)
         boite = authentifier(client, reglages)
         if boite is None:
-            quitter(0)
-    fenetre = Fenetre(client, reglages, demo=arguments.demo)
+            return None
+    admins = boite is not None and boite.mode == "admins"
+    fenetre = FenetreAdmins(client, reglages) if admins else Fenetre(client, reglages, demo=demo)
     fenetre.show()
     app.setQuitOnLastWindowClosed(True)
     fenetre.demarrer()
+    if not admins:
+        signaler(fenetre, boite, demo, premiere)
+    return fenetre
+
+
+def signaler(fenetre, boite, demo, premiere):
+    """Ce que la fenêtre de surveillance doit dire à son ouverture."""
     if boite and boite.non_gardee:
         fenetre.signaler_non_gardee()
+    if not premiere:
+        return
     if maj.mal_placee():
         fenetre.signaler_emplacement()
     rapport = plantage.reprendre(dossier())
     if rapport:
         fenetre.signaler_plantage(rapport)
-    if not arguments.demo:
+    if not demo:
         QTimer.singleShot(500, fenetre.annoncer_nouveautes)
-    quitter(app.exec())
 
 
 if __name__ == "__main__":

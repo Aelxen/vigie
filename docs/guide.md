@@ -4,6 +4,7 @@ Tout ce que fait Vigie, en détail. Pour l'installer, voir le [README](../README
 
 - [Mises à jour et démonstration](#mises-à-jour-et-démonstration)
 - [Connexion](#connexion)
+- [Demandes aux admins](#demandes-aux-admins)
 - [Agir](#agir)
 - [Autres raccourcis](#autres-raccourcis)
 - [Filtres](#filtres)
@@ -85,6 +86,18 @@ L'adresse de ta page utilisateur accompagne chaque requête, car Wikimedia limit
 ### Lecture seule
 
 Vigie n'agit que pour les comptes autopatrouillés, les révocateurs, les administrateurs et les robots. Avec un autre compte, tu peux tout consulter, filtrer, suivre ou masquer, et ouvrir les pages dans ton navigateur, mais rien n'est publié : « Lecture seule » s'affiche en haut, les actions sont grisées et leur survol en donne la raison. Le statut est lu à la connexion ; si tu viens de l'obtenir, reconnecte-toi.
+
+## Demandes aux admins
+
+En haut de l'écran de connexion, choisis « Demandes aux admins » au lieu de « Surveiller les modifications ». Vigie vérifie que ton compte est administrateur sur frwiki, et refuse d'ouvrir ce mode sinon. Il exige une connexion. Ton choix est retenu pour la prochaine ouverture. Pour passer d'un mode à l'autre, clique sur ton nom en haut à droite : dans la surveillance, choisis ensuite « Changer de mode ».
+
+La liste réunit neuf pages (suppression immédiate, vandalisme en cours, protection, intervention sur une page protégée, requêtes aux administrateurs, restauration, renommage, fusion et purge d'historique), les pages qui portent un bandeau de suppression immédiate et les demandes de déblocage. Elle s'actualise toutes les deux minutes, ou avec F5. Ctrl+F cherche une page ou un compte, Entrée ouvre la demande dans ton navigateur.
+
+- L'état vient du modèle placé en tête de la demande, ou de la rubrique où elle se trouve.
+- Une suppression immédiate est « Traitée » si la page n'existe plus.
+- Un signalement est « Traité » si le compte a été bloqué sur tout le site après la demande, ou au plus une heure avant. Un blocage partiel ou plus ancien est indiqué, sans clore la demande.
+- Vigie ne voit ni le blocage d'une plage d'adresses IP, ni le verrouillage global d'un compte.
+- Ce mode ne publie rien pour l'instant.
 
 ## Agir
 

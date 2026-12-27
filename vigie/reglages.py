@@ -12,6 +12,7 @@ from .styles import verifier as verifier_style
 from .seuils import Seuils
 from .systeme import MACOS
 
+MODES = ("surveillance", "admins")
 TAILLES = (90, 100, 110, 125)
 SEUILS = {  # réglage -> champ de Seuils
     "seuil_moyen": "moyen", "seuil_eleve": "eleve", "seuil_nettoyage": "nettoyage",
@@ -34,6 +35,7 @@ def lire_seuils(valeurs):
 class Reglages:
     utilisateur: str = ""  # « Compte » ou « Compte@robot »
     memoriser: bool = True  # garder le nom, et le mot de passe dans le coffre
+    mode: str = "surveillance"  # choisi à la connexion, voir MODES
     theme: str = "systeme"  # style, voir styles.py, comme les six suivants
     theme_clair: str = "clair"  # derniers styles choisis, pour le bouton soleil et lune
     theme_sombre: str = "sombre"
@@ -56,6 +58,8 @@ class Reglages:
     console: bool = True  # activité en arrière-plan, en bas de la fenêtre
     disposition: str = ""  # place des panneaux, telle que Qt l'écrit
     fenetre: str = ""  # taille et position de la fenêtre
+    fenetre_admins: str = ""  # celle du mode administrateur
+    demandes_recentes: bool = False  # les demandes les plus récentes d'abord
     libelles: bool = True  # noms sous les icônes de la barre
     accueil: bool = True  # image et phrase quand rien n'est ouvert
     accueil_image: str = ""  # fichier gardé à côté des réglages, vide pour la poire
@@ -105,6 +109,8 @@ class Reglages:
         for cote, sombre in (("theme_clair", False), ("theme_sombre", True)):
             if STYLES.get(getattr(self, cote), {}).get("sombre") is not sombre:
                 setattr(self, cote, "sombre" if sombre else "clair")
+        if self.mode not in MODES:
+            self.mode = "surveillance"
         if self.taille not in TAILLES:
             self.taille = 100
         if self.score_min not in (0, self.seuil_moyen, self.seuil_eleve):

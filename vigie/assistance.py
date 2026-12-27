@@ -158,12 +158,18 @@ class Assistance:
         menu = self._menu()
         menu.addAction(f"Connecté : {self.reglages.utilisateur}").setEnabled(False)
         menu.addAction("Changer de compte").triggered.connect(self._demander_compte)
+        menu.addAction("Changer de mode").triggered.connect(self._changer_mode)
         menu.addAction("Se déconnecter").triggered.connect(self._deconnecter)
         # Aligné à droite : le bouton touche le bord de la fenêtre.
         coin = QPoint(self.bouton_compte.width() - menu.sizeHint().width(),
                       self.bouton_compte.height() + 4)
         menu.exec(self.bouton_compte.mapToGlobal(coin))
         menu.deleteLater()
+
+    def _changer_mode(self):
+        """Revient à l'écran de connexion, une fois les publications en cours terminées."""
+        self.changer_mode = True
+        self.close()
 
     def _deconnecter(self):
         """Ferme la session dans Vigie seulement.

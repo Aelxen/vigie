@@ -6,9 +6,10 @@ from PySide6.QtWidgets import (
     QDialog, QFrame, QHBoxLayout, QLineEdit, QVBoxLayout, QWidget,
 )
 
-from . import VERSION, coffre, journal, maj, oauth
+from . import VERSION, coffre, journal, maj, oauth, source
 from .actions import Message, motif_libre, texte_libre
-from .composants import Bouton, Case, Choix, Icone, cadre, etiquette
+from .admins import est_admin
+from .composants import Bouton, Case, Choix, Icone, Segments, cadre, etiquette
 from .droits import Action
 from .messages import montre
 from .modele import AUTEUR_MASQUE, lire_date
@@ -19,6 +20,7 @@ from .moderation import (
     adresse_brouillon,
 )
 
+MODES = [("Surveiller les modifications", "surveillance"), ("Demandes aux admins", "admins")]
 ROBOTS = "https://fr.wikipedia.org/wiki/Special:BotPasswords"
 
 
@@ -300,6 +302,15 @@ class Authentification(Dialogue):
             self.corps.insertWidget(1, self.version)
         self.corps.insertSpacing(1, 4)
 
+        self.mode = "surveillance" if parent else reglages.mode
+        self.segments_mode = Segments(MODES, self.mode, self._choisir_mode)
+        self.segments_mode.setVisible(parent is None)
+        self.corps.addWidget(self.segments_mode)
+        self.explication = etiquette("", "petit", True)
+        self.explication.setVisible(parent is None)
+        self.corps.addWidget(self.explication)
+        self.corps.addSpacing(4)
+
         self.demande = None  # autorisation attendue du navigateur
         self.navigateur = Bouton("Se connecter avec le navigateur", "compte",
                                  genre="plein" if oauth.VALIDEE else "secondaire")
@@ -342,12 +353,43 @@ class Authentification(Dialogue):
         self.boutons("Consulter sans connexion", "Se connecter")
         self.refus.clicked.disconnect()
         self.refus.clicked.connect(self._refuser)
+        self._choisir_mode(self.mode)
         if oauth.VALIDEE:
             self.accord.genre = "secondaire"  # un seul bouton principal
         if oauth.VALIDEE and not self.prerempli:
             self.navigateur.setFocus()
         else:
             (self.mot_de_passe if self.nom() else self.saisie).setFocus()
+
+    def _choisir_mode(self, mode):
+        self.mode = mode
+        admins = mode == "admins"
+        self.explication.setText(
+            "Suppressions, protections, blocages et autres demandes, réunis dans une liste. "
+            "Réservé aux administrateurs : leur statut est vérifié à la connexion." if admins else
+            "Les modifications récentes, avec leur diff et leur risque.")
+        self.refus.setEnabled(not admins)
+        self.refus.setToolTip("Les demandes aux admins exigent une connexion" if admins else "")
+        self.ajuster()
+
+    def _controler(self, suite):
+        """Appelle `suite` si le compte connecté a accès au mode choisi."""
+        if self.mode != "admins":
+            suite()
+            return
+        self._dire("Vérification du statut d'administrateur…")
+
+        def recevoir(compte):
+            if est_admin(compte):
+                suite()
+                return
+            nom = self.client.utilisateur
+            self.client.identifier("")  # ferme la session ouverte pour rien
+            self._echouer(f"«\u00a0{nom}\u00a0» n'est pas administrateur sur frwiki. Connecte-toi "
+                          "avec un autre compte, ou choisis la surveillance")
+
+        self.executeur.lancer(lambda: source.compte_connecte(self.client),
+                              recevoir, self._echouer, priorite=4)
 
     def nom(self):
         """Nom normalisé comme le fait MediaWiki : espaces simples, initiale capitale."""
@@ -399,9 +441,10 @@ class Authentification(Dialogue):
         if not QDesktopServices.openUrl(QUrl.fromEncoded(demande.adresse.encode())):
             demande.annuler()
         self.executeur.lancer(lambda: self.client.connecter_navigateur(demande),
-                              self._reussir_navigateur, self._echouer, priorite=4)
+                              lambda _: self._controler(self._reussir_navigateur),
+                              self._echouer, priorite=4)
 
-    def _reussir_navigateur(self, _):
+    def _reussir_navigateur(self):
         self.demande = None
         nom, garde = self.client.utilisateur, self.reglages.utilisateur
         # Un mot de passe déjà gardé pour ce compte reste proposé la prochaine fois.
@@ -416,7 +459,7 @@ class Authentification(Dialogue):
 
     def _suivre(self, etape):
         if etape is None:
-            self._reussir()
+            self._controler(self._reussir)
             return
         boite = DialogueCode(etape, self)
         if boite.exec() == QDialog.DialogCode.Accepted:
@@ -458,6 +501,8 @@ class Authentification(Dialogue):
         if not r.memoriser and nom:
             coffre.oublier(nom)
         r.utilisateur = nom
+        if self.parent() is None:
+            r.mode = self.mode
         r.enregistrer()
         self.occupee = False
         self.mot_de_passe.clear()  # la fenêtre principale garde un lien vers cette boîte
@@ -480,8 +525,10 @@ class Authentification(Dialogue):
         self.occupee = occupee
         self.navigateur.setEnabled(oauth.VALIDEE and not occupee)
         for w in (self.saisie, self.mot_de_passe, self.garder, self.refus,
-                  self.accord):
+                  self.accord, self.segments_mode):
             w.setEnabled(not occupee)
+        if self.mode == "admins":
+            self.refus.setEnabled(False)
 
     def _dire(self, texte, couleur="discret"):
         self.message.setObjectName(couleur)

@@ -237,6 +237,29 @@ def test_connexion_avec_code_garde_le_mot_de_passe(connexion, monkeypatch, tmp_p
     assert Reglages.charger().utilisateur == "Exemple"
 
 
+@pytest.mark.parametrize("groupes, admis", [(["sysop"], True), (["autopatrolled"], False)])
+def test_mode_admins_verifie_le_statut(connexion, monkeypatch, groupes, admis):
+    d = connexion[0]()
+    # Un mot de passe de robot cache des droits, jamais le groupe.
+    d.client.lire = lambda **_: {"query": {"userinfo": {"name": "Exemple", "groups": groupes,
+                                                        "rights": ["read"]}}}
+    d.client.utilisateur = "Exemple"
+    d.segments_mode._boutons["admins"].click()
+    assert not d.refus.isEnabled()  # pas de consultation sans compte
+    d.saisie.setText("Exemple")
+    d.mot_de_passe.setText("secret")
+    d.accept()
+    attendre(lambda: not d.isVisible() or d.accord.isEnabled())
+    assert d.isVisible() is not admis
+    assert Reglages.charger().mode == ("admins" if admis else "surveillance")
+    if not admis:
+        assert "pas administrateur" in d.message.text()
+        assert d.client.appels[-1] == ("identifier", "")  # session refermée
+        assert not connexion[1] and not d.refus.isEnabled()
+        d.segments_mode._boutons["surveillance"].click()
+        assert d.refus.isEnabled()
+
+
 def test_connexion_refusee_reste_ouverte(connexion):
     d = connexion[0]()
     d.accept()
