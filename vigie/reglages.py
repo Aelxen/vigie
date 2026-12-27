@@ -9,6 +9,7 @@ from .filtres import COMPTES, COMPTES_ORIGINE, CREATIONS, EDITIONS_MAX, verifier
 from .mots import POINTS, POINTS_ORIGINE, nettoyer
 from .styles import CONTRASTES, ORIGINE, STYLES
 from .styles import verifier as verifier_style
+from .raccourcis import EFFETS
 from .seuils import Seuils
 from .systeme import MACOS
 
@@ -81,6 +82,7 @@ class Reglages:
     points_mots: int = POINTS_ORIGINE  # ajoutés au score quand le diff en contient
     profils: list = field(default_factory=list)  # filtres enregistrés, voir filtres.py
     caches: list = field(default_factory=list)  # messages de Vigie à ne plus proposer
+    epinglees: list = field(default_factory=list)  # touches rappelées en bas de la fenêtre
     raccourcis: dict = field(default_factory=dict)  # touches changées, voir raccourcis.py
 
     def apparence(self):
@@ -117,6 +119,7 @@ class Reglages:
             self.score_min = 0
         self.caches = sorted({x for x in self.caches if isinstance(x, str)})
         self.mots = nettoyer(self.mots)
+        self.epinglees = [cle for cle in EFFETS if cle in self.epinglees]
         if self.points_mots not in POINTS:
             self.points_mots = POINTS_ORIGINE
         self.profils = verifier_profils(self.profils)

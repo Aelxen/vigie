@@ -101,7 +101,7 @@ La liste réunit neuf pages (suppression immédiate, vandalisme en cours, protec
 
 ## Agir
 
-Vigie démarre en mode **Essai** : elle décrit chaque action sans rien publier. Le mode **Réel**, en haut à droite, publie tout de suite.
+Vigie démarre en mode **Essai** : elle décrit chaque action sans rien publier, et un bandeau le rappelle en haut de la fenêtre. Le mode **Réel**, en haut à droite ou par le bouton du bandeau, publie tout de suite.
 
 | Touche | Effet |
 | --- | --- |
@@ -264,6 +264,8 @@ La page « Messages » de la [configuration](#configuration) (Ctrl+,) permet d'a
 - Ils sont gardés dans `messages.json`, à côté des réglages.
 
 ## Autres raccourcis
+
+Pour ne pas revenir à l'aide, épingle les touches que tu oublies : dans F1, l'épingle à droite d'une touche la garde écrite en bas de la fenêtre, avec son action. Un clic dessus fait la même chose que la touche.
 
 Ce sont les touches d'origine : la [configuration](#configuration) permet de les changer. Sur un Mac, ⌘ remplace Ctrl, sauf pour Ctrl+Tab.
 
@@ -473,6 +475,14 @@ Puis, dans tous les cas :
 git clone https://github.com/Aelxen/vigie.git
 cd vigie
 ./vigie.sh
+```
+
+`vigie.sh` est à la racine du dépôt, à côté de `Vigie.pyw`, et non dans le sous-dossier `vigie/`, qui contient le code. Il choisit un Python assez récent, puis `Vigie.pyw` installe les composants dans un dossier à part.
+
+Tu utilises [uv](https://docs.astral.sh/uv/) ? Cette commande, lancée depuis la racine du dépôt, s'en passe :
+
+```sh
+uv run --no-project --with-requirements requirements.txt python -m vigie
 ```
 
 `python3-tk` ou `python3-tkinter` sert à la fenêtre d'avancement ; sans lui, l'avancement s'écrit dans le terminal. `./vigie.sh --menu` ajoute Vigie au menu des applications. Si tu déplaces le dossier, relance cette commande.

@@ -38,7 +38,7 @@ class Assistance:
         self.operateur = None
         self.bouton_compte.changer(
             texte=nom if self.client.connecte else "Se connecter")
-        self.segments_essai.hide()
+        self._accorder_essai()
         self.bouton_lecture.hide()
         self._actualiser_commandes()
         if not nom:
@@ -55,7 +55,7 @@ class Assistance:
             elif self.client.connecte:
                 self.bouton_compte.changer(texte=compte.nom)
                 self.client.lecture_seule = compte.lecture_seule
-                self.segments_essai.setVisible(not self.demo and not compte.lecture_seule)
+                self._accorder_essai()
                 self.bouton_lecture.setVisible(compte.lecture_seule)
                 self._lire_retours()
                 self._lire_notifications()
@@ -114,6 +114,8 @@ class Assistance:
         colonnes.addLayout(gauche)
         colonnes.addLayout(droite)
         gauche.addWidget(etiquette("Raccourcis clavier", "entete"))
+        gauche.addWidget(etiquette("Une touche épinglée reste écrite en bas de la fenêtre.",
+                                   "discret"))
         droite.addWidget(etiquette("Icônes", "entete"))
         for titre, liste in genres.LEGENDE:
             droite.addSpacing(8)
@@ -131,9 +133,11 @@ class Assistance:
         grille = QGridLayout()
         grille.setHorizontalSpacing(18)
         grille.setVerticalSpacing(8)
-        touches = [*((nom(t), e) for t, e in EFFETS.items() if nom(t)),
-                   *((nom_fixe(t), e) for t, e in FIXES)]
-        for i, (touche, effet) in enumerate(touches):
+        touches = [*((nom(t), e, t) for t, e in EFFETS.items() if nom(t)),
+                   *((nom_fixe(t), e, None) for t, e in FIXES)]
+        for i, (touche, effet, cle) in enumerate(touches):
+            if cle:
+                grille.addWidget(self._bouton_epingle(cle, effet), i, 2)
             grille.addWidget(entiere(Puce(touche)), i, 0, Qt.AlignmentFlag.AlignRight)
             grille.addWidget(etiquette(effet), i, 1)
         gauche.addLayout(grille)
@@ -148,6 +152,23 @@ class Assistance:
         boite.resize(boite.sizeHint().width(), min(640, place, taille.height() + 110))
         defilement.setFocus()  # les flèches font défiler
         boite.exec()
+
+    def _bouton_epingle(self, cle, effet):
+        b = Bouton("", "epingle")
+        b.setFixedSize(26, 26)
+        b.setCheckable(True)
+
+        def accorder(oui):
+            b.genre = "info" if oui else "nu"
+            b.setToolTip("Retirer du bas de la fenêtre" if oui else "Garder en bas de la fenêtre")
+            b.setAccessibleName(f"{effet} : {b.toolTip().lower()}")
+            b.update()
+
+        b.setChecked(cle in self.reglages.epinglees)
+        accorder(b.isChecked())
+        b.toggled.connect(accorder)
+        b.toggled.connect(lambda oui: self._epingler(cle, oui))
+        return b
 
     def _menu_compte(self):
         if self.demo:

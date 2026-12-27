@@ -28,6 +28,7 @@ TRACES = {
     "detacher": '<path d="M13.500 5H19v5.500 M19 5l-7 7 M10 6H5v13h13v-5"/>',
     "rattacher": '<path d="M12.500 6v5.500H18 M12.500 11.500L19 5 M10 6H5v13h13v-5"/>',
     "plus": '<path d="M12 5.500v13 M5.500 12h13"/>',
+    "epingle": '<path d="M9 4.500h6 M10 4.500v5.500L7 13.500h10L14 10V4.500 M12 13.500V20"/>',
     "chevron": '<path d="M7 10l5 5 5-5"/>',
     "filtre": '<path d="M4 7h16 M7 12h10 M10 17h4"/>',
     "pause": '<path d="M9 6v12 M15 6v12"/>',

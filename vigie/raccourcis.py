@@ -52,6 +52,16 @@ GROUPES = (
     )),
 )
 EFFETS = {cle: effet for _, lignes in GROUPES for cle, effet in lignes}
+COURTS = {  # nom d'une action épinglée en bas de la fenêtre
+    "Espace": "Suivante", "K": "Relue", "⌫": "Précédente", "Ctrl+T": "Nouvel onglet",
+    "O": "Garder", "Ctrl+W": "Fermer l'onglet", "F5": "Actualiser", "P": "Pause",
+    "R": "Révoquer", "E": "Avertir", "M": "Motif", "Maj+M": "Écrire un motif", "L": "Message",
+    "N": "Accueillir", "S": "Supprimer", "Maj+B": "Brouillon", "Maj+P": "Protéger",
+    "B": "Bloquer", "I": "Ignorer", "Maj+U": "Suivre le compte", "Maj+A": "Suivre la page",
+    "Ctrl+Z": "Annuler", "D": "Diff", "A": "Article", "H": "Historique", "U": "Contributions",
+    "T": "Discussion", "V": "Vue", "C": "Console", "Ctrl+L": "Suivis", "Ctrl+J": "Mes actions",
+    "Ctrl+,": "Configuration", "F1": "Aide",
+}
 FIXES = (("↑ ↓", "Parcourir la liste sans marquer"), ("Ctrl+Tab", "Passer à l'onglet suivant"))
 
 # Nom écrit par Qt, nom montré.

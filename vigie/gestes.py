@@ -76,6 +76,7 @@ class Gestes:
     def _choisir_essai(self, essai):
         self.reglages.essai = essai
         self.reglages.enregistrer()
+        self._accorder_essai()
         self.annonce.montrer(
             "Mode essai : les actions sont décrites, rien n'est publié." if essai
             else "Mode réel : tes actions sont publiées tout de suite sur frwiki."

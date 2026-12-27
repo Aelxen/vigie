@@ -5,6 +5,8 @@ Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2
 ## 1.20.0
 
 - **Demandes aux admins** : l'écran de connexion propose un second mode, réservé aux administrateurs. Il réunit dans une liste les suppressions immédiates, le vandalisme en cours, les protections, les restaurations, les renommages et les autres demandes, avec leur motif et l'historique de la page. Ce mode est en lecture seule pour l'instant. « Changer de mode », dans le menu de ton compte, revient à l'écran de connexion.
+- **Mode Essai bien visible** : un bandeau reste en haut de la fenêtre tant que rien n'est publié, avec un bouton pour passer en mode Réel.
+- **Touches épinglées** : dans l'aide (F1), l'épingle à côté d'une touche la garde écrite en bas de la fenêtre. Un clic dessus fait l'action.
 - **Page « Apparence » dans la configuration** : elle réunit tout ce qui touche à l'aspect de Vigie, avec un aperçu qui suit tes choix. Rien ne change avant « Enregistrer ».
 - **Nouveaux styles** : Papier (clair et chaud), Nuit (noir complet, pour les écrans OLED) et Contraste élevé, en clair ou en sombre. Le bouton lune et soleil passe de ton style clair à ton style sombre.
 - **Couleur d'accent** : bleu, turquoise, vert, violet ou rose, pour les boutons actifs et la sélection. Les couleurs du risque ne changent pas.

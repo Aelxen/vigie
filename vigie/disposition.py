@@ -87,6 +87,7 @@ class Disposition:
         entete = self._entete()
         v.addWidget(entete)
         v.addWidget(self._barre_outils())
+        v.addWidget(self._bandeau_essai())
         liste, entete_liste = self._panneau_liste()
         self.panneau_diff = self._panneau_diff()
         self.panneau_diff.installEventFilter(self)
@@ -112,6 +113,11 @@ class Disposition:
         a.ajouter("actes", "Mes actions", self.panneau_actes)
         a.change.connect(self._panneaux_changes)
         v.addWidget(a, 1)
+        self.barre_touches, zone = cadre("panneau", (10, 3, 10, 3), 0)
+        self.touches_epinglees = Flot(2)
+        zone.addLayout(self.touches_epinglees)
+        v.addWidget(self.barre_touches)
+        self._montrer_epinglees()
         self.setCentralWidget(corps)
         self._poignee = PoigneeFenetre(self, entete, self.barre_menus)
         self.annonce = Annonce(self.panneau_diff)
@@ -120,6 +126,46 @@ class Disposition:
         if self.reglages.fenetre:
             self.restoreGeometry(QByteArray.fromBase64(self.reglages.fenetre.encode("ascii", "ignore")))
         self._disposer()
+
+    def _bandeau_essai(self):
+        """Rappelle, tant que dure le mode Essai, que rien ne part sur frwiki."""
+        self.bandeau_essai, h = cadre("avis", (14, 3, 5, 3), 10, horizontal=True)
+        texte = etiquette("Mode Essai : tes actions sont seulement décrites, rien n'est publié "
+                          "sur Wikipédia.")
+        h.addWidget(texte, 1)
+        reel = Bouton("Passer en mode Réel", genre="secondaire")
+        reel.setToolTip("Publier tes actions tout de suite sur frwiki")
+        reel.clicked.connect(lambda: self._choisir_essai(False))
+        h.addWidget(reel)
+        self.bandeau_essai.hide()
+        return self.bandeau_essai
+
+    def _accorder_essai(self):
+        """Montre le choix du mode à qui peut agir, et le bandeau en mode Essai."""
+        agir = bool(self.client.connecte and self.operateur and not self.demo
+                    and not self.operateur.lecture_seule)
+        self.segments_essai.setVisible(agir)
+        self.segments_essai.choisir(self.reglages.essai)
+        self.bandeau_essai.setVisible(agir and self.reglages.essai)
+
+    def _montrer_epinglees(self):
+        """Touches épinglées dans l'aide, en bas de la fenêtre."""
+        while (e := self.touches_epinglees.takeAt(0)) is not None:
+            e.widget().hide()
+            e.widget().deleteLater()
+        for cle in self.reglages.epinglees:
+            b = Bouton(raccourcis.COURTS[cle], touche=cle)
+            b.setToolTip(f"{raccourcis.EFFETS[cle]}. L'aide permet de retirer cette touche d'ici")
+            b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            b.clicked.connect(lambda _=False, cle=cle: self.liaisons[cle].activated.emit())
+            self.touches_epinglees.addWidget(b)
+        self.barre_touches.setVisible(bool(self.reglages.epinglees))
+
+    def _epingler(self, cle, oui):
+        gardees = {*self.reglages.epinglees} - {cle} | ({cle} if oui else set())
+        self.reglages.epinglees = [c for c in raccourcis.EFFETS if c in gardees]
+        self.reglages.enregistrer()
+        self._montrer_epinglees()
 
     def _disposer(self):
         if not self.atelier.restaurer(self.reglages.disposition):
