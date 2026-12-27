@@ -67,12 +67,12 @@ jobs:
     if: needs.version.outputs.nouvelle == 'oui'
     uses: ./.github/workflows/linux.yml
 
-  # Des Mac Apple ; l'application contient aussi la version Intel. GitHub manque parfois de
-  # l'un ou de l'autre : remplacer alors macos-15 par macos-15-intel, ou relancer.
+  # Des Mac Intel ; l'application contient aussi la version Apple. GitHub manque parfois de
+  # l'un ou de l'autre : remplacer alors macos-15-intel par macos-15, ou relancer.
   macos-tests:
     needs: version
     if: needs.version.outputs.nouvelle == 'oui'
-    runs-on: macos-15
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -85,7 +85,7 @@ jobs:
   macos:
     needs: version
     if: needs.version.outputs.nouvelle == 'oui'
-    runs-on: macos-15
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
