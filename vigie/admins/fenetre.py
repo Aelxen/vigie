@@ -5,8 +5,8 @@ from datetime import datetime, timedelta
 from PySide6.QtCore import QByteArray, QItemSelectionModel, QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QKeySequence, QPainter, QShortcut
 from PySide6.QtWidgets import (
-    QAbstractButton, QApplication, QButtonGroup, QHBoxLayout, QLineEdit, QListView, QMainWindow, QSizePolicy,
-    QSplitter, QVBoxLayout, QWidget,
+    QAbstractButton, QApplication, QButtonGroup, QHBoxLayout, QLineEdit, QListView, QMainWindow, QMenu,
+    QSizePolicy, QSplitter, QVBoxLayout, QWidget,
 )
 
 from .. import VERSION
@@ -23,8 +23,9 @@ from .liste import DessinLigne, ModeleListe
 from .source import charger, contexte
 
 ACTUALISATION = 120_000  # millisecondes
-CLOSES, TOUTES = "closes", "toutes"
-VUES = [("À traiter", A_TRAITER), ("En examen", ATTENTE), ("Closes", CLOSES), ("Toutes", TOUTES)]
+CLOSES, TOUTES, MASQUEES = "closes", "toutes", "masquees"
+VUES = [("À traiter", A_TRAITER), ("En examen", ATTENTE), ("Closes", CLOSES), ("Toutes", TOUTES),
+        ("Masquées", MASQUEES)]
 
 
 class LigneGenre(QAbstractButton):
@@ -85,7 +86,7 @@ class FenetreAdmins(QMainWindow):
         self.reconnecter = False  # fermée pour revenir à la connexion
         self.lecture, self.lue_le, self.erreur = False, None, ""
         self.setWindowTitle(f"Vigie {VERSION} : demandes à traiter")
-        self.setMinimumSize(980, 600)
+        self.setMinimumSize(1020, 600)
         self.resize(1360, 820)
         if reglages.fenetre_admins:
             self.restoreGeometry(QByteArray.fromBase64(reglages.fenetre_admins.encode()))
@@ -153,7 +154,7 @@ class FenetreAdmins(QMainWindow):
         partage.setHandleWidth(8)
         partage.setChildrenCollapsible(False)
         milieu, m = cadre("panneau", (12, 12, 6, 8), 10)
-        milieu.setMinimumWidth(360)
+        milieu.setMinimumWidth(390)
         filtres = QVBoxLayout()
         filtres.setContentsMargins(0, 0, 6, 0)
         filtres.setSpacing(8)
@@ -184,14 +185,17 @@ class FenetreAdmins(QMainWindow):
         self.liste.setAccessibleName("Demandes")
         self.liste.selectionModel().currentChanged.connect(self._choisir)
         self.liste.doubleClicked.connect(lambda _: self.detail.ouvrir_demande())
+        self.liste.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.liste.customContextMenuRequested.connect(self._menu)
         m.addWidget(self.liste, 1)
         self.vide = etiquette("", "discret", True)
         self.vide.setAlignment(Qt.AlignmentFlag.AlignCenter)
         m.addWidget(self.vide, 1)
         partage.addWidget(milieu)
         self.detail = Detail()
-        self.detail.setMinimumWidth(340)
+        self.detail.setMinimumWidth(320)
         self.detail.reessayer.connect(self._lire_contexte)
+        self.detail.masquer.connect(self._basculer_masque)
         partage.addWidget(self.detail)
         partage.setSizes([430, 640])
         partage.setStretchFactor(1, 1)
@@ -205,6 +209,8 @@ class FenetreAdmins(QMainWindow):
         for cle in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
             QShortcut(QKeySequence(cle), self.liste, lambda: self.detail.ouvrir_demande(),
                       context=Qt.ShortcutContext.WidgetShortcut)
+        QShortcut(QKeySequence("M"), self.liste, self._basculer_masque,
+                  context=Qt.ShortcutContext.WidgetShortcut)
 
     def _habiller(self, *_):
         c = accorder(**self.reglages.apparence())
@@ -236,6 +242,10 @@ class FenetreAdmins(QMainWindow):
         self.lue_le = datetime.now().astimezone()
         cles = {d.cle for d in self.demandes}
         self.contextes = {k: v for k, v in self.contextes.items() if k in cles}
+        if not absentes:  # celles qui ont quitté leur page n'ont plus à être retenues
+            presentes = {d.empreinte for d in self.demandes}
+            self.reglages.demandes_masquees = [
+                x for x in self.reglages.demandes_masquees if x in presentes]
         self._finir_lecture(f"Pages illisibles : {', '.join(absentes)}" if absentes else "")
         self._filtrer()
 
@@ -264,6 +274,8 @@ class FenetreAdmins(QMainWindow):
     # Filtres
 
     def _dans_la_vue(self, d):
+        if self._masquee(d) or self.vue == MASQUEES:
+            return self._masquee(d) and self.vue == MASQUEES
         return (self.vue == TOUTES or d.etat == self.vue or (self.vue == CLOSES and d.close))
 
     def _filtrer(self):
@@ -283,6 +295,7 @@ class FenetreAdmins(QMainWindow):
         self.vide.setVisible(not n)
         self.vide.setText("" if not self.demandes and not self.lue_le
                           else "Aucune demande ne correspond." if mots
+                          else "Aucune demande masquée." if self.vue == MASQUEES
                           else "Rien ici pour le moment.")
         self._remplir(montrees)
 
@@ -333,7 +346,7 @@ class FenetreAdmins(QMainWindow):
             self.detail.montrer(None)
             return
         texte, contexte_lu = self.contextes.get(d.cle, (None, None))
-        self.detail.montrer(d, contexte_lu)
+        self.detail.montrer(d, contexte_lu, masquee=self._masquee(d))
         if texte != d.texte:
             self._lire_contexte()
 
@@ -358,7 +371,43 @@ class FenetreAdmins(QMainWindow):
         """Affiche ce qui vient d'être lu, si la demande est toujours choisie."""
         if self.choisie == d.cle:
             actuelle = next((x for x in self.demandes if x.cle == d.cle), d)
-            self.detail.montrer(actuelle, resultat, erreur)
+            self.detail.montrer(actuelle, resultat, erreur, self._masquee(actuelle))
+
+    # Demandes masquées
+
+    def _masquee(self, d):
+        return d.empreinte in self.reglages.demandes_masquees
+
+    def _basculer_masque(self):
+        """Masque la demande affichée, ou la réaffiche, puis passe à la suivante de la liste."""
+        d = self.detail.demande
+        if d is None:
+            return
+        rang, masquees = self.modele.rang(d.cle), self.reglages.demandes_masquees
+        if self._masquee(d):
+            masquees.remove(d.empreinte)
+        else:
+            masquees.append(d.empreinte)
+        self.reglages.enregistrer()
+        if rang >= 0:
+            self.choisie = None
+        self._filtrer()
+        if rang >= 0:
+            reste = self.modele.rowCount()
+            if reste:
+                self.liste.setCurrentIndex(self.modele.index(min(rang, reste - 1)))
+            else:
+                self._montrer()
+
+    def _menu(self, point):
+        if not self.liste.indexAt(point).isValid() or self.detail.demande is None:
+            return
+        menu = QMenu(self)
+        menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        menu.addAction("Voir la demande", self.detail.ouvrir_demande)
+        menu.addAction("Réafficher cette demande" if self._masquee(self.detail.demande)
+                       else "Masquer cette demande", self._basculer_masque)
+        menu.popup(self.liste.viewport().mapToGlobal(point))
 
     # Réglages
 

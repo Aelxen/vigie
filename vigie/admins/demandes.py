@@ -81,12 +81,20 @@ class Demande:
     bandeau: bool = False  # la page porte le bandeau de suppression immédiate
     sur_place: bool = False  # faite par un modèle sur la page visée, sans page de demandes
     faits: list = field(default_factory=list)  # constats de Vigie : couples (texte, ton)
+    section: str = ""  # ligne de titre de la section où la demande se trouve
+    homonymes: int = 0  # titres identiques plus haut dans la page
     rang: int = 0  # distingue deux demandes par ailleurs identiques
 
     @property
     def cle(self):
         """Reste la même d'une actualisation à l'autre, tant que la demande existe."""
         return self.genre.cle, self.titre, self.date, self.rang
+
+    @property
+    def empreinte(self):
+        """`cle` sous une forme qui s'enregistre."""
+        date = self.date.astimezone(timezone.utc).isoformat() if self.date else ""
+        return "|".join((self.genre.cle, date, str(self.rang), self.titre))
 
     @property
     def page_cible(self):
@@ -206,7 +214,9 @@ def decouper(genre, wikicode):
     def fermer(fin):
         if ouverte:
             titre, debut, sous = ouverte
-            demandes.append(_demande(genre, titre, wikicode[debut:fin], sous))
+            d = _demande(genre, titre, wikicode[debut:fin], sous)
+            d.section, d.homonymes = _section(wikicode, lisse, debut)
+            demandes.append(d)
 
     for m in _TITRE.finditer(lisse):
         niveau = str(len(m[1]))
@@ -221,6 +231,16 @@ def decouper(genre, wikicode):
     fermer(len(wikicode))
     numeroter(demandes)
     return demandes
+
+
+def _section(wikicode, lisse, position):
+    """Titre de la section qui contient `position`, et combien le portent plus haut."""
+    titres = [m for m in _TITRE.finditer(lisse) if m.start() <= position]
+    if not titres:
+        return "", 0
+    dernier = titres.pop()
+    memes = sum(m[2].strip().lower() == dernier[2].strip().lower() for m in titres)
+    return wikicode[dernier.start():dernier.end()], memes
 
 
 def numeroter(demandes):
@@ -272,7 +292,8 @@ def depuis_page(genre, titre, wikicode, date=None):
     """Demande faite par un modèle posé sur la page `titre`, trouvée par sa catégorie."""
     motif = _MODELE_DEBLOCAGE if genre.cible == COMPTE else _MODELE_SI
     # Le dernier : une page de discussion garde souvent d'anciennes demandes.
-    m = max(motif.finditer(_effacer_inerte(wikicode)), key=lambda x: x.start(), default=None)
+    lisse = _effacer_inerte(wikicode)
+    m = max(motif.finditer(lisse), key=lambda x: x.start(), default=None)
     champs = _champs(wikicode[m.start():_fermante(wikicode, m.start())]) if m else {}
     texte = champs.get("raison") or champs.get("motif") or champs.get("1") or ""
     auteurs = _LIEN_COMPTE.findall(" ".join(champs.values()))
@@ -281,8 +302,9 @@ def depuis_page(genre, titre, wikicode, date=None):
     if genre.cible == COMPTE:
         cible = auteur = titre.partition(":")[2].partition("/")[0]
     # Même forme qu'une section : une ligne de titre, puis le texte.
+    section, homonymes = _section(wikicode, lisse, m.start()) if m else ("", 0)
     return Demande(genre, cible, cible, f"== {cible} ==\n{texte}", auteur=auteur, date=date,
-                   bandeau=genre.cible == PAGE, sur_place=True)
+                   bandeau=genre.cible == PAGE, sur_place=True, section=section, homonymes=homonymes)
 
 
 def sans_balises(wikicode):

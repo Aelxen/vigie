@@ -61,6 +61,7 @@ class Reglages:
     fenetre: str = ""  # taille et position de la fenêtre
     fenetre_admins: str = ""  # celle du mode administrateur
     demandes_recentes: bool = False  # les demandes les plus récentes d'abord
+    demandes_masquees: list = field(default_factory=list)  # voir Demande.empreinte
     libelles: bool = True  # noms sous les icônes de la barre
     accueil: bool = True  # image et phrase quand rien n'est ouvert
     accueil_image: str = ""  # fichier gardé à côté des réglages, vide pour la poire
@@ -118,6 +119,7 @@ class Reglages:
         if self.score_min not in (0, self.seuil_moyen, self.seuil_eleve):
             self.score_min = 0
         self.caches = sorted({x for x in self.caches if isinstance(x, str)})
+        self.demandes_masquees = [x for x in self.demandes_masquees if isinstance(x, str)]
         self.mots = nettoyer(self.mots)
         self.epinglees = [cle for cle in EFFETS if cle in self.epinglees]
         if self.points_mots not in POINTS:

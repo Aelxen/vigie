@@ -184,13 +184,14 @@ def contexte(client, d):
     """Demande mise en forme, dernières modifications et journal de la cible."""
     c = Contexte()
     texte = sans_balises(d.texte)
-    if texte:
-        titre = d.texte.partition("\n")[0]
+    if texte or d.section:
         r = client.lire(action="parse", title=d.genre.page, contentmodel="wikitext",
-                        text=f"{titre}\n{texte}", prop="text|sections", disableeditsection="1",
+                        text=f"{d.section}\n{texte}", prop="text|sections", disableeditsection="1",
                         disablelimitreport="1", disabletoc="1")["parse"]
-        c.html = nettoyer(r["text"])
-        c.ancre = r["sections"][0]["anchor"] if r.get("sections") else ""
+        c.html = nettoyer(r["text"]) if texte else ""
+        if d.section and r.get("sections"):
+            # Wikipédia numérote les titres identiques d'une même page à partir du deuxième.
+            c.ancre = r["sections"][0]["anchor"] + (f"_{d.homonymes + 1}" if d.homonymes else "")
     if d.cible:
         try:
             _historique(client, d, c)

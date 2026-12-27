@@ -5,6 +5,8 @@ Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2
 ## 1.20.1
 
 - **Déconnexion** : « Se déconnecter » et « Changer de compte ou de mode » ferment la fenêtre et reviennent à l'écran de connexion de l'ouverture, où se choisit aussi le mode « Traiter les demandes (admins) ».
+- **Demandes à traiter, la bonne section** : un double-clic sur une demande ouvrait le haut de la page de Wikipédia, faute d'attendre que sa section soit connue. Vigie l'attend maintenant, tient compte des titres présents deux fois, et ouvre aussi les demandes de déblocage à leur section.
+- **Masquer une demande** : « Masquer », la touche M ou un clic droit la retirent de toutes les listes, même après un redémarrage. L'onglet « Masquées » la garde, avec « Réafficher ». Rien ne change sur Wikipédia.
 
 ## 1.20.0
 

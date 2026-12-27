@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QApplication
 from vigie.admins import detail
 from vigie.api import ErreurApi
 from vigie.admins.demandes import A_TRAITER, PAR_CLE, decouper
-from vigie.admins.fenetre import CLOSES, TOUTES, FenetreAdmins
+from vigie.admins.fenetre import CLOSES, MASQUEES, TOUTES, FenetreAdmins
 from vigie.reglages import Reglages
 from vigie.admins.source import Contexte
 
@@ -114,3 +114,57 @@ def test_changer_de_mode_ferme_la_fenetre(fenetre):
     fenetre.show()
     fenetre.compte.click()
     assert fenetre.reconnecter and not fenetre.isVisible()
+
+
+def test_un_double_clic_attend_la_section(fenetre, monkeypatch):
+    ouverts, retenus = [], []
+    monkeypatch.setattr(detail, "ouvrir", ouverts.append)
+    monkeypatch.setattr(fenetre.executeur, "lancer", lambda *a, **_: retenus.append(a), raising=False)
+    fenetre.liste.setCurrentIndex(fenetre.modele.index(0))
+    fenetre.detail.ouvrir_demande()
+    assert ouverts == []  # la section n'est pas encore connue
+    fonction, suite, echec = retenus.pop()
+    suite(fonction())
+    assert len(ouverts) == 1 and ouverts[0].endswith("#Ancre")
+    # Changer de demande entre-temps annule l'ouverture.
+    fenetre.liste.setCurrentIndex(fenetre.modele.index(1))
+    fenetre.detail.ouvrir_demande()
+    fenetre.liste.setCurrentIndex(fenetre.modele.index(0))
+    fonction, suite, echec = retenus.pop()
+    suite(fonction())
+    assert len(ouverts) == 1
+    # En cas de panne, la page s'ouvre quand même.
+    fenetre.contextes.clear()
+    fenetre._montrer()
+    fenetre.detail.ouvrir_demande()
+    retenus.pop()[2](ErreurApi("panne"))
+    assert len(ouverts) == 2 and "#" not in ouverts[1]
+
+
+def test_masquer(fenetre):
+    fenetre.liste.setCurrentIndex(fenetre.modele.index(0))
+    fenetre.detail.bouton_masquer.click()
+    assert titres(fenetre) == ["P3"] and fenetre.detail.demande.titre == "P3"
+    assert fenetre.lignes[None].nombre == 1
+    fenetre._choisir_vue(TOUTES)
+    assert "P0" not in titres(fenetre)
+    fenetre.actualiser()
+    assert len(Reglages.charger().demandes_masquees) == 1  # retenue d'une ouverture à l'autre
+    fenetre._choisir_vue(MASQUEES)
+    assert titres(fenetre) == ["P0"]
+    fenetre.liste.setCurrentIndex(fenetre.modele.index(0))
+    assert fenetre.detail.bouton_masquer.text() == "Réafficher"
+    fenetre._basculer_masque()
+    assert titres(fenetre) == [] and fenetre.detail.demande is None
+    fenetre._choisir_vue(A_TRAITER)
+    assert titres(fenetre) == ["P0", "P3"]
+
+
+def test_une_demande_masquee_disparue_est_oubliee(fenetre, monkeypatch):
+    fenetre.reglages.demandes_masquees = ["restauration||0|Ancienne"]
+    monkeypatch.setattr("vigie.admins.fenetre.charger", lambda _: (list(fenetre.demandes), ["Fusion"]))
+    fenetre.actualiser()
+    assert fenetre.reglages.demandes_masquees  # une page manque : on ne conclut rien
+    monkeypatch.setattr("vigie.admins.fenetre.charger", lambda _: (list(fenetre.demandes), []))
+    fenetre.actualiser()
+    assert fenetre.reglages.demandes_masquees == []

@@ -42,11 +42,13 @@ def en_clair(resume):
 
 class Detail(QFrame):
     reessayer = Signal()
+    masquer = Signal()
 
     def __init__(self):
         super().__init__(objectName="panneau")
         self.demande = self.contexte = None
         self.erreur = ""
+        self.a_ouvrir = None  # clé de la demande à ouvrir dès que sa section est connue
         d = QVBoxLayout(self)
         d.setContentsMargins(24, 20, 16, 12)
         d.setSpacing(10)
@@ -82,7 +84,9 @@ class Detail(QFrame):
         self.voir_cible.clicked.connect(lambda: ouvrir(self._adresse_cible()))
         self.voir_historique = Bouton("Historique", "historique", genre="secondaire")
         self.voir_historique.clicked.connect(lambda: ouvrir(self._adresse_historique()))
-        for b in (self.voir_demande, self.voir_cible, self.voir_historique):
+        self.bouton_masquer = Bouton("Masquer", "ignorer", genre="secondaire")
+        self.bouton_masquer.clicked.connect(self.masquer)
+        for b in (self.voir_demande, self.voir_cible, self.voir_historique, self.bouton_masquer):
             rang.addWidget(b)
         p.addWidget(boutons)
         self.faits = QVBoxLayout()
@@ -98,14 +102,22 @@ class Detail(QFrame):
         d.addWidget(self.plein, 1)
         self.montrer(None)
 
-    def montrer(self, demande, contexte=None, erreur=""):
+    def montrer(self, demande, contexte=None, erreur="", masquee=False):
         meme = demande and self.demande and demande.cle == self.demande.cle
         self.demande, self.contexte, self.erreur = demande, contexte, erreur
         self.vide.setVisible(demande is None)
         self.plein.setVisible(demande is not None)
         self.essayer.setVisible(bool(erreur))
+        if demande is None or demande.cle != self.a_ouvrir:
+            self.a_ouvrir = None
         if demande is None:
             return
+        self.bouton_masquer.changer("Réafficher" if masquee else "Masquer",
+                                    "oeil" if masquee else "ignorer")
+        self.bouton_masquer.setToolTip(
+            "Remettre cette demande dans les listes (M)" if masquee else
+            "Ne plus voir cette demande dans Vigie (M). Elle reste sur Wikipédia, "
+            "et l'onglet « Masquées » la garde.")
         compte = demande.genre.cible == COMPTE
         vider(self.puces)
         self.puces.addWidget(Puce(demande.genre.nom, "neutre", demande.genre.icone))
@@ -126,6 +138,8 @@ class Detail(QFrame):
         position = self.texte.verticalScrollBar().value() if meme else 0
         self._ecrire()
         self.texte.verticalScrollBar().setValue(position)
+        if self.a_ouvrir and (contexte or erreur):
+            self.ouvrir_demande()
 
     def repeindre(self):
         """Après un changement de thème : les couleurs du texte sont écrites dans son HTML."""
@@ -183,10 +197,17 @@ class Detail(QFrame):
         d = self.demande
         if d is None:
             return
-        if d.sur_place:
+        if self.contexte is None and not self.erreur:
+            self.a_ouvrir = d.cle  # un double-clic devance la lecture qui donne la section
+            return
+        self.a_ouvrir = None
+        ancre = self.contexte.ancre if self.contexte else ""
+        if d.genre.cle == "deblocage":
+            ouvrir(adresse(f"Discussion utilisateur:{d.cible}", ancre))
+        elif d.sur_place:
             ouvrir(self._adresse_cible())
         else:
-            ouvrir(adresse(d.genre.page, self.contexte.ancre if self.contexte else ""))
+            ouvrir(adresse(d.genre.page, ancre))
 
     def _adresse_cible(self):
         d = self.demande

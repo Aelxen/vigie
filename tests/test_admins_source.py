@@ -64,6 +64,8 @@ def test_contexte():
     demandes, _ = charger(client)
     c = contexte(client, demandes[0])
     assert c.ancre == "Ancre" and "x" in c.html
+    demandes[0].homonymes = 1
+    assert contexte(client, demandes[0]).ancre == "Ancre_2"
     assert c.modifications[0][1:] == ("A", "", 5)
     assert [x[1:] for x in c.journal] == [("Suppression", "compte masqué", "")]
 

@@ -87,3 +87,15 @@ def test_demande_non_signee():
                   "== [[P]] ==\nBonjour {{non signé | Oublieux}}\n:Non. [[Utilisateur:Admin|A]] "
                   "27 décembre 2026 à 10:07 (CET)\n")
     assert (d.auteur, d.date_reponse, d.reponses) == ("Oublieux", True, 1)
+
+
+def test_section():
+    texte = "= Requêtes =\n== [[A]] ==\nx\n== [[B]] ==\n== [[A]] ==\ny\n"
+    demandes = decouper(PAR_CLE["restauration"], texte)
+    assert [(d.section, d.homonymes) for d in demandes] == [
+        ("== [[A]] ==", 0), ("== [[B]] ==", 0), ("== [[A]] ==", 1)]
+    assert len({d.empreinte for d in demandes}) == 3
+    d = depuis_page(PAR_CLE["deblocage"], "Discussion utilisateur:U",
+                    "== Bienvenue ==\n== Blocage ==\nz\n=== Recours ===\n{{Déblocage|r}}\n== Fin ==\n")
+    assert (d.section, d.homonymes) == ("=== Recours ===", 0)
+    assert depuis_page(PAR_CLE["deblocage"], "Discussion utilisateur:U", "{{Déblocage|r}}").section == ""

@@ -91,7 +91,9 @@ Vigie n'agit que pour les comptes autopatrouillés, les révocateurs, les admini
 
 En haut de l'écran de connexion, choisis « Traiter les demandes (admins) » au lieu de « Surveiller les modifications ». Vigie vérifie que ton compte est administrateur sur frwiki, et refuse d'ouvrir ce mode sinon. Il exige une connexion. Ton choix est retenu pour la prochaine ouverture. Pour passer d'un mode à l'autre, clique sur ton nom en haut à droite : dans la surveillance, choisis ensuite « Changer de compte ou de mode ».
 
-La liste réunit neuf pages (suppression immédiate, vandalisme en cours, protection, intervention sur une page protégée, requêtes aux administrateurs, restauration, renommage, fusion et purge d'historique), les pages qui portent un bandeau de suppression immédiate et les demandes de déblocage. Elle s'actualise toutes les deux minutes, ou avec F5. Ctrl+F cherche une page ou un compte, Entrée ouvre la demande dans ton navigateur.
+La liste réunit neuf pages (suppression immédiate, vandalisme en cours, protection, intervention sur une page protégée, requêtes aux administrateurs, restauration, renommage, fusion et purge d'historique), les pages qui portent un bandeau de suppression immédiate et les demandes de déblocage. Elle s'actualise toutes les deux minutes, ou avec F5. Ctrl+F cherche une page ou un compte, Entrée ou un double-clic ouvre la demande dans ton navigateur, à sa section.
+
+« Masquer », la touche M ou un clic droit retirent une demande de toutes les listes, sur cet ordinateur seulement : elle reste sur Wikipédia. L'onglet « Masquées » la garde, et « Réafficher » la remet en place.
 
 - L'état vient du modèle placé en tête de la demande, ou de la rubrique où elle se trouve.
 - Une suppression immédiate est « Traitée » si la page n'existe plus.
