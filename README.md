@@ -29,7 +29,7 @@ Vigie est un logiciel de lutte contre le vandalisme, conçu pour Wikipédia en f
 
 **Comprendre.** Contributions du compte, avertissements déjà reçus, filtres anti-abus déclenchés, pages souvent annulées. Vigie prévient aussi quand un autre patrouilleur est déjà passé.
 
-**S'adapter à vos droits.** Un administrateur bloque, supprime et protège. Les autres comptes déposent la demande correspondante sur la bonne page de frwiki, depuis la même fenêtre.
+**S'adapter à vos droits.** Un administrateur bloque, supprime et protège. Les autres comptes déposent la demande correspondante sur la bonne page de frwiki, depuis la même fenêtre. Les administrateurs ont aussi un mode à part, « Traiter les demandes », qui réunit celles que frwiki leur adresse.
 
 > [!IMPORTANT]
 > Un score élevé signale une modification à regarder. Il ne prouve pas un vandalisme : lisez toujours le diff avant d'agir.
