@@ -2,6 +2,10 @@
 
 Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2.0.0 pour un changement qui modifie les habitudes ou les réglages.
 
+## 1.20.1
+
+- **Déconnexion** : « Se déconnecter » et « Changer de compte ou de mode » ferment la fenêtre et reviennent à l'écran de connexion de l'ouverture, où se choisit aussi le mode « Traiter les demandes (admins) ».
+
 ## 1.20.0
 
 - **Traiter les demandes (admins)** : l'écran de connexion propose un second mode, réservé aux administrateurs. Il réunit dans une liste les suppressions immédiates, le vandalisme en cours, les protections, les restaurations, les renommages et les autres demandes, avec leur motif et l'historique de la page. Ce mode est en lecture seule pour l'instant. « Changer de mode », dans le menu de ton compte, revient à l'écran de connexion.

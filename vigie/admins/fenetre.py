@@ -82,7 +82,7 @@ class FenetreAdmins(QMainWindow):
         self.choisie = None  # clé de la demande affichée
         self.contextes = {}  # clé -> (texte lu, Contexte)
         self.attendus = set()  # clés dont le contexte est en cours de lecture
-        self.changer_mode = False  # fermée pour revenir à la connexion
+        self.reconnecter = False  # fermée pour revenir à la connexion
         self.lecture, self.lue_le, self.erreur = False, None, ""
         self.setWindowTitle(f"Vigie {VERSION} : demandes à traiter")
         self.setMinimumSize(980, 600)
@@ -369,7 +369,7 @@ class FenetreAdmins(QMainWindow):
 
     def _changer_compte(self):
         """Revient à l'écran de connexion, qui propose aussi l'autre mode."""
-        self.changer_mode = True
+        self.reconnecter = True
         self.close()
 
     def closeEvent(self, evenement):

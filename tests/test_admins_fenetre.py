@@ -113,4 +113,4 @@ def test_seules_les_pages_web_s_ouvrent(monkeypatch):
 def test_changer_de_mode_ferme_la_fenetre(fenetre):
     fenetre.show()
     fenetre.compte.click()
-    assert fenetre.changer_mode and not fenetre.isVisible()
+    assert fenetre.reconnecter and not fenetre.isVisible()

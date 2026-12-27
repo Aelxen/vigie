@@ -174,37 +174,31 @@ class Assistance:
         if self.demo:
             return
         if not self.client.connecte:
-            self._demander_compte()
+            self._revenir_connexion()
             return
         menu = self._menu()
         menu.addAction(f"Connecté : {self.reglages.utilisateur}").setEnabled(False)
-        menu.addAction("Changer de compte").triggered.connect(self._demander_compte)
-        menu.addAction("Changer de mode").triggered.connect(self._changer_mode)
-        menu.addAction("Se déconnecter").triggered.connect(self._deconnecter)
+        menu.addAction("Changer de compte ou de mode").triggered.connect(self._revenir_connexion)
+        menu.addAction("Se déconnecter").triggered.connect(self._revenir_connexion)
         # Aligné à droite : le bouton touche le bord de la fenêtre.
         coin = QPoint(self.bouton_compte.width() - menu.sizeHint().width(),
                       self.bouton_compte.height() + 4)
         menu.exec(self.bouton_compte.mapToGlobal(coin))
         menu.deleteLater()
 
-    def _changer_mode(self):
-        """Revient à l'écran de connexion, une fois les publications en cours terminées."""
-        self.changer_mode = True
-        self.close()
+    def _revenir_connexion(self):
+        """Ferme la fenêtre et rouvre l'écran de connexion, qui propose les deux modes.
 
-    def _deconnecter(self):
-        """Ferme la session dans Vigie seulement.
-
-        L'API de déconnexion n'est pas appelée : elle fermerait aussi la session du
-        navigateur et des autres appareils.
+        La session s'oublie avec la fenêtre. L'API de déconnexion n'est pas appelée : elle
+        fermerait aussi la session du navigateur et des autres appareils.
         """
+        if self.demo:
+            return
         if self._actions_encours:
             self.annonce.montrer("Une action est en cours. Réessaie dans un instant.")
             return
-        self.client.identifier(self.reglages.utilisateur.split("@")[0])
-        self._compte_change()
-        self.annonce.montrer("Tu es déconnecté. Tu peux encore consulter.",
-                             "Se connecter", self._demander_compte)
+        self.reconnecter = True
+        self.close()
 
     def _montrer_nouveautes(self):
         DialogueNouveautes(self, versions()).exec()

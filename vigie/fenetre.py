@@ -48,7 +48,7 @@ class Fenetre(Disposition, Flux, Gestes, Lecture, Veille, Assistance, QMainWindo
             reglages.essai = True
         self.file = FileAttente()
         self.executeur = Executeur(self)
-        self.changer_mode = False  # fermée pour revenir à la connexion
+        self.reconnecter = False  # fermée pour revenir à la connexion
         self.courante = None  # modification affichée : toutes les actions portent sur elle
         self.dossier_affiche = None
         self.messages = messages.charger()

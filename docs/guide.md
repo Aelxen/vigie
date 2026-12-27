@@ -62,7 +62,7 @@ Deux cas demandent une dernière installation à la main : les versions install�
 
 ## Connexion
 
-La fenêtre d'authentification s'affiche à chaque ouverture et attend ta validation. Coche « Se souvenir de mon nom et de mon mot de passe » pour les retrouver préremplis. La fermer sans rien choisir quitte Vigie. Pour changer de compte ou te déconnecter, clique sur ton nom en haut à droite. La déconnexion ne touche pas à la session de ton navigateur.
+La fenêtre d'authentification s'affiche à chaque ouverture et attend ta validation. Coche « Se souvenir de mon nom et de mon mot de passe » pour les retrouver préremplis. La fermer sans rien choisir quitte Vigie. Pour changer de compte ou te déconnecter, clique sur ton nom en haut à droite. Vigie se ferme alors et revient à l'écran de connexion. La déconnexion ne touche pas à la session de ton navigateur.
 
 ### Avec le navigateur
 
@@ -89,7 +89,7 @@ Vigie n'agit que pour les comptes autopatrouillés, les révocateurs, les admini
 
 ## Traiter les demandes (admins)
 
-En haut de l'écran de connexion, choisis « Traiter les demandes (admins) » au lieu de « Surveiller les modifications ». Vigie vérifie que ton compte est administrateur sur frwiki, et refuse d'ouvrir ce mode sinon. Il exige une connexion. Ton choix est retenu pour la prochaine ouverture. Pour passer d'un mode à l'autre, clique sur ton nom en haut à droite : dans la surveillance, choisis ensuite « Changer de mode ».
+En haut de l'écran de connexion, choisis « Traiter les demandes (admins) » au lieu de « Surveiller les modifications ». Vigie vérifie que ton compte est administrateur sur frwiki, et refuse d'ouvrir ce mode sinon. Il exige une connexion. Ton choix est retenu pour la prochaine ouverture. Pour passer d'un mode à l'autre, clique sur ton nom en haut à droite : dans la surveillance, choisis ensuite « Changer de compte ou de mode ».
 
 La liste réunit neuf pages (suppression immédiate, vandalisme en cours, protection, intervention sur une page protégée, requêtes aux administrateurs, restauration, renommage, fusion et purge d'historique), les pages qui portent un bandeau de suppression immédiate et les demandes de déblocage. Elle s'actualise toutes les deux minutes, ou avec F5. Ctrl+F cherche une page ou un compte, Entrée ouvre la demande dans ton navigateur.
 

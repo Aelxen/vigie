@@ -545,7 +545,7 @@ class Gestes:
                 self.annonce.montrer(
                     f"La connexion par le navigateur ne permet pas de {nom}. Connecte-toi avec "
                     "ton mot de passe pour cette action.",
-                    "Changer de compte", self._demander_compte, durable=True)
+                    "Changer de compte", self._revenir_connexion, durable=True)
                 return False
             self.annonce.montrer(
                 f"Ton mot de passe de robot ne permet pas de {nom}. Coche ce droit puis "

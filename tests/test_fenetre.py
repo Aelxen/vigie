@@ -321,23 +321,19 @@ def test_consulter_sans_connexion(connexion):
     assert d.client.appels == [("identifier", "")]
 
 
-def test_deconnexion(f, connexion):
-    _, coffre = connexion
-    coffre["Exemple"] = "gardée"
-    f.demo, f.reglages.utilisateur = False, "Exemple"
-
-    def identifier(nom):
-        f.client.connecte = False
-
-    f.client.identifier = identifier
+def test_deconnexion(f):
+    """La fenêtre se ferme pour rouvrir l'écran de connexion (voir test_fermeture)."""
+    f._revenir_connexion()
+    assert not f.reconnecter and f.isVisible()  # rien à quitter dans la démonstration
+    f.demo = False
     f._actions_encours = 1
-    f._deconnecter()
-    assert f.client.connecte and coffre  # une action en cours va à son terme
+    f._revenir_connexion()
+    assert not f.reconnecter and f.isVisible()  # une action en cours va à son terme
+    assert "en cours" in f.annonce.texte.text()
     f._actions_encours = 0
-    f._deconnecter()
-    assert not f.client.connecte and coffre  # la case décide, pas la déconnexion
-    assert f.bouton_compte.text() == "Se connecter" and not f.segments_essai.isVisible()
-    assert "déconnecté" in f.annonce.texte.text()
+    f.commandes["deconnecter"].setEnabled(True)
+    f.commandes["deconnecter"].trigger()
+    assert f.reconnecter and not f.isVisible()
 
 
 def test_chaque_touche_du_compte_ouvre_sa_page(f, monkeypatch):

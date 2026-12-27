@@ -124,8 +124,9 @@ def main():
     while True:
         fenetre = ouvrir(app, reglages, arguments.demo, premiere)
         code = app.exec() if fenetre else 0
-        if not fenetre or not fenetre.changer_mode:
+        if not fenetre or not fenetre.reconnecter:
             quitter(code)
+        fenetre.client.identifier("")  # oublie la session et le mot de passe
         _fermees.append(fenetre)
         premiere = False
 

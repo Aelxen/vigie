@@ -243,8 +243,8 @@ class Disposition:
     def _definir_commandes(self):
         self.commandes = c = Commandes(self)
         for cle, texte, action, touche, icone in (
-            ("compte", "Se connecter…", self._demander_compte, "", None),
-            ("deconnecter", "Se déconnecter", self._deconnecter, "", None),
+            ("compte", "Se connecter…", self._revenir_connexion, "", None),
+            ("deconnecter", "Se déconnecter", self._revenir_connexion, "", None),
             ("version", "Rechercher une mise à jour…", self._montrer_version, "", None),
             ("bureau", "Ajouter au menu des applications", self._ajouter_au_menu, "", None),
             ("configurer", "Configuration…", self._configurer, "Ctrl+,", "configurer"),
