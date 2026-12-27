@@ -7,6 +7,7 @@ from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QAbstractScrollArea, QListView, QStyle, QStyledItemDelegate
 
 from . import genres
+from .composants import bulle
 from .icones import dessiner
 from .theme import couleurs
 
@@ -83,7 +84,8 @@ class ModeleListe(QAbstractListModel):
             return (f"{m.page}, par {m.auteur}, {NIVEAUX[risque.niveau]} : {risque.score}. "
                     f"{types}")
         if role == Qt.ItemDataRole.ToolTipRole:
-            return "\n".join([m.page, f"{m.auteur}, {ecart(m.ecart)} octets", *(g.libelle for g in self.genres(m))])
+            return bulle("\n".join([m.page, f"{m.auteur}, {ecart(m.ecart)} octets",
+                                    *(g.libelle for g in self.genres(m))]))
         return None
 
 

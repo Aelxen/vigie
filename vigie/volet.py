@@ -5,7 +5,7 @@ from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QAbstractButton, QGridLayout, QHBoxLayout, QVBoxLayout, QWidget
 
 from .composants import (
-    Avatar, Bouton, Flot, Frise, Icone, Jauge, Mesure, Puce, etiquette, vider,
+    Avatar, Bouton, Flot, Frise, Icone, Jauge, Mesure, Puce, bulle, etiquette, vider,
 )
 from . import genres
 from .icones import dessiner
@@ -97,7 +97,7 @@ class LigneContribution(Ligne):
             m.page, f"{quand} · {m.commentaire}" if m.commentaire else quand, ecart(m.ecart),
             "affichée" if affichee else "annulée" if m.deja_annulee else "",
             "eleve" if m.deja_annulee else "discret", not affichee)
-        self.setToolTip("\n".join(filter(None, (m.page, m.commentaire))))
+        self.setToolTip(bulle("\n".join(filter(None, (m.page, m.commentaire)))))
 
 
 class LigneFiltre(Ligne):
@@ -106,7 +106,7 @@ class LigneFiltre(Ligne):
     def __init__(self, d):
         super().__init__(d.filtre, f"il y a {il_y_a(d.date)} · {d.page}", etat=d.etat,
                          ton=TONS_FILTRE.get(d.etat, "discret"))
-        self.setToolTip(f"{d.filtre}\n{d.page}")
+        self.setToolTip(bulle(f"{d.filtre}\n{d.page}"))
 
 
 class Volet(QObject):

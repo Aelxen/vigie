@@ -1,6 +1,6 @@
 """Boîtes de dialogue, dont la fenêtre d'authentification."""
 
-from PySide6.QtCore import Qt, QUrl, Signal
+from PySide6.QtCore import Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QDialog, QFrame, QHBoxLayout, QLineEdit, QVBoxLayout, QWidget,
@@ -179,6 +179,9 @@ class CarteVersion(QFrame):
         super().__init__(objectName="carte")
         self.executeur, self.redemarrer, self.occuper = executeur, redemarrer, occuper
         self.derniere = None
+        self._telecharge = False  # l'installateur a commencé d'arriver
+        self.suivi = QTimer(self, interval=200)
+        self.suivi.timeout.connect(self._suivre)
         d = QVBoxLayout(self)
         d.setContentsMargins(14, 9, 10, 9)
         d.setSpacing(8)
@@ -233,12 +236,30 @@ class CarteVersion(QFrame):
             return
         version = self.derniere
         self.occuper(True)
-        self._dire(f"Téléchargement et installation de la version {version}… "
-                   "Vigie se rouvrira ensuite.")
+        self._telecharge = False
+        self._dire(f"Téléchargement de la version {version}… Vigie se rouvrira ensuite.")
+        self.suivi.start()
         self.executeur.lancer(lambda: maj.installer(version), lambda _: self.redemarrer(),
                               self._installation_ratee, priorite=4)
 
+    def _suivre(self):
+        """Montre où en est le téléchargement, puis ce qui vient après lui."""
+        if en_cours := maj.avancement:
+            recus, taille = (n / 1_000_000 for n in en_cours)
+            if max(recus, taille) < 1:  # la liste des sommes, reçue avant l'installateur
+                return
+            self._telecharge = True
+            quantite = f"{recus:.0f}\u00a0Mo sur {taille:.0f}" if taille else f"{recus:.0f}\u00a0Mo reçus"
+            texte = f"Téléchargement de la version {self.derniere}\u00a0: {quantite}"
+        elif self._telecharge:
+            texte = f"Installation de la version {self.derniere}… Vigie se rouvrira ensuite."
+        else:
+            return
+        if texte != self.texte.text():
+            self._dire(texte)
+
     def _installation_ratee(self, erreur):
+        self.suivi.stop()
         self.occuper(False)
         self.manuel.show()
         self.texte.setTextInteractionFlags(  # pour copier la commande proposée

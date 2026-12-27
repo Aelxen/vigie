@@ -1,13 +1,17 @@
 import os
+from html import escape
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 
 from vigie.admins import detail
 from vigie.api import ErreurApi
 from vigie.admins.demandes import A_TRAITER, PAR_CLE, decouper
+from vigie.admins.liste import ModeleListe
+from vigie.composants import bulle
 from vigie.admins.fenetre import CLOSES, MASQUEES, TOUTES, FenetreAdmins
 from vigie.reglages import Reglages
 from vigie.admins.source import Contexte
@@ -168,3 +172,15 @@ def test_une_demande_masquee_disparue_est_oubliee(fenetre, monkeypatch):
     monkeypatch.setattr("vigie.admins.fenetre.charger", lambda _: (list(fenetre.demandes), []))
     fenetre.actualiser()
     assert fenetre.reglages.demandes_masquees == []
+
+
+def test_infobulle_sans_html():
+    """Un titre écrit par n'importe qui ne doit pas faire chercher une image à Qt."""
+    piege = '&lt; <img src="file://hote.invalid/a.png"'
+    d, = decouper(PAR_CLE["suppression"], f"== {piege} ==\nBonjour\n")
+    assert d.titre == piege
+    modele = ModeleListe()
+    modele.remplir([d])
+    texte = modele.data(modele.index(0), Qt.ItemDataRole.ToolTipRole)
+    assert "<img" not in texte and escape(piege) in texte
+    assert bulle("Page\nmotif <b>") == "Page\nmotif <b>"  # déjà lu comme du texte

@@ -6,7 +6,7 @@ from datetime import datetime
 from PySide6.QtCore import Signal
 
 from .actions import Retablissement
-from .composants import Bouton, etiquette
+from .composants import Bouton, bulle, etiquette
 from .panneaux import Fiche
 from .volet import Ligne
 
@@ -91,7 +91,7 @@ class PanneauActes(Fiche):
             texte = a.texte.removeprefix(ESSAI)
             ligne = Ligne(a.cible, f"{a.quand} · {texte}", etat=a.etat,
                           ton=tons.get(a.etat, "discret"), icone=a.icone)
-            ligne.setToolTip(f"{a.cible}\n{a.texte}")
+            ligne.setToolTip(bulle(f"{a.cible}\n{a.texte}"))
             ligne.clicked.connect(lambda _=False, a=a: self.choisi.emit(a))
             if a.retour:
                 b = Bouton("Annuler", genre="secondaire")

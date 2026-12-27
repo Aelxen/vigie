@@ -6,7 +6,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QHBoxLayout, QScrollArea, QTextBrowser, QVBoxLayout, QWidget
 
 from . import mots, source
-from .composants import Bouton, Case, etiquette
+from .composants import Bouton, Case, bulle, etiquette
 from .dialogues import Dialogue
 from .diff import en_html
 from .liste import il_y_a
@@ -39,7 +39,7 @@ class _Page(QWidget):
         self.ligne = Ligne(m.page, f"{quand} · {m.commentaire}" if m.commentaire else quand,
                            etat=f"{risque.score} sur 100" if note else "sans score",
                            ton=risque.niveau if note else "discret")
-        self.ligne.setToolTip(m.page)
+        self.ligne.setToolTip(bulle(m.page))
         h.addWidget(self.ligne, 1)
 
 

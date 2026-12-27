@@ -2,6 +2,11 @@
 
 Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2.0.0 pour un changement qui modifie les habitudes ou les réglages.
 
+## 1.20.2
+
+- **Mises à jour, l'avancement** : pendant le téléchargement, Vigie écrit combien de Mo sont arrivés, « 12 Mo sur 32 » par exemple, puis annonce l'installation.
+- **Sécurité** : les infobulles montrent maintenant tel quel un titre ou un résumé qui contient du code. Mets Vigie à jour si tu te sers du mode « Traiter les demandes ».
+
 ## 1.20.1
 
 - **Déconnexion** : « Se déconnecter » et « Changer de compte ou de mode » ferment la fenêtre et reviennent à l'écran de connexion de l'ouverture, où se choisit aussi le mode « Traiter les demandes (admins) ».

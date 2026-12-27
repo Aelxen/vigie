@@ -477,6 +477,27 @@ def test_mise_a_jour_seulement_si_acceptee(connexion, monkeypatch):
     assert faits == ["99.0", "relance"] and d.result() == QDialog.DialogCode.Rejected
 
 
+def test_avancement_de_la_mise_a_jour(connexion, monkeypatch):
+    monkeypatch.setattr("vigie.maj.derniere_version", lambda: "99.0")
+    monkeypatch.setattr("vigie.maj.installable", lambda: True)
+    d = connexion[0]()
+    attendre(lambda: d.version.choix.isVisible())
+    monkeypatch.setattr(d.version.executeur, "lancer", lambda *_, **__: None)
+    d.version.accord.click()
+
+    def montre(avancement):
+        monkeypatch.setattr("vigie.maj.avancement", avancement)
+        d.version._suivre()
+        return d.version.texte.text().replace("\u00a0", " ")
+
+    assert montre((449, 449)) == montre(None)  # la liste des sommes ne compte pas
+    assert montre((12_000_000, 32_046_795)).endswith("99.0 : 12 Mo sur 32")
+    assert montre((5_000_000, 0)).endswith("5 Mo reçus")
+    assert montre(None).startswith("Installation de la version 99.0")
+    d.version._installation_ratee(ErreurApi("Refus"))
+    assert not d.version.suivi.isActive()
+
+
 def test_version_a_jour_et_toujours_visible(connexion, f):
     d = connexion[0]()
     attendre(lambda: "est à jour" in d.version.texte.text())

@@ -39,6 +39,7 @@ from .composants import (
     Point,
     Saisie,
     Segments,
+    bulle,
     cadre,
     etiquette,
     vider,
@@ -965,5 +966,5 @@ class Disposition:
         if texte != self.etat.text():
             journal.noter("Flux", texte, "texte" if couleur == "discret" else couleur)
         self.etat.setText(texte)
-        self.etat.setToolTip(texte)
+        self.etat.setToolTip(bulle(texte))
         self.point.regler(couleur)

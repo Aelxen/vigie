@@ -33,6 +33,7 @@ INSTALLEE = getattr(sys, "frozen", False)  # posée par un installateur, sans d�
 RACINE = Path(__file__).resolve().parent.parent
 LANCEUR = "Vigie.pyw"
 reportees = set()  # versions remises à plus tard, jusqu'à la fermeture de Vigie
+avancement = None  # octets reçus et taille attendue (0 si inconnue) du téléchargement en cours
 
 
 def _lire_version(texte):
@@ -170,17 +171,23 @@ def _tirer(version):
 
 def _telecharger(adresse, cible):
     """Copie `adresse` dans `cible` et rend son empreinte SHA-256."""
+    global avancement
     empreinte = hashlib.sha256()
     requete = urllib.request.Request(adresse, headers={"User-Agent": f"Vigie/{VERSION}"})
     try:
         with (journal.requete("GitHub", f"téléchargement de {cible.name}"),
               urllib.request.urlopen(requete, timeout=30) as r, open(cible, "wb") as f):
+            recus, taille = 0, getattr(r, "length", None) or 0
             while bloc := r.read(1 << 18):
                 f.write(bloc)
                 empreinte.update(bloc)
+                recus += len(bloc)
+                avancement = recus, taille
     except (OSError, http.client.HTTPException) as e:
         logging.warning("Téléchargement de %s : %s", adresse, e)
         raise ErreurApi("Le téléchargement n'a pas abouti") from e
+    finally:
+        avancement = None
     return empreinte.hexdigest()
 
 

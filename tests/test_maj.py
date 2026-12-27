@@ -1,6 +1,7 @@
 """Mises à jour, avec de vrais dépôts git sur la machine locale."""
 
 import hashlib
+import io
 import os
 import shutil
 import subprocess
@@ -86,6 +87,23 @@ def publication(tmp_path, monkeypatch):
     monkeypatch.setattr(maj, "ouvrir_installateur", lambda f, _: ouverts.append(f.read_text()))
     monkeypatch.setattr(maj, "_installer_paquet", lambda f: ouverts.append(f.read_text()))
     return dossier, ouverts
+
+
+def test_avancement_du_telechargement(tmp_path, monkeypatch):
+    class Reponse(io.BytesIO):
+        length = 600_000
+
+    vus = []
+
+    def lire(self, n):
+        vus.append(maj.avancement)
+        return io.BytesIO.read(self, n)
+
+    monkeypatch.setattr(Reponse, "read", lire)
+    monkeypatch.setattr(maj.urllib.request, "urlopen", lambda *_, **__: Reponse(b"x" * 600_000))
+    maj._telecharger("https://exemple", tmp_path / "f")
+    assert vus == [None, (262_144, 600_000), (524_288, 600_000), (600_000, 600_000)]
+    assert maj.avancement is None
 
 
 @pytest.mark.parametrize("windows, paquet, nom", [

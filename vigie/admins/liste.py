@@ -4,6 +4,7 @@ from PySide6.QtCore import QAbstractListModel, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen
 from PySide6.QtWidgets import QStyle, QStyledItemDelegate
 
+from ..composants import bulle
 from ..icones import dessiner
 from ..liste import il_y_a
 from ..theme import couleurs
@@ -36,7 +37,7 @@ class ModeleListe(QAbstractListModel):
         if role == Qt.ItemDataRole.AccessibleTextRole:
             return f"{d.genre.nom} : {d.titre}, {NOMS_ETATS[d.etat].lower()}"
         if role == Qt.ItemDataRole.ToolTipRole:
-            return d.titre
+            return bulle(d.titre)
         return None
 
     def rang(self, cle):

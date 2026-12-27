@@ -8,7 +8,7 @@ from PySide6.QtCore import Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QTextBrowser, QVBoxLayout, QWidget
 
-from ..composants import Bouton, Flot, Icone, Puce, etiquette, vider
+from ..composants import Bouton, Flot, Icone, Puce, bulle, etiquette, vider
 from ..liste import il_y_a
 from ..theme import couleurs
 from .demandes import COMPTE, NOMS_ETATS
@@ -133,7 +133,7 @@ class Detail(QFrame):
         vider(self.faits)
         for texte, ton in demande.faits:
             puce = Puce(texte, ton)
-            puce.setToolTip(texte)
+            puce.setToolTip(bulle(texte))
             self.faits.addWidget(puce, 0, Qt.AlignmentFlag.AlignLeft)
         position = self.texte.verticalScrollBar().value() if meme else 0
         self._ecrire()

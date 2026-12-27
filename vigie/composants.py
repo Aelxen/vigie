@@ -1,7 +1,9 @@
 """Éléments d'interface dessinés par Vigie."""
 
+from html import escape
+
 from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen
+from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen, Qt as QtTexte
 from PySide6.QtWidgets import (
     QAbstractButton, QApplication, QButtonGroup, QCheckBox, QComboBox, QFrame, QHBoxLayout,
     QLabel, QLayout, QLineEdit, QSizePolicy, QTabBar, QVBoxLayout, QWidget,
@@ -19,6 +21,13 @@ def etiquette(texte="", nom=None, retour_ligne=False):
         label.setObjectName(nom)
     label.setWordWrap(retour_ligne)
     return label
+
+
+def bulle(texte):
+    """Infobulle dont le texte vient d'ailleurs : Qt lirait comme du HTML ce qui y ressemble."""
+    if not QtTexte.mightBeRichText(texte):
+        return texte
+    return f"<p>{escape(texte).replace(chr(10), '<br>')}</p>"
 
 
 def cadre(nom, marges=(14, 12, 14, 12), espace=6, horizontal=False):
@@ -279,7 +288,7 @@ class BarreOnglets(QTabBar):
             # Une esperluette seule soulignerait la lettre suivante.
             self.addTab(m.page.replace("&", "&&") if m else "Flux")
             if m:
-                self.setTabToolTip(i, f"{m.page}, par {m.auteur}")
+                self.setTabToolTip(i, bulle(f"{m.page}, par {m.auteur}"))
                 croix = Bouton("", "fermer", description=avec("Fermer l'onglet", "Ctrl+W"))
                 croix.setFixedSize(22, 22)
                 croix.setFocusPolicy(Qt.FocusPolicy.NoFocus)
