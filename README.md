@@ -5,7 +5,7 @@
 <br>
 
 [![Dernière version](https://img.shields.io/github/v/release/Aelxen/vigie?label=version&color=2f66d6)](https://github.com/Aelxen/vigie/releases/latest)
-[![Windows, macOS et Linux](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-15181d)](#installation)
+[![Windows, macOS, Linux et FreeBSD](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux%20%C2%B7%20FreeBSD-15181d)](#installation)
 [![Licence GPL v3](https://img.shields.io/badge/licence-GPL%20v3-1f9254)](LICENSE)
 
 **[Télécharger](https://github.com/Aelxen/vigie/releases/latest)** &nbsp;·&nbsp; [Guide](docs/guide.md) &nbsp;·&nbsp; [Nouveautés](CHANGELOG.md) &nbsp;·&nbsp; [Signaler un problème](https://github.com/Aelxen/vigie/issues)
