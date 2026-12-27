@@ -81,6 +81,8 @@ class Demande:
     bandeau: bool = False  # la page porte le bandeau de suppression immédiate
     sur_place: bool = False  # faite par un modèle sur la page visée, sans page de demandes
     faits: list = field(default_factory=list)  # constats de Vigie : couples (texte, ton)
+    nouveau: str = ""  # titre voulu, pour un renommage
+    sans_admin: bool = False  # renommage que tout compte confirmé peut faire
     section: str = ""  # ligne de titre de la section où la demande se trouve
     homonymes: int = 0  # titres identiques plus haut dans la page
     rang: int = 0  # distingue deux demandes par ailleurs identiques
@@ -165,6 +167,11 @@ def _page_visee(titre):
     return "" if "Badtitle" in page else " ".join(page.replace("_", " ").split())
 
 
+def _nouveau_titre(titre):
+    m = re.search(r"\{\{\s*Demande de renommage/Titre\s*\|[^{}|]*\|([^{}|]*)", titre, re.I)
+    return " ".join(m[1].replace("_", " ").split()).lstrip(":") if m else ""
+
+
 def _signature(corps):
     """Auteur, date, vrai si cette date est celle d'une réponse, et nombre de réponses."""
     dates, oubli = list(_DATE.finditer(corps)), _NON_SIGNE.search(corps)
@@ -198,7 +205,7 @@ def _demande(genre, titre, texte, rubrique):
             cible = lisible  # souvent écrit sans lien
     return Demande(genre, lisible or "Demande sans titre", cible, texte.strip(),
                    _etat_statut(statut[1]) if statut else _etat_rubrique(rubrique),
-                   auteur, date, date_reponse, reponses)
+                   auteur, date, date_reponse, reponses, nouveau=_nouveau_titre(titre))
 
 
 def _effacer_inerte(wikicode):

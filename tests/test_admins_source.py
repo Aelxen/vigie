@@ -1,5 +1,5 @@
-from vigie.admins.demandes import A_TRAITER, TRAITEE
-from vigie.admins.source import charger, contexte, nettoyer
+from vigie.admins.demandes import A_TRAITER, PAR_CLE, TRAITEE, decouper
+from vigie.admins.source import _constater_renommages, charger, contexte, nettoyer
 
 PAGES = {
     "Wikipédia:Demande de suppression immédiate":
@@ -75,3 +75,32 @@ def test_nettoyer():
                     '<img src="//x"><a href="/wiki/A">A</a><a href="//b.org">B</a></p>')
     assert html == '<p><a href="https://fr.wikipedia.org/wiki/A">A</a><a href="https://b.org">B</a></p>'
 
+
+def test_renommages_qui_demandent_un_admin():
+    cas = {"libre": True, "verrouille": False, "pris": False, "retour": True, "Ancienne": False,
+           "ailleurs": False}
+    demandes = decouper(PAR_CLE["renommage"], "".join(
+        f"== {{{{Demande de renommage/Titre|page|{t}}}}} ==\n" for t in cas)
+        + "== {{Demande de renommage/Titre|bloquée|libre}} ==\n")
+    assert demandes[0].nouveau == "libre"
+
+    def redirection(titre, cible, parent):
+        return {"title": titre, "revisions": [{"parentid": parent, "slots": {"main": {
+            "content": f"#REDIRECTION [[{cible}]]"}}}]}
+
+    class Client:
+        def lire(self, **p):
+            assert "Pris" not in p["titles"]  # seules les redirections sont lues
+            return {"query": {"pages": [redirection("Retour", "page", 0),
+                                        redirection("Ancienne", "Page", 4),
+                                        redirection("Ailleurs", "Autre", 0)]}}
+
+    pages = {"page": {"title": "Page"}, "libre": {"title": "Libre", "missing": True},
+             "verrouille": {"title": "Verrouille", "missing": True,
+                            "protection": [{"type": "create", "level": "sysop"}]},
+             "pris": {"title": "Pris"},
+             "bloquée": {"title": "Bloquée", "protection": [{"type": "move", "level": "sysop"}]},
+             **{t: {"title": t.capitalize(), "redirect": True} for t in ("retour", "Ancienne", "ailleurs")}}
+    _constater_renommages(Client(), demandes, pages)
+    assert [d.sans_admin for d in demandes] == [*cas.values(), False]
+    assert "titre voulu est déjà pris" in demandes[2].faits[0][0]

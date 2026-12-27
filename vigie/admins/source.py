@@ -142,6 +142,60 @@ def _constater_page(d, page):
             d.faits.append((f"{quoi} : {niveau}, {echeance(regle.get('expiry'))}.", "info"))
 
 
+_REDIRECTION = re.compile(r"\s*#REDIRECT(?:ION)?\s*:?\s*\[\[\s*:?([^\]|#]+)", re.I)
+
+
+def _majuscule(titre):
+    titre = " ".join(titre.replace("_", " ").split())
+    return titre[:1].upper() + titre[1:]
+
+
+def _redirections_neuves(client, titres):
+    """Cible des redirections de `titres` qui n'ont qu'une version dans leur historique."""
+    cibles = {}
+    for tranche in _tranches(titres):
+        r = client.lire(fond=True, action="query", prop="revisions", rvprop="ids|content",
+                        rvslots="main", titles="|".join(tranche))["query"]
+        for page in r.get("pages", []):
+            m = _REDIRECTION.match(_contenu(page))
+            if m and page["revisions"][0].get("parentid") == 0:
+                cibles[page["title"]] = _majuscule(m[1])
+    return cibles
+
+
+def _constater_renommages(client, demandes, pages):
+    """Distingue les renommages qui demandent un administrateur de ceux que chacun peut faire.
+
+    Règle de Wikipédia:Demande de renommage : le titre voulu est libre, ou n'est qu'une
+    redirection vers le titre actuel, sans autre version.
+    """
+    def verrou(page, action):
+        return any(p["type"] == action and p["level"] == "sysop" and "source" not in p
+                   for p in page.get("protection", []))
+
+    demandes = [d for d in demandes if d.nouveau and d.cible in pages and d.nouveau in pages
+                and not pages[d.cible].get("missing")]
+    neuves = _redirections_neuves(client, [pages[d.nouveau]["title"] for d in demandes
+                                           if pages[d.nouveau].get("redirect")])
+    for d in demandes:
+        ancienne, voulue = pages[d.cible], pages[d.nouveau]
+        if verrou(ancienne, "move"):
+            raison = "le renommage de la page est réservé aux administrateurs"
+        elif voulue.get("missing"):
+            raison = "la création du titre voulu est bloquée" if verrou(voulue, "create") else ""
+        elif verrou(voulue, "edit") or verrou(voulue, "move"):
+            raison = "le titre voulu est protégé"
+        elif neuves.get(voulue["title"]) == _majuscule(ancienne["title"]):
+            raison = ""
+        elif voulue.get("redirect"):
+            raison = "le titre voulu est une redirection qui mène ailleurs ou qui a déjà un historique"
+        else:
+            raison = "le titre voulu est déjà pris"
+        d.sans_admin = not raison
+        d.faits.append((f"Un administrateur est nécessaire : {raison}." if raison else
+                        "Renommage possible sans administrateur.", "info" if raison else "faible"))
+
+
 def _constater_compte(d, compte):
     if compte.get("missing") or compte.get("invalid"):
         return
@@ -169,13 +223,15 @@ def charger(client):
                              (PAR_CLE["deblocage"].page, PAR_CLE["deblocage"])):
         _reunir(demandes, _categorie(client, categorie, genre))
     ouvertes = [d for d in demandes if d.cible and not d.close]
-    pages = _etats_des_pages(client, [d.cible for d in ouvertes if d.genre.cible != COMPTE])
+    pages = _etats_des_pages(client, [d.cible for d in ouvertes if d.genre.cible != COMPTE]
+                             + [d.nouveau for d in ouvertes if d.nouveau])
     comptes = _etats_des_comptes(client, [d.cible for d in ouvertes if d.genre.cible == COMPTE])
     for d in ouvertes:
         if d.genre.cible == COMPTE:
             _constater_compte(d, comptes.get(d.cible[:1].upper() + d.cible[1:], {}))
         elif d.cible in pages:
             _constater_page(d, pages[d.cible])
+    _constater_renommages(client, ouvertes, pages)
     numeroter(demandes)
     return demandes, absentes
 

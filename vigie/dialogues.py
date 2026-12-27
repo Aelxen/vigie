@@ -20,7 +20,7 @@ from .moderation import (
     adresse_brouillon,
 )
 
-MODES = [("Surveiller les modifications", "surveillance"), ("Traiter les demandes (admins)", "admins")]
+MODES = [("Surveiller les modifications", "surveillance"), ("Traiter les demandes (admins, bêta)", "admins")]
 ROBOTS = "https://fr.wikipedia.org/wiki/Special:BotPasswords"
 
 

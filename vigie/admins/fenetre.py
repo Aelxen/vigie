@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
 
 from .. import VERSION
 from ..api import LimiteAtteinte
-from ..composants import Bouton, Icone, Segments, cadre, etiquette
+from ..composants import Bouton, Icone, Puce, Segments, cadre, etiquette
 from ..icones import dessiner
 from ..liste import il_y_a
 from ..systeme import touche
@@ -85,7 +85,7 @@ class FenetreAdmins(QMainWindow):
         self.attendus = set()  # clés dont le contexte est en cours de lecture
         self.reconnecter = False  # fermée pour revenir à la connexion
         self.lecture, self.lue_le, self.erreur = False, None, ""
-        self.setWindowTitle(f"Vigie {VERSION} : demandes à traiter")
+        self.setWindowTitle(f"Vigie {VERSION} : demandes à traiter (bêta)")
         self.setMinimumSize(1020, 600)
         self.resize(1360, 820)
         if reglages.fenetre_admins:
@@ -118,6 +118,9 @@ class FenetreAdmins(QMainWindow):
         haut.setSpacing(8)
         haut.addWidget(Icone("phare", 26))
         haut.addWidget(etiquette("Demandes à traiter", "marque"))
+        beta = Puce("Bêta", "info")
+        beta.setToolTip("Ce mode est en cours de mise au point : il peut encore se tromper ou changer.")
+        haut.addWidget(beta)
         self.etat = etiquette("", "discret")
         haut.addSpacing(8)
         haut.addWidget(self.etat, 1)
