@@ -34,14 +34,10 @@ class ModeleListe(QAbstractListModel):
         if role == self.ROLE:
             return d
         if role == Qt.ItemDataRole.AccessibleTextRole:
-            return f"{self.nature(d)} : {d.titre}, {NOMS_ETATS[d.etat].lower()}"
+            return f"{d.genre.nom} : {d.titre}, {NOMS_ETATS[d.etat].lower()}"
         if role == Qt.ItemDataRole.ToolTipRole:
             return d.titre
         return None
-
-    @staticmethod
-    def nature(d):
-        return d.genre.nom + (", sans admin" if d.sans_admin else "")
 
     def rang(self, cle):
         return next((i for i, d in enumerate(self.demandes) if d.cle == cle), -1)
@@ -83,7 +79,7 @@ class DessinLigne(QStyledItemDelegate):
             self._puce(p, bas, petite, NOMS_ETATS[d.etat], c[TONS_ETATS[d.etat]])
         p.setFont(petite)
         p.setPen(QColor(c["discret"]))
-        details = ModeleListe.nature(d) + (f" · {d.auteur}" if d.auteur else "")
+        details = d.genre.nom + (f" · {d.auteur}" if d.auteur else "")
         self._couper(p, bas, petite, details)
         p.setFont(gras)
         p.setPen(QColor(c["discret" if d.close else "texte"]))

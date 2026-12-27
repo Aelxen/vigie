@@ -56,8 +56,6 @@ def test_blocage():
 
 
 def test_titres_particuliers():
-    r, = decouper(PAR_CLE["renommage"], "== {{Demande de renommage/Titre|Quad (véhicule)|Quad}} ==\n")
-    assert (r.titre, r.cible) == ("Quad (véhicule) → Quad", "Quad (véhicule)")
     f, = decouper(PAR_CLE["fusion"], "=={{Ancre|S|}} {{noredirect|S}} dans {{a|S (film)}} ==\n")
     assert (f.titre, f.cible) == ("S dans S (film)", "S")
     texte = "== {{a'|Spécial:Badtitle/X}} ==\n== {{a'|Spécial:Badtitle/X}} ==\n"

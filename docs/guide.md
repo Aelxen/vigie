@@ -91,9 +91,7 @@ Vigie n'agit que pour les comptes autopatrouillés, les révocateurs, les admini
 
 En haut de l'écran de connexion, choisis « Traiter les demandes (admins, bêta) » au lieu de « Surveiller les modifications ». Ce mode est en version bêta : il peut encore se tromper ou changer. Vigie vérifie que ton compte est administrateur sur frwiki, et refuse d'ouvrir ce mode sinon. Il exige une connexion. Ton choix est retenu pour la prochaine ouverture. Pour passer d'un mode à l'autre, clique sur ton nom en haut à droite : dans la surveillance, choisis ensuite « Changer de compte ou de mode ».
 
-La liste réunit neuf pages (suppression immédiate, vandalisme en cours, protection, intervention sur une page protégée, requêtes aux administrateurs, restauration, renommage, fusion et purge d'historique), les pages qui portent un bandeau de suppression immédiate et les demandes de déblocage. Elle s'actualise toutes les deux minutes, ou avec F5. Ctrl+F cherche une page ou un compte, Entrée ou un double-clic ouvre la demande dans ton navigateur, à sa section.
-
-Un renommage ne demande pas toujours un administrateur. Vigie applique la règle de [Wikipédia:Demande de renommage](https://fr.wikipedia.org/wiki/Wikip%C3%A9dia:Demande_de_renommage) : si le titre voulu est libre, ou n'est qu'une redirection vers le titre actuel sans autre version, la demande porte « sans admin » dans la liste. Sinon, le détail dit ce qui bloque.
+La liste réunit huit pages (suppression immédiate, vandalisme en cours, protection, intervention sur une page protégée, requêtes aux administrateurs, restauration, fusion et purge d'historique), les pages qui portent un bandeau de suppression immédiate et les demandes de déblocage. Elle s'actualise toutes les deux minutes, ou avec F5. Ctrl+F cherche une page ou un compte, Entrée ou un double-clic ouvre la demande dans ton navigateur, à sa section.
 
 « Masquer », la touche M ou un clic droit retirent une demande de toutes les listes, sur cet ordinateur seulement : elle reste sur Wikipédia. L'onglet « Masquées » la garde, et « Réafficher » la remet en place.
 

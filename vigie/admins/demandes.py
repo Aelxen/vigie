@@ -38,7 +38,6 @@ GENRES = [
           "violet"),
     Genre("restauration", "Restauration de page", "Wikipédia:Demande de restauration de page",
           "restaurer", "direct"),
-    Genre("renommage", "Renommage", "Wikipédia:Demande de renommage", "renommer", "info"),
     Genre("fusion", "Fusion d'historiques", "Wikipédia:Demande de fusion d'historiques", "fusion",
           "turquoise"),
     Genre("purge", "Purge d'historique", "Wikipédia:Demande de purge d'historique", "purge",
@@ -81,8 +80,6 @@ class Demande:
     bandeau: bool = False  # la page porte le bandeau de suppression immédiate
     sur_place: bool = False  # faite par un modèle sur la page visée, sans page de demandes
     faits: list = field(default_factory=list)  # constats de Vigie : couples (texte, ton)
-    nouveau: str = ""  # titre voulu, pour un renommage
-    sans_admin: bool = False  # renommage que tout compte confirmé peut faire
     section: str = ""  # ligne de titre de la section où la demande se trouve
     homonymes: int = 0  # titres identiques plus haut dans la page
     rang: int = 0  # distingue deux demandes par ailleurs identiques
@@ -146,8 +143,6 @@ def _etat_rubrique(titre):
 def _propre(texte):
     """Texte lisible d'un titre : liens et modèles de lien remplacés par ce qu'ils montrent."""
     texte = re.sub(r"\{\{\s*Ancre\s*\|[^{}]*\}\}", "", texte, flags=re.I)
-    texte = re.sub(r"\{\{\s*Demande de renommage/Titre\s*\|([^{}|]*)\|([^{}|]*)[^{}]*\}\}",
-                   r"\1 → \2", texte)
     texte = re.sub(r"\{\{[^{}|]*\|\s*(?:1\s*=)?([^{}|]*)[^{}]*\}\}", r"\1", texte)
     texte = re.sub(r"\[\[:?([^\]|]*)\|([^\]]+)\]\]", r"\2", texte)
     texte = re.sub(r"\[\[:?([^\]]*)\]\]", r"\1", texte)
@@ -165,11 +160,6 @@ def _page_visee(titre):
     page = m[1].partition("#")[0].strip().lstrip(":")
     # Un formulaire de frwiki écrit ce titre invalide quand la page n'a pas été précisée.
     return "" if "Badtitle" in page else " ".join(page.replace("_", " ").split())
-
-
-def _nouveau_titre(titre):
-    m = re.search(r"\{\{\s*Demande de renommage/Titre\s*\|[^{}|]*\|([^{}|]*)", titre, re.I)
-    return " ".join(m[1].replace("_", " ").split()).lstrip(":") if m else ""
 
 
 def _signature(corps):
@@ -205,7 +195,7 @@ def _demande(genre, titre, texte, rubrique):
             cible = lisible  # souvent écrit sans lien
     return Demande(genre, lisible or "Demande sans titre", cible, texte.strip(),
                    _etat_statut(statut[1]) if statut else _etat_rubrique(rubrique),
-                   auteur, date, date_reponse, reponses, nouveau=_nouveau_titre(titre))
+                   auteur, date, date_reponse, reponses)
 
 
 def _effacer_inerte(wikicode):

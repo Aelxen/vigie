@@ -365,7 +365,7 @@ class Authentification(Dialogue):
         self.mode = mode
         admins = mode == "admins"
         self.explication.setText(
-            "Pages à supprimer, à protéger ou à renommer, comptes à bloquer : toutes les demandes "
+            "Pages à supprimer ou à protéger, comptes à bloquer : les demandes "
             "faites aux administrateurs, dans une liste. "
             "Ton statut d'administrateur est vérifié à la connexion." if admins else
             "Les modifications récentes, avec leur diff et leur risque.")

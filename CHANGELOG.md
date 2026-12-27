@@ -7,7 +7,7 @@ Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2
 - **Déconnexion** : « Se déconnecter » et « Changer de compte ou de mode » ferment la fenêtre et reviennent à l'écran de connexion de l'ouverture, où se choisit aussi le mode « Traiter les demandes (admins) ».
 - **Demandes à traiter, la bonne section** : un double-clic sur une demande ouvrait le haut de la page de Wikipédia, faute d'attendre que sa section soit connue. Vigie l'attend maintenant, tient compte des titres présents deux fois, et ouvre aussi les demandes de déblocage à leur section.
 - **Masquer une demande** : « Masquer », la touche M ou un clic droit la retirent de toutes les listes, même après un redémarrage. L'onglet « Masquées » la garde, avec « Réafficher ». Rien ne change sur Wikipédia.
-- **Renommages** : Vigie dit lesquels demandent un administrateur, et pourquoi. Ceux que tout compte confirmé peut faire portent « sans admin » dans la liste.
+- **Renommages retirés du mode admin** : ils ne demandent pas toujours un administrateur, et ne sont donc plus dans la liste.
 - **Mode bêta** : « bêta » accompagne « Traiter les demandes » sur l'écran de connexion et dans sa fenêtre, car ce mode est encore en cours de mise au point.
 
 ## 1.20.0
