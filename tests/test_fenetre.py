@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 import pytest
 from PySide6.QtCore import QEvent, Qt, QTimer
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QDialog
+from PySide6.QtWidgets import QApplication, QDialog, QLabel
 
 from vigie import VERSION
 from vigie.actions import Bilan
@@ -168,8 +168,31 @@ def test_action_en_echec_remet_la_modification(f, monkeypatch):
 
     monkeypatch.setattr("vigie.gestes.executer", refus)
     touche(f, Qt.Key.Key_R)
-    attendre(lambda: "a changé" in f.annonce.texte.text())
-    assert m.revid in f.file.modifications
+    attendre(lambda: f._alerte_echec and f._alerte_echec.isVisible())
+    assert m.revid in f.file.modifications and f.courante is not m
+    textes = [e.text() for e in f._alerte_echec.findChildren(QLabel)]
+    assert any("n'est pas passée" in t for t in textes) and "La page a changé." in textes
+    QTest.keyClick(f._alerte_echec, Qt.Key.Key_Space)  # tapée pour passer à la suite
+    assert f._alerte_echec.isVisible()
+    f._alerte_echec.accord.click()
+    assert f.courante is m
+
+
+def test_echecs_simultanes_en_une_alerte(f):
+    m = pret(f)
+    f._actions_encours += 6
+    for _ in range(5):
+        f._action_en_echec(m, ErreurApi("Refusé"), "corbeille")
+    f._blocage_en_echec(m, ErreurApi("Réponse perdue", "perdue"))
+    attendre(lambda: f._alerte_echec and f._alerte_echec.isVisible())
+    textes = [e.text() for e in f._alerte_echec.findChildren(QLabel)]
+    assert "6 actions à vérifier" in textes and any("2 autres" in t for t in textes)
+    f._alerte_echec.reject()
+    f._actions_encours += 1
+    f._blocage_en_echec(m, ErreurApi("Réponse perdue", "perdue"))
+    attendre(lambda: f._alerte_echec.isVisible())
+    assert any("incertain" in e.text() for e in f._alerte_echec.findChildren(QLabel))
+    f._alerte_echec.reject()
 
 
 class ClientConnexion:

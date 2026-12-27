@@ -1,5 +1,8 @@
 """Boîtes de dialogue, dont la fenêtre d'authentification."""
 
+from collections.abc import Callable
+from dataclasses import dataclass
+
 from PySide6.QtCore import Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
@@ -21,6 +24,7 @@ from .moderation import (
 )
 
 MODES = [("Surveiller les modifications", "surveillance"), ("Traiter les demandes (admins, bêta)", "admins")]
+MONTRES = 4  # échecs détaillés dans une même alerte
 ROBOTS = "https://fr.wikipedia.org/wiki/Special:BotPasswords"
 
 
@@ -57,7 +61,7 @@ class Dialogue(Fugace):
         self.corps.addWidget(etiquette(titre, "entete", True))
 
     def boutons(self, refuser, accepter):
-        rang = QHBoxLayout()
+        rang = self.rang_boutons = QHBoxLayout()
         rang.addStretch(1)
         self.refus = Bouton(refuser)
         self.refus.clicked.connect(self.reject)
@@ -101,6 +105,67 @@ def confirmer(parent, question):
     boite = Dialogue(parent, "Confirmer", question)
     boite.boutons("Ne rien faire", "Continuer")
     return boite.exec() == QDialog.DialogCode.Accepted
+
+
+@dataclass
+class Echec:
+    """Action demandée qui n'a pas abouti."""
+
+    geste: str  # « La révocation », par exemple
+    cible: str
+    erreur: str
+    incertain: bool  # la réponse s'est perdue : l'action a pu être faite
+    page: str  # nom du bouton qui ouvre `voir`
+    voir: Callable
+    revoir: Callable | None = None  # remet la modification à l'écran
+
+
+class DialogueEchec(Dialogue):
+    """Grande alerte : le petit message du bas peut passer inaperçu quand on enchaîne."""
+
+    def __init__(self, parent, echecs, montrer_actes):
+        seul = echecs[0] if len(echecs) == 1 else None
+        if seul:
+            titre = (f"{seul.geste}\u00a0: résultat incertain" if seul.incertain
+                     else f"{seul.geste} n'est pas passée" if seul.geste.startswith(("La ", "L'"))
+                     else f"{seul.geste} n'est pas passé")
+        else:
+            titre = (f"{len(echecs)} actions à vérifier" if any(e.incertain for e in echecs)
+                     else f"{len(echecs)} actions ne sont pas passées")
+        super().__init__(parent, "Échec", titre)
+        self.setFixedWidth(560)
+        entete = self.corps.takeAt(0).widget()
+        entete.setObjectName("alerte")
+        rang = QHBoxLayout()
+        rang.setSpacing(14)
+        rang.addWidget(Icone("avertir", 34, "eleve"), 0, Qt.AlignmentFlag.AlignTop)
+        rang.addWidget(entete, 1)
+        self.corps.addLayout(rang)
+        for e in echecs[:MONTRES]:
+            c, d = cadre("carte")
+            if not seul:
+                d.addWidget(etiquette(e.geste, "discret"))
+            d.addWidget(etiquette(e.cible, "fort", True))
+            d.addWidget(etiquette(f"{e.erreur}.", None, True))
+            self.corps.addWidget(c)
+        if len(echecs) > MONTRES:
+            self.corps.addWidget(etiquette(
+                f"Les {len(echecs) - MONTRES} autres sont dans « Mes actions ».", "discret", True))
+        if seul and seul.revoir and not seul.incertain:
+            self.corps.addWidget(etiquette("La modification est revenue dans la liste.",
+                                           "discret", True))
+        revoir = seul and seul.revoir
+        self.boutons("Fermer", "Revoir la modification" if revoir else
+                     seul.page if seul else "Mes actions")
+        self.accepted.connect(revoir or (seul.voir if seul else montrer_actes))
+        if revoir:
+            b = Bouton(seul.page, genre="secondaire")
+            b.clicked.connect(seul.voir)
+            self.rang_boutons.insertWidget(0, b)
+
+    def showEvent(self, evenement):
+        super().showEvent(evenement)
+        self.setFocus()  # Espace et les touches d'action tapées à la suite ne ferment rien
 
 
 class DialogueSerie(Dialogue):

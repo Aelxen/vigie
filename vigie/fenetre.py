@@ -97,6 +97,8 @@ class Fenetre(Disposition, Flux, Gestes, Lecture, Veille, Assistance, QMainWindo
         self._diff_visible_depuis = 0.0
         self._relecture_expliquee = False
         self._actions_encours = 0
+        self._echecs = []  # à montrer dans une même alerte
+        self._alerte_echec = None  # gardée en vie tant qu'elle est ouverte
 
         self.setWindowTitle("Vigie" + (" : démonstration" if demo else ""))
         self.setWindowIcon(icone_application())

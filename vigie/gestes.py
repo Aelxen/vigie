@@ -33,12 +33,14 @@ from .dialogues import (
     DialogueBlocage,
     DialogueBrouillon,
     DialogueDemandeProtection,
+    DialogueEchec,
     DialogueMotif,
     DialogueProtection,
     DialogueRetablissement,
     DialogueSerie,
     DialogueSignalement,
     DialogueSuppression,
+    Echec,
     confirmer,
 )
 from .droits import Action, annuler_seule, choisir_action
@@ -178,6 +180,31 @@ class Gestes:
         self._actions_encours += 1
         self.executeur.lancer(fonction, suite, echec, priorite=5)
 
+    def _alerter(self, geste, cible, erreur, page, voir, m=None):
+        """Ouvre une grande alerte. `m` : modification que l'opérateur peut vouloir revoir."""
+        revoir = (lambda: self._revoir(m)) if m and self.modele.rang(m.revid) >= 0 else None
+        self._echecs.append(Echec(geste, cible, str(erreur),
+                                  getattr(erreur, "code", "") == "perdue", page, voir, revoir))
+        # Des échecs simultanés, connexion coupée par exemple, tiennent dans une seule boîte.
+        QTimer.singleShot(150, self._montrer_echecs)
+
+    def _montrer_echecs(self):
+        if not self._echecs or not self.isVisible():
+            return
+        if QApplication.activeModalWidget() or QApplication.activePopupWidget():
+            QTimer.singleShot(400, self._montrer_echecs)  # ne passe pas devant une autre boîte
+            return
+        echecs, self._echecs = self._echecs, []
+        self._alerte_echec = DialogueEchec(self, echecs, self._montrer_actes)
+        self._alerte_echec.open()
+        QApplication.alert(self)
+
+    def _revoir(self, m):
+        rang = self.modele.rang(m.revid)
+        if rang >= 0:
+            self._selection(self.modele.index(rang))
+            self._actualiser_liste()
+
     def _noter_acte(self, cible, icone, texte, lien, echec=False, incident=False, retour=None):
         self.actes.append(Acte(cible, texte, lien, icone, echec, incident, datetime.now(), retour))
         self._remplir_actes()
@@ -229,8 +256,8 @@ class Gestes:
                 self._marquer_acte(r, retour=r)
             journal.noter("Action", f"« {r.page} » : {erreur}", "eleve")
             self._noter_acte(r.page, "retour", f"{erreur}.", lien, True)
-            self.annonce.montrer(f"«\u00a0{r.page}\u00a0» : {erreur}.", "Historique",
-                                 lambda: self._ouvrir(**lien), durable=True)
+            self._alerter("Le rétablissement", r.page, erreur, "Historique",
+                          lambda: self._ouvrir(**lien))
 
         self._publier(lambda: retablir(self.client, demande, operateur, essai), fait, rate)
 
@@ -273,8 +300,18 @@ class Gestes:
         self.parcours = [x for x in self.parcours if x is not m]
         self.file.remettre(m)
         self._actualiser_liste()
-        self.annonce.montrer(f"«\u00a0{m.page}\u00a0» : {erreur}.", "Historique",
-                             lambda: self._ouvrir(title=m.page, action="history"), durable=True)
+        def historique():
+            self._ouvrir(title=m.page, action="history")
+
+        if icone == "relue":  # sans gravité : la page n'a pas changé
+            self.annonce.montrer(f"«\u00a0{m.page}\u00a0» : {erreur}.", "Historique", historique,
+                                 durable=True)
+            return
+        geste = {"retour": "La révocation" if self._peut("rollback") else "L'annulation",
+                 "corbeille": "La suppression" if self._peut("delete")
+                 else "La demande de suppression",
+                 "brouillon": "Le renvoi au brouillon"}[icone]
+        self._alerter(geste, m.page, erreur, "Historique", historique, m)
 
     def _motiver_sous_icone(self):
         self._choisir_motif(self.icones["motiver"])
@@ -472,8 +509,8 @@ class Gestes:
             self._envois.discard(m.auteur)
             journal.noter("Action", f"{m.auteur} : {erreur}", "eleve")
             self._noter_acte(m.auteur, "discussion", f"{erreur}.", {"title": discussion}, True)
-            self.annonce.montrer(f"«\u00a0{m.auteur}\u00a0» : {erreur}.", "Discussion",
-                                 lambda: self._ouvrir(title=discussion), durable=True)
+            self._alerter("Le message", m.auteur, erreur, "Discussion",
+                          lambda: self._ouvrir(title=discussion))
 
         self._publier(lambda: envoyer(self.client, envoi, essai), fait, rate)
 
@@ -660,10 +697,10 @@ class Gestes:
 
         def echec(erreur):
             self._actions_encours -= 1
-            texte = f"«\u00a0{m.page}\u00a0» : {erreur}."
-            journal.noter("Action", texte, "eleve")
+            journal.noter("Action", f"« {m.page} » : {erreur}", "eleve")
             self._noter_acte(m.page, "proteger", f"{erreur}.", lien, True)
-            self.annonce.montrer(texte, "Journal", lambda: self._ouvrir(**lien), durable=True)
+            self._alerter("La protection" if self._peut("protect") else "La demande de protection",
+                          m.page, erreur, "Journal", lambda: self._ouvrir(**lien))
 
         self._publier(fonction, fait, echec)
 
@@ -804,8 +841,11 @@ class Gestes:
             if arret:
                 texte += f" Arrêt : {arret}."
             journal.noter("Action", texte, "direct" if faites == total else "moyen")
-            self.annonce.montrer(texte, "Mes actions", self._montrer_actes,
-                                 durable=faites < total)
+            if faites < total:
+                self._alerter("Le nettoyage complet", nom, texte.rstrip("."), "Mes actions",
+                              self._montrer_actes)
+            else:
+                self.annonce.montrer(texte, "Mes actions", self._montrer_actes)
 
         lien = {"title": m.page, "action": "history"}
 
@@ -831,5 +871,6 @@ class Gestes:
         journal.noter("Action", f"{m.auteur} : {erreur}", "eleve")
         self._noter_acte(m.auteur, "bloquer", f"{erreur}.", {
             "title": "Spécial:Journal/block", "page": f"Utilisateur:{m.auteur}"}, True)
-        self.annonce.montrer(f"«\u00a0{m.auteur}\u00a0» : {erreur}.", "Journal", lambda: self._ouvrir(
-            title="Spécial:Journal/block", page=f"Utilisateur:{m.auteur}"), durable=True)
+        self._alerter("Le blocage" if self._peut("block") else "Le signalement", m.auteur, erreur,
+                      "Journal", lambda: self._ouvrir(title="Spécial:Journal/block",
+                                                      page=f"Utilisateur:{m.auteur}"))

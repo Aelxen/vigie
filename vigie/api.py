@@ -381,7 +381,8 @@ class Client:
                             "mwoauth-refus" if e.code == 401 and self._porteur else "") from e
         except (OSError, EOFError) as e:
             if requete.data and requete.full_url == API:
-                raise ErreurApi("Réponse perdue, vérifie l'historique de la page") from e
+                raise ErreurApi("Réponse perdue, vérifie l'historique de la page",
+                                "perdue") from e
             raise ErreurApi("Connexion impossible à Wikimedia") from e
         except ValueError as e:
             raise ErreurApi("Réponse illisible du serveur") from e

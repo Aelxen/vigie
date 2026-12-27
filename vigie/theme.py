@@ -97,6 +97,7 @@ def feuille(c):
     QLabel#marque {{ font-size: 13pt; font-weight: 700; }}
     QLabel#titre {{ font-family: "Georgia", "Liberation Serif", serif; font-size: 21pt; }}
     QLabel#entete {{ font-size: 12pt; font-weight: 600; }}
+    QLabel#alerte {{ font-size: 17pt; font-weight: 600; color: {c['eleve']}; }}
     QLabel#fort {{ font-weight: 600; }}
     QLabel#niveau {{ font-size: 12pt; font-weight: 600; }}
     QLabel#discret {{ color: {c['discret']}; }}

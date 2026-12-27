@@ -184,6 +184,8 @@ Maj+U suit le compte affiché, Maj+A suit la page. Leurs modifications passent e
 
 Le panneau « Mes actions » (Ctrl+J) montre ce que tu as fait depuis l'ouverture, échecs et essais compris, puis tes révocations et annulations plus anciennes, lues sur frwiki. Un clic ouvre le diff ou la page. Les échecs et les essais s'effacent à la fermeture.
 
+Si une révocation, une suppression, un blocage, une protection, un renvoi au brouillon ou un message ne passe pas, une grande fenêtre le dit, avec la raison. « Revoir la modification » la remet à l'écran quand elle est revenue dans la liste. « Résultat incertain » veut dire que la réponse de Wikipédia s'est perdue : regarde l'historique avant de recommencer.
+
 « Annuler » y remet en place une modification révoquée par erreur. Ctrl+Z vise la dernière. Vigie demande confirmation, et propose de retirer aussi le message envoyé avec la révocation. Rien n'est publié si la page a changé depuis, et le message reste si quelqu'un a écrit à la suite. Pour tes retours d'avant l'ouverture, le bouton n'apparaît que s'ils sont toujours la dernière version de la page ; un message éventuel est alors à retirer à la main.
 
 ### Contributeurs annulés récemment

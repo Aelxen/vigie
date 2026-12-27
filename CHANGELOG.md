@@ -2,6 +2,10 @@
 
 Numérotation : 1.0.1 pour des corrections, 1.1.0 pour de nouvelles fonctions, 2.0.0 pour un changement qui modifie les habitudes ou les réglages.
 
+## 1.21.0
+
+- **Action ratée, impossible à manquer** : si une révocation, une suppression, une protection, un blocage, un renvoi au brouillon ou un message ne passe pas, une grande fenêtre le dit, avec la raison. « Revoir la modification » la remet à l'écran. Plusieurs échecs à la suite tiennent dans une seule fenêtre.
+
 ## 1.20.2
 
 - **Mises à jour, l'avancement** : pendant le téléchargement, Vigie écrit combien de Mo sont arrivés, « 12 Mo sur 32 » par exemple, puis annonce l'installation.

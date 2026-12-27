@@ -1,7 +1,7 @@
 """Nettoyage de ce qu'un compte laisse en place, surtout après un blocage."""
 
 import pytest
-from PySide6.QtWidgets import QDialog
+from PySide6.QtWidgets import QDialog, QLabel
 from test_actions import client, wiki  # noqa: F401
 from test_coeur import Faux, mod
 from test_onglets import attendre, f  # noqa: F401
@@ -124,13 +124,20 @@ def publier(f, monkeypatch, reponses):  # noqa: F811
     return faites
 
 
+def alerte(f):  # noqa: F811
+    attendre(lambda: f._alerte_echec and f._alerte_echec.isVisible())
+    texte = " ".join(e.text() for e in f._alerte_echec.findChildren(QLabel))
+    f._alerte_echec.reject()
+    return texte
+
+
 def test_une_page_refusee_n_arrete_pas_les_autres(f, monkeypatch):  # noqa: F811
     m = compte(f, VANDALE)
     faites = publier(f, monkeypatch, [71, ErreurApi("La page a changé", "perime"), 73])
     attendre(lambda: len(f.actes) == 3 and not f._actions_encours)
     assert len(faites) == 3 and [a.echec for a in f.actes] == [False, True, False]
     assert f.actes[0].retour.revid == 71  # peut être annulée depuis « Mes actions »
-    assert "2 pages sur 3" in f.annonce.texte.text() and m.revid not in f.file.modifications
+    assert "2 pages sur 3" in alerte(f) and m.revid not in f.file.modifications
 
 
 @pytest.mark.parametrize("erreur", [LimiteAtteinte("Limite", 40), ErreurApi("Trop", "ratelimited")])
@@ -138,7 +145,7 @@ def test_un_refus_general_arrete_tout(f, monkeypatch, erreur):  # noqa: F811
     compte(f, VANDALE)
     faites = publier(f, monkeypatch, [erreur])
     attendre(lambda: f.actes and not f._actions_encours)
-    assert len(faites) == 1 and "Arrêt" in f.annonce.texte.text()
+    assert len(faites) == 1 and "Arrêt" in alerte(f)
 
 
 def test_page_changee_pendant_le_choix(f, monkeypatch):  # noqa: F811
