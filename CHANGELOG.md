@@ -169,72 +169,66 @@ Numérotation des versions : 1.0.1 pour les corrections, 1.1.0 pour l'ajout de f
 
 ## 1.5.1
 
-- Version sans nouveauté, publiée pour essayer la mise à jour automatique depuis la 1.5.0.
+- Version sans nouveauté, publiée pour tester la mise à jour automatique depuis la 1.5.0.
 
 ## 1.5.0
 
-- **Mise à jour automatique partout** : si tu l'acceptes, Vigie télécharge la nouvelle version, vérifie le fichier, l'installe et se rouvre. Cela ne marchait que pour les copies faites avec `git clone` ; les versions installées et les copies en zip renvoyaient vers GitHub.
-- Sous Linux, le système demande le mot de passe d'administrateur pour installer le paquet.
-- Si l'installation échoue, « Télécharger à la main » ouvre la page des versions.
-
-Depuis une version installée 1.4.0 ou plus ancienne, télécharge celle-ci à la main une dernière fois.
+- Extension de la mise à jour automatique à toutes les installations. Après confirmation, Vigie télécharge la nouvelle version, vérifie le fichier, l'installe et redémarre. Cette fonctionnalité était jusqu'ici réservée aux copies obtenues avec `git clone`.
+- Sous Linux, le mot de passe d'administrateur est demandé par le système pour installer le paquet.
+- En cas d'échec de l'installation, le bouton « Télécharger à la main » ouvre la page des versions.
+- Les versions installées 1.4.0 et antérieures doivent être mises à jour manuellement une dernière fois.
 
 ## 1.4.0
 
-- **Page d'attente** : quand rien n'est ouvert, une poire machiavélique rappelle que « Les poires vaincront ». Le bouton « Personnaliser » permet de changer l'image et la phrase, ou de les masquer.
+- Ajout d'une page d'attente, affichée lorsqu'aucune modification n'est ouverte : une poire machiavélique y rappelle que « Les poires vaincront ». Le bouton « Personnaliser » permet de modifier ou de masquer l'image et la phrase.
 
 ## 1.3.1
 
-- Le bouton « Ignorer » disparaît des barres du haut et du bas. La touche I et le menu Contributeur restent.
+- Retrait du bouton « Ignorer » des barres supérieure et inférieure. La fonction reste accessible avec la touche I et depuis le menu Contributeur.
 
 ## 1.3.0
 
-- **Marquer comme relue** (K), en haut et en bas de la fenêtre. Avec le droit de relire, la modification est aussi marquée sur frwiki pour les autres patrouilleurs. Sinon, elle est lue dans Vigie seulement.
-- **Noms sous les icônes** de la barre du haut. Affichage > « Noms sous les icônes » permet de les masquer.
-- Dans la barre du bas, les boutons se replient un par un quand la place manque, au lieu de tous perdre leur nom.
-- Les noms de compte sont entre guillemets dans les questions et les bilans, pour ne pas être pris pour une commande.
+- Possibilité de marquer une modification comme relue (K). Si le compte dispose du droit de relecture, elle est également marquée sur Wikipédia pour les autres patrouilleurs. Dans le cas contraire, elle n'est marquée que dans Vigie.
+- Ajout du nom des actions sous les icônes de la barre supérieure. Il peut être masqué depuis Affichage > « Noms sous les icônes ».
+- Les boutons de la barre inférieure sont désormais réduits un par un lorsque la place manque, au lieu de perdre tous leur nom.
+- Les noms de compte sont affichés entre guillemets dans les questions et les bilans, afin de ne pas être confondus avec une commande.
 
 ## 1.2.0
 
-- **Renvoyer au brouillon** (Maj+B) : un article devient une sous-page de son créateur, sauf si c'est un compte temporaire. Sans le droit d'effacer la redirection, Vigie peut demander sa suppression.
-- Les panneaux placés côte à côte ne se recouvrent plus et ne coupent plus leur contenu. La barre de la console se replie si la place manque.
-- README illustré, et guide complet dans `docs/guide.md`.
+- Ajout du renvoi au brouillon (Maj+B). L'article est déplacé vers une sous-page de son créateur, sauf s'il s'agit d'un compte temporaire. Si le compte utilisé ne permet pas de supprimer la redirection, Vigie peut demander sa suppression.
+- Correction du chevauchement des panneaux placés côte à côte et de leur contenu tronqué. La barre de la console est réduite lorsque la place manque.
+- Ajout d'illustrations au README et d'un guide complet dans `docs/guide.md`.
 
 ## 1.1.0
 
-- **Panneaux séparés** : la colonne de droite devient cinq panneaux, Score, Agir, Compte, Contributions et Versions.
-- **Panneaux déplaçables**, avec la liste et la console : glisse-les par leur barre de titre, empile-les en onglets, détache-les sur un autre écran ou masque-les.
-- Menu **Affichage > Panneaux** pour les remontrer ou revenir à la disposition d'origine.
-- La disposition, la taille et la position de la fenêtre sont gardées d'une ouverture à l'autre.
+- Séparation de la colonne de droite en cinq panneaux : Score, Agir, Compte, Contributions et Versions.
+- Les panneaux, la liste et la console peuvent être déplacés par leur barre de titre, empilés en onglets, détachés sur un autre écran ou masqués.
+- Ajout du menu Affichage > Panneaux, qui permet de réafficher un panneau ou de rétablir la disposition d'origine.
+- La disposition, la taille et la position de la fenêtre sont conservées après la fermeture.
 
 ## 1.0.0
 
-### Nouveautés
-
-- **Installateurs** pour Windows et pour Debian, Ubuntu et Mint, avec Python inclus.
-- **Contributions récentes** du compte dans le volet de droite, avec celles déjà annulées. Un clic en ouvre une dans un onglet.
-- **Aperçu des messages** tels que frwiki les affichera, avec une alerte si un modèle n'existe pas.
-- **Avertir sans révoquer** (L).
-- **Accueillir un nouveau compte** (N), avec le message de frwiki ou le tien.
-- **Suivre un compte ou une page** (Maj+U, Maj+A, Ctrl+L) : leurs modifications passent en haut de la liste.
-- **Journal de tes actions** depuis l'ouverture (Ctrl+J).
-
-### Corrections
-
-- Les boutons « Supprimer la page » et « Bloquer » du volet ne réagissaient pas au clic ; seules les touches S et B marchaient.
+- Distribution d'installateurs pour Windows, Debian, Ubuntu et Mint. Python est inclus.
+- Affichage des contributions récentes du compte dans la colonne de droite, y compris celles déjà annulées. Un clic permet de les ouvrir dans un onglet.
+- Ajout d'un aperçu des messages tels qu'ils seront affichés sur Wikipédia, avec un avertissement si un modèle n'existe pas.
+- Possibilité d'avertir un contributeur sans révoquer sa modification (L).
+- Possibilité d'accueillir un nouveau compte (N), avec le message de Wikipédia ou un message personnalisé.
+- Possibilité de suivre un compte ou une page (Maj+U, Maj+A, Ctrl+L). Les modifications concernées sont affichées en haut de la liste.
+- Ajout d'un journal des actions effectuées depuis l'ouverture (Ctrl+J).
+- Correction des boutons « Supprimer la page » et « Bloquer » de la colonne de droite, qui ne réagissaient pas au clic. Seules les touches S et B fonctionnaient.
 
 ## 0.14
 
-- Fenêtre de configuration : messages et motifs personnels, à côté de ceux fournis par Vigie.
+- Ajout d'une fenêtre de configuration réunissant les messages et motifs personnalisés et ceux fournis par Vigie.
 
 ## 0.13
 
-- Bouton « + » pour ouvrir la modification suivante dans un onglet.
+- Ajout d'un bouton « + » permettant d'ouvrir la modification suivante dans un onglet.
 
 ## 0.12
 
-- Compatibilité avec Linux.
+- Prise en charge de Linux.
 
 ## 0.11
 
-- Onglets, pages supprimées retirées de la liste, actualisation complète avec F5.
+- Ajout des onglets et de l'actualisation complète avec F5. Les pages supprimées sont désormais retirées de la liste.
