@@ -164,4 +164,77 @@ Numérotation des versions : 1.0.1 pour les corrections, 1.1.0 pour l'ajout de f
 ## 1.6.0
 
 - Ajout d'un bouton permettant de vider la liste des modifications sans fermer les onglets ouverts. Cette action peut être annulée et est également accessible depuis le menu File.
-- Prise en charge de Fedora avec la
+- Prise en charge de Fedora avec la publication d'un paquet `.rpm` pour chaque version. Il s'installe avec `dnf` et Vigie assure ensuite ses mises à jour.
+- Ajout de la commande `vigie --diagnostic`, qui vérifie l'accès à Wikipédia et à GitHub sans ouvrir de fenêtre.
+
+## 1.5.1
+
+- Version sans nouveauté, publiée pour essayer la mise à jour automatique depuis la 1.5.0.
+
+## 1.5.0
+
+- **Mise à jour automatique partout** : si tu l'acceptes, Vigie télécharge la nouvelle version, vérifie le fichier, l'installe et se rouvre. Cela ne marchait que pour les copies faites avec `git clone` ; les versions installées et les copies en zip renvoyaient vers GitHub.
+- Sous Linux, le système demande le mot de passe d'administrateur pour installer le paquet.
+- Si l'installation échoue, « Télécharger à la main » ouvre la page des versions.
+
+Depuis une version installée 1.4.0 ou plus ancienne, télécharge celle-ci à la main une dernière fois.
+
+## 1.4.0
+
+- **Page d'attente** : quand rien n'est ouvert, une poire machiavélique rappelle que « Les poires vaincront ». Le bouton « Personnaliser » permet de changer l'image et la phrase, ou de les masquer.
+
+## 1.3.1
+
+- Le bouton « Ignorer » disparaît des barres du haut et du bas. La touche I et le menu Contributeur restent.
+
+## 1.3.0
+
+- **Marquer comme relue** (K), en haut et en bas de la fenêtre. Avec le droit de relire, la modification est aussi marquée sur frwiki pour les autres patrouilleurs. Sinon, elle est lue dans Vigie seulement.
+- **Noms sous les icônes** de la barre du haut. Affichage > « Noms sous les icônes » permet de les masquer.
+- Dans la barre du bas, les boutons se replient un par un quand la place manque, au lieu de tous perdre leur nom.
+- Les noms de compte sont entre guillemets dans les questions et les bilans, pour ne pas être pris pour une commande.
+
+## 1.2.0
+
+- **Renvoyer au brouillon** (Maj+B) : un article devient une sous-page de son créateur, sauf si c'est un compte temporaire. Sans le droit d'effacer la redirection, Vigie peut demander sa suppression.
+- Les panneaux placés côte à côte ne se recouvrent plus et ne coupent plus leur contenu. La barre de la console se replie si la place manque.
+- README illustré, et guide complet dans `docs/guide.md`.
+
+## 1.1.0
+
+- **Panneaux séparés** : la colonne de droite devient cinq panneaux, Score, Agir, Compte, Contributions et Versions.
+- **Panneaux déplaçables**, avec la liste et la console : glisse-les par leur barre de titre, empile-les en onglets, détache-les sur un autre écran ou masque-les.
+- Menu **Affichage > Panneaux** pour les remontrer ou revenir à la disposition d'origine.
+- La disposition, la taille et la position de la fenêtre sont gardées d'une ouverture à l'autre.
+
+## 1.0.0
+
+### Nouveautés
+
+- **Installateurs** pour Windows et pour Debian, Ubuntu et Mint, avec Python inclus.
+- **Contributions récentes** du compte dans le volet de droite, avec celles déjà annulées. Un clic en ouvre une dans un onglet.
+- **Aperçu des messages** tels que frwiki les affichera, avec une alerte si un modèle n'existe pas.
+- **Avertir sans révoquer** (L).
+- **Accueillir un nouveau compte** (N), avec le message de frwiki ou le tien.
+- **Suivre un compte ou une page** (Maj+U, Maj+A, Ctrl+L) : leurs modifications passent en haut de la liste.
+- **Journal de tes actions** depuis l'ouverture (Ctrl+J).
+
+### Corrections
+
+- Les boutons « Supprimer la page » et « Bloquer » du volet ne réagissaient pas au clic ; seules les touches S et B marchaient.
+
+## 0.14
+
+- Fenêtre de configuration : messages et motifs personnels, à côté de ceux fournis par Vigie.
+
+## 0.13
+
+- Bouton « + » pour ouvrir la modification suivante dans un onglet.
+
+## 0.12
+
+- Compatibilité avec Linux.
+
+## 0.11
+
+- Onglets, pages supprimées retirées de la liste, actualisation complète avec F5.
