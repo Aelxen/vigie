@@ -57,6 +57,35 @@ def main():
     for processus in ouvertes():
         subprocess.run(["taskkill", "/F", "/PID", str(processus)], check=False)
     print("Installation, attente, remplacement et réouverture : réussis.")
+    dossier_interdit()
+
+
+def installer(*options):
+    subprocess.run([INSTALLATEUR, "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", *options],
+                   check=True, timeout=300)
+    attendre(ouvertes, "Vigie ne s'ouvre pas.")
+    for processus in ouvertes():
+        subprocess.run(["taskkill", "/F", "/PID", str(processus)], check=False)
+    attendre(lambda: not ouvertes(), "Vigie ne se ferme pas.")
+
+
+def dossier_interdit():
+    """La version installée est dans un dossier que ce compte ne peut plus modifier."""
+    subprocess.run([DOSSIER / "unins000.exe", "/VERYSILENT", "/SUPPRESSMSGBOXES"], check=True)
+    attendre(lambda: not (DOSSIER / "Vigie.exe").exists(), "Vigie n'est pas désinstallée.")
+    interdit = Path("C:/", "Interdit", "Vigie")
+    installer(f"/DIR={interdit}")
+    if not (interdit / "Vigie.exe").is_file() or (DOSSIER / "Vigie.exe").exists():
+        print("::error::Le dossier choisi n'a pas été respecté.")
+        raise SystemExit(1)
+    subprocess.run(["icacls", str(interdit), "/deny", "*S-1-1-0:(OI)(CI)(WD,AD,DC,DE)"],
+                   check=True)
+    installer()  # reprend le dossier de la version installée
+    if not (DOSSIER / "Vigie.exe").is_file():
+        print("::error::La mise à jour reste dans un dossier interdit.")
+        raise SystemExit(1)
+    installer()  # la suivante trouve le nouveau dossier
+    print("Dossier interdit : Vigie s'installe dans celui du compte.")
 
 
 if __name__ == "__main__":

@@ -72,3 +72,50 @@ begin
   end;
   Result := True;
 end;
+
+// Le dossier, ou le premier de ses parents qui existe, accepte-t-il un nouveau fichier ?
+function Inscriptible(Dossier: String): Boolean;
+var
+  Essai, Parent: String;
+begin
+  while not DirExists(Dossier) do
+  begin
+    Parent := ExtractFileDir(Dossier);
+    if (Parent = '') or (Parent = Dossier) then
+    begin
+      Result := False;
+      Exit;
+    end;
+    Dossier := Parent;
+  end;
+  Essai := AddBackslash(Dossier) + 'vigie-essai.tmp';
+  Result := SaveStringToFile(Essai, '', False);
+  if Result then
+    DeleteFile(Essai);
+end;
+
+// Une mise à jour reprend le dossier de la version installée, que ce compte ne peut pas
+// toujours modifier : « Program Files », par exemple. Elle s'installe alors dans le sien.
+procedure InitializeWizard();
+var
+  Ancien, Nouveau: String;
+begin
+  Ancien := WizardDirValue;
+  Nouveau := ExpandConstant('{autopf}\Vigie');
+  if (CompareText(Ancien, Nouveau) = 0) or Inscriptible(Ancien) then
+    Exit;
+  WizardForm.DirEdit.Text := Nouveau;
+  SuppressibleMsgBox('Windows refuse l''accès à ' + Ancien + '.' + #13#10#13#10
+    + 'Vigie va donc s''installer dans ' + Nouveau + '. Tes réglages sont conservés. '
+    + 'Si tu avais épinglé Vigie à la barre des tâches, épingle-la de nouveau.',
+    mbInformation, MB_OK, IDOK);
+end;
+
+// Dossier choisi à la main.
+function NextButtonClick(Page: Integer): Boolean;
+begin
+  Result := (Page <> wpSelectDir) or Inscriptible(WizardDirValue);
+  if not Result then
+    SuppressibleMsgBox('Windows refuse l''accès à ' + WizardDirValue + '. Choisis un autre '
+      + 'dossier, ou garde celui proposé au départ.', mbError, MB_OK, IDOK);
+end;
