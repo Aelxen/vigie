@@ -188,11 +188,13 @@ def test_echecs_simultanes_en_une_alerte(f):
     textes = [e.text() for e in f._alerte_echec.findChildren(QLabel)]
     assert "6 actions à vérifier" in textes and any("2 autres" in t for t in textes)
     f._alerte_echec.reject()
+    f._alerte_echec = None
     f._actions_encours += 1
     f._blocage_en_echec(m, ErreurApi("Réponse perdue", "perdue"))
-    attendre(lambda: f._alerte_echec.isVisible())
+    attendre(lambda: f._alerte_echec and f._alerte_echec.isVisible())
     assert any("incertain" in e.text() for e in f._alerte_echec.findChildren(QLabel))
-    f._alerte_echec.reject()
+    f.close()  # une alerte oubliée bloquerait la fenêtre rouverte après une déconnexion
+    assert QApplication.activeModalWidget() is None
 
 
 class ClientConnexion:

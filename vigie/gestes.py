@@ -196,6 +196,7 @@ class Gestes:
             return
         echecs, self._echecs = self._echecs, []
         self._alerte_echec = DialogueEchec(self, echecs, self._montrer_actes)
+        self._alerte_echec.finished.connect(self._alerte_echec.deleteLater)
         self._alerte_echec.open()
         QApplication.alert(self)
 

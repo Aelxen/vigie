@@ -5,6 +5,7 @@ import time
 from PySide6.QtCore import QRect, Qt, QTimer
 from PySide6.QtGui import QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QApplication, QMainWindow
+from shiboken6 import isValid
 
 from . import messages, mots, seuils, source
 from .assistance import Assistance
@@ -167,6 +168,8 @@ class Fenetre(Disposition, Flux, Gestes, Lecture, Veille, Assistance, QMainWindo
         self.reglages.enregistrer()
         for m in self._minuteries:
             m.stop()
+        if self._alerte_echec and isValid(self._alerte_echec):
+            self._alerte_echec.close()  # restée ouverte, elle bloquerait la fenêtre suivante
         # Une révocation demandée juste avant de fermer doit aller à son terme.
         self.hide()
         if self._actions_encours:
