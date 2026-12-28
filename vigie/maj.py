@@ -20,6 +20,7 @@ DEPOT = "https://github.com/Aelxen/vigie"
 FICHIER_VERSION = (
     "https://api.github.com/repos/Aelxen/vigie/contents/vigie/__init__.py?ref=main"
 )
+JOURNAL = "https://api.github.com/repos/Aelxen/vigie/contents/CHANGELOG.md?ref=main"
 PUBLICATIONS = DEPOT + "/releases/latest"
 DERNIERE_PUBLICATION = "https://api.github.com/repos/Aelxen/vigie/releases/latest"
 TELECHARGEMENTS = DEPOT + "/releases/download/v{version}/"
@@ -78,6 +79,19 @@ def derniere_version():
     else:
         journal.noter("GitHub", f"Vigie est à jour ({VERSION})")
     return version
+
+
+def lire_journal():
+    """Journal des versions tel qu'il est sur GitHub, avec ses dernières corrections."""
+    requete = urllib.request.Request(JOURNAL, headers={
+        "User-Agent": f"Vigie/{VERSION}", "Accept": "application/vnd.github.raw"})
+    try:
+        with (journal.requete("GitHub", "lecture du journal des versions"),
+              urllib.request.urlopen(requete, timeout=10) as r):
+            return r.read(1_000_000).decode("utf-8")
+    except (OSError, http.client.HTTPException, UnicodeDecodeError) as e:
+        logging.warning("Journal des versions : %s", e)
+        raise ErreurApi("Journal des versions non lu sur GitHub") from e
 
 
 def _paquet():

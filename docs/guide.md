@@ -29,7 +29,7 @@ Tout ce que fait Vigie, en détail. Pour l'installer, voir le [README](../README
 
 À l'ouverture, Vigie dit si une version plus récente existe sur GitHub. La proposition reste visible dans la fenêtre principale jusqu'à ta réponse. Si tu l'acceptes, Vigie télécharge la nouvelle version, l'installe et se rouvre. Le numéro de version s'affiche en haut à gauche : clique dessus pour vérifier de nouveau.
 
-Après une mise à jour, Vigie montre une seule fois ce qui a changé depuis ta version précédente. Aide > « Nouveautés… » rouvre le journal complet.
+Après une mise à jour, Vigie montre une seule fois ce qui a changé depuis ta version précédente. Aide > « Nouveautés… » rouvre le journal complet. Vigie le relit chaque fois sur GitHub, pour montrer ses dernières corrections ; sans réponse, elle garde la copie livrée avec elle.
 
 | Ta copie | Ce qui se passe |
 | --- | --- |

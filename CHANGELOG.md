@@ -5,6 +5,7 @@ Numérotation des versions : 1.0.1 pour les corrections, 1.1.0 pour l'ajout de f
 ## 1.21.0
 
 - Ajout d'une fenêtre signalant les échecs de révocation, de suppression, de protection, de blocage, de renvoi au brouillon ou d'envoi de messages. Le motif de l'échec est indiqué et le bouton « Revoir la modification » permet de revenir au diff concerné. Les échecs successifs sont regroupés dans une même fenêtre.
+- Le journal des versions est désormais relu sur GitHub à chaque ouverture de « Nouveautés… ». Les corrections apportées à son texte n'attendent plus la version suivante.
 
 ## 1.20.2
 

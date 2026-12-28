@@ -12,7 +12,7 @@ from . import VERSION, bureau, coffre, genres, maj, plantage, source
 from .composants import Bouton, Puce, etiquette
 from .dialogues import Authentification, DialogueVersion, Fugace
 from .modele import AUTEUR_MASQUE
-from .nouveautes import DialogueNouveautes, depuis, versions
+from .nouveautes import DialogueNouveautes, depuis, sorties
 from .outils import DialogueProbleme
 from .raccourcis import EFFETS, FIXES, nom
 from .source import WIKI
@@ -201,7 +201,7 @@ class Assistance:
         self.close()
 
     def _montrer_nouveautes(self):
-        DialogueNouveautes(self, versions()).exec()
+        DialogueNouveautes(self, sorties, executeur=self._executeur_reseau()).exec()
 
     def annoncer_nouveautes(self):
         """Montre une seule fois ce qu'une mise à jour apporte."""
@@ -212,9 +212,17 @@ class Assistance:
         self.reglages.enregistrer()
         # `disposition` est vide à la toute première ouverture : rien n'y est nouveau.
         connue = re.fullmatch(r"\d+(\.\d+)*", vue)
-        liste = depuis(vue if connue else "") if vue or self.reglages.disposition else []
-        if liste:
-            DialogueNouveautes(self, liste, mise_a_jour=True).exec()
+        if not vue and not self.reglages.disposition:
+            return
+
+        def choisir(journal=None):
+            return depuis(vue if connue else "", journal)
+
+        if choisir():
+            DialogueNouveautes(self, choisir, True, self._executeur_reseau()).exec()
+
+    def _executeur_reseau(self):
+        return None if self.demo else self.executeur
 
     def signaler_plantage(self, rapport):
         self.annonce.montrer("Vigie s'est arrêtée brutalement la dernière fois.", "Voir",

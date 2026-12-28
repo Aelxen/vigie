@@ -54,3 +54,19 @@ def test_montrees_une_fois_apres_une_mise_a_jour(f, montrees, vue, disposition, 
 def test_menu(f, montrees):  # noqa: F811
     f.commandes["nouveautes"].trigger()
     assert "1.0.0" in montrees[0] and VERSION in montrees[0]
+
+
+def test_journal_de_github(f, monkeypatch, montrees):  # noqa: F811
+    lu = f"## 99.0\n\n- Prévue\n\n## {VERSION}\n\n- Corrigée ![x](file:///x.png)\n"
+    monkeypatch.setattr(nouveautes.maj, "lire_journal", lambda: lu)
+
+    class Direct:
+        def lancer(self, fonction, suite, *_, **__):
+            suite(fonction())
+
+    d = nouveautes.DialogueNouveautes(f, nouveautes.sorties, executeur=Direct())
+    texte = d.texte.toPlainText()
+    assert "Corrigée" in texte and "Prévue" not in texte
+    assert d.texte.loadResource(2, None) is None
+    d._actualiser([])  # journal illisible : rien ne change
+    assert d.texte.toPlainText() == texte

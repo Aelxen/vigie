@@ -1,0 +1,31 @@
+# Une correction de CHANGELOG.md se reporte sur les pages des versions déjà publiées.
+name: Journal des versions
+
+on:
+  push:
+    branches: [main]
+    paths: [CHANGELOG.md, .github/workflows/journal.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: journal
+
+jobs:
+  reporter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for etiquette in $(gh release list --limit 200 --json tagName --jq '.[].tagName'); do
+            awk -v v="${etiquette#v}" '/^## /{dedans = ($2 == v); next} dedans' CHANGELOG.md > voulu.md
+            gh release view "$etiquette" --json body --jq .body > actuel.md
+            # Une version absente du journal garde son texte.
+            if grep -q '[^[:space:]]' voulu.md && ! diff -qBZ voulu.md actuel.md > /dev/null; then
+              gh release edit "$etiquette" --notes-file voulu.md > /dev/null
+              echo "$etiquette : texte mis à jour"
+            fi
+          done
