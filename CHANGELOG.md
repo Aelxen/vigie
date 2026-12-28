@@ -6,6 +6,7 @@ Numérotation des versions : 1.0.1 pour les corrections, 1.1.0 pour l'ajout de f
 
 - Ajout d'une fenêtre signalant les échecs de révocation, de suppression, de protection, de blocage, de renvoi au brouillon ou d'envoi de messages. Le motif de l'échec est indiqué et le bouton « Revoir la modification » permet de revenir au diff concerné. Les échecs successifs sont regroupés dans une même fenêtre.
 - Le journal des versions est désormais relu sur GitHub à chaque ouverture de « Nouveautés… ». Les corrections apportées à son texte n'attendent plus la version suivante.
+- Correction de l'erreur « Accès refusé » lors de l'installation ou de la mise à jour sous Windows. Si le dossier de Vigie n'est pas accessible en écriture, comme `Program Files`, l'installation se poursuit dans le dossier de l'utilisateur. Les réglages sont conservés. L'ancien dossier peut ensuite être supprimé manuellement.
 
 ## 1.20.2
 
