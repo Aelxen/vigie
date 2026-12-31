@@ -343,6 +343,8 @@ Une nouvelle page a un fond bleu pâle et la mention « Nouvelle page », une r�
 
 Au-dessus du diff, les balises de Wikipédia sont en français. Celles qui se répètent sont réunies, et celles qui ne disent que l'éditeur utilisé sont cachées. Le survol du résumé les donne toutes, sous leur vrai nom.
 
+Tout ce que Vigie publie en ton nom porte la balise « Vigie », comme le font LiveRC et Huggle, dès que cette balise existe sur Wikipédia. Elle permet de retrouver ces actions dans les modifications récentes, les historiques et les journaux.
+
 Un compte est « nouveau » s'il a moins de 10 modifications ou moins de 4 jours. Ces seuils se règlent en haut de `vigie/genres.py`. Les administrateurs et les révocateurs ont l'icône des autopatrouillés, avec leur propre nom.
 
 « Création de page » vaut aussi pour les retouches du créateur, tant que personne d'autre n'a modifié la page. Le panneau « Historique » donne le statut de chaque compte.

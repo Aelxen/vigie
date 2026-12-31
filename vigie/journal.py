@@ -86,6 +86,8 @@ def _nombre(liste, singulier, pluriel):
 def decrire(p):
     """Phrase courte pour une requête à l'API, tirée des seuls champs sans secret."""
     action, titre = p.get("action"), p.get("title") or p.get("titles")
+    if action == "paraminfo":
+        return "recherche de la balise « Vigie »"
     if action == "query":
         if p.get("rctag"):
             return "lecture des comptes annulés depuis 24 h"

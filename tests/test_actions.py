@@ -35,6 +35,7 @@ class Wiki:
         self.versions_discussion = []
         self.contenus, self.existantes, self.protections = {}, set(), []
         self.jeton_valide = "bon+\\"
+        self.balises, self.balise_refusee = ["LiveRC"], None
 
     @staticmethod
     def version(revid, parent, auteur):
@@ -68,6 +69,9 @@ class Wiki:
                                         "fields": champs}}, None
             self.session = "normale"
             return {"clientlogin": {"status": "PASS", "username": "Exemple"}}, self.session
+        if action == "paraminfo":
+            return {"paraminfo": {"modules": [{"name": "edit", "parameters": [
+                {"name": "tags", "type": self.balises}]}]}}, None
         if p.get("meta") == "tokens":
             return {"query": {"tokens": {p["type"] + "token": self.jeton_valide}}}, None
         if p.get("meta") == "userinfo":
@@ -89,6 +93,8 @@ class Wiki:
             return self.erreur("badtoken"), None
         if self.panne and self.panne in (action, p.get("title")):
             return self.erreur("protectedpage"), None
+        if "tags" in p and self.balise_refusee:
+            return self.erreur(self.balise_refusee), None
         self.ecritures.append(p)
         if action == "rollback":
             return {"rollback": {"revid": 13}}, None
@@ -358,3 +364,24 @@ def test_message_garde_si_la_discussion_a_continue(client, wiki):
     wiki.versions_discussion = [wiki.version(22, 21, "Vandale"), wiki.version(21, 0, "Exemple")]
     bilan = retablir(client, Retablissement("Page", 13, "Vandale", 21), "Exemple", False)
     assert len(wiki.ecritures) == 1 and bilan.incident and "n'a pas été retiré" in bilan.texte
+
+
+def test_balise_posee_quand_elle_existe(wiki, client):
+    executer(client, demande(wiki, vandalisme=True), ADMIN, essai=False)
+    assert wiki.ecritures and all("tags" not in e for e in wiki.ecritures)
+    client._balise, wiki.balises, wiki.ecritures = None, ["LiveRC", "Vigie"], []
+    executer(client, demande(wiki, vandalisme=True), ADMIN, essai=False)
+    assert [e["tags"] for e in wiki.ecritures] == ["Vigie", "Vigie"]
+
+
+@pytest.mark.parametrize("code", ["badtags", "tags-apply-no-permission"])
+def test_balise_refusee_n_empeche_pas_d_agir(wiki, client, code):
+    wiki.balises, wiki.balise_refusee = ["Vigie"], code
+    executer(client, demande(wiki), ADMIN, essai=False)
+    assert len(wiki.ecritures) == 1 and "tags" not in wiki.ecritures[0]
+
+
+def test_balise_introuvable_n_empeche_pas_d_agir(wiki, client, monkeypatch):
+    monkeypatch.setattr(wiki, "balises", None)
+    executer(client, demande(wiki), ADMIN, essai=False)
+    assert len(wiki.ecritures) == 1 and "tags" not in wiki.ecritures[0]

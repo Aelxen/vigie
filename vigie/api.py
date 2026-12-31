@@ -27,6 +27,8 @@ MODULES_LECTURE = {"query", "compare", "parse"}
 # Seuls modules d'écriture, avec leur jeton.
 JETONS = {"edit": "csrf", "rollback": "rollback", "delete": "csrf", "block": "csrf",
           "move": "csrf", "patrol": "patrol", "protect": "csrf"}
+# Posée sur tout ce que Vigie publie, si un administrateur l'a créée dans Spécial:Balises.
+BALISE = "Vigie"
 SESSION_PERDUE = {"assertuserfailed", "assertnameduserfailed"}
 
 # Limites de Wikimedia par minute : 10 sans contact dans le User-Agent, 200 avec,
@@ -137,6 +139,7 @@ class Client:
         self._echeance = None
         self._identifiants = None
         self._jetons = {}
+        self._balise = None  # la balise existe-t-elle ? None tant qu'on l'ignore
         self._agent = user_agent(utilisateur)
         self._ouvrir_session()
         self.limiteur = Limiteur(BUDGET_IDENTIFIE if utilisateur else BUDGET_ANONYME)
@@ -270,16 +273,36 @@ class Client:
                 self._signer({"action": module, **parametres, "token": jeton}), post=True
             )
 
+        if self._balise_disponible():
+            parametres["tags"] = BALISE
         try:
             reponse = self._avec_session(publier)
         except ErreurApi as e:
-            if e.code != "badtoken":  # refusé avant toute publication : sans risque
+            # Refusés avant toute publication : recommencer est sans risque.
+            if e.code == "badtoken":
+                self._jetons.clear()
+            elif "tags" in parametres and e.code.startswith(("badtags", "tags-apply-")):
+                self._balise = False
+                del parametres["tags"]
+            else:
                 raise
-            self._jetons.clear()
             reponse = publier()
         if module == "edit" and reponse.get("edit", {}).get("result") != "Success":
             raise ErreurApi("Wikipédia a refusé la modification (filtre ou captcha)", "refus")
         return reponse
+
+    def _balise_disponible(self):
+        """Demande une fois par session si la balise existe. Un doute n'empêche jamais d'agir."""
+        if self._balise is None:
+            try:
+                module = self._appeler(self._signer(
+                    {"action": "paraminfo", "modules": "edit"}))["paraminfo"]["modules"][0]
+            except (ErreurApi, KeyError, IndexError):
+                return False
+            permises = next((p.get("type") for p in module.get("parameters", ())
+                             if p.get("name") == "tags"), None)
+            self._balise = isinstance(permises, list) and BALISE in permises
+        return self._balise
 
     def _jeton(self, genre):
         if genre not in self._jetons:
