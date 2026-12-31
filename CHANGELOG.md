@@ -2,6 +2,10 @@
 
 Numérotation des versions : 1.0.1 pour les corrections, 1.1.0 pour l'ajout de fonctionnalités et 2.0.0 pour les changements majeurs susceptibles de modifier les habitudes d'utilisation ou la configuration.
 
+## 1.22.0
+
+- Ajout de la balise « Vigie » sur les actions publiées depuis Vigie : révocations, messages, suppressions, blocages, protections, renvois au brouillon et relectures. Elle permet de les retrouver dans les modifications récentes, les historiques et les journaux. Si la balise n'est pas disponible sur Wikipédia, l'action est publiée normalement, sans balise.
+
 ## 1.21.0
 
 - Ajout d'une fenêtre signalant les échecs de révocation, de suppression, de protection, de blocage, de renvoi au brouillon ou d'envoi de messages. Le motif de l'échec est indiqué et le bouton « Revoir la modification » permet de revenir au diff concerné. Les échecs successifs sont regroupés dans une même fenêtre.
